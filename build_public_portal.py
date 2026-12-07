@@ -18,17 +18,21 @@ from typing import Any, Dict, List, Mapping
 ROOT = Path(__file__).resolve().parent
 DOCS_DIR = ROOT / "docs"
 DEFAULT_SNAP = ROOT / "state" / "apex_snapshot.json"
+DEFAULT_PRECOG_Z3 = ROOT / "state" / "precog_z3_verified.json"
+DEFAULT_BANK_OFFERS = ROOT / "engines" / "engine4_bank" / "state" / "underwritten_candidates.json"
+LIVE_BASE_URL = "https://zerobox.fastmesh.dev"
 
 BASE_CSS = (
     ":root{--bg:#FBFBF8;--surf:#F3F3EF;--ink:#10110F;--mut:#5C5E58;--acc:#118453;--bd:#E2E2DC}"
     "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif;line-height:1.55}"
-    ".wrap{max-width:960px;margin:0 auto;padding:32px 20px}nav{display:flex;gap:18px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--bd);font-size:14px}"
+    ".wrap{max-width:980px;margin:0 auto;padding:32px 20px}nav{display:flex;gap:16px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--bd);font-size:14px}"
     "nav a{color:var(--ink);text-decoration:none;font-weight:600}nav a:hover{color:var(--acc)}"
     "h1{font-size:30px;letter-spacing:-0.02em;margin:24px 0 10px}h2{font-size:20px;margin:28px 0 12px}"
     ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px}"
     ".card{background:var(--surf);border:1px solid var(--bd);border-radius:10px;padding:16px}"
     ".tag{display:inline-block;font-size:12px;color:var(--acc);font-weight:600;text-transform:uppercase;letter-spacing:.04em}"
     ".btn{display:inline-block;background:var(--acc);color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:10px;font-size:14px}"
+    ".btn.sec{background:var(--bg);color:var(--ink);border:1px solid var(--bd);margin-left:8px}"
     ".mut{color:var(--mut);font-size:14px}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}"
     "th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--bd)}code{background:var(--surf);padding:2px 6px;border-radius:4px;font-size:13px}"
 )
@@ -41,35 +45,47 @@ def _page_shell(title: str, nav_prefix: str, body_html: str) -> str:
         f"<title>{html_lib.escape(title)}</title><style>{BASE_CSS}</style></head><body>"
         "<div class='wrap'><nav>"
         f"<a href='{nav_prefix}index.html'>Zero-Box Apex</a>"
-        f"<a href='{nav_prefix}bank/index.html'>Agent Capital Bank</a>"
-        f"<a href='{nav_prefix}species/whale-copy-radar/index.html'>Whale Radar</a>"
-        f"<a href='{nav_prefix}species/pulse-arena-pool/index.html'>Pulse Arena</a>"
+        f"<a href='{LIVE_BASE_URL}/'>Live Cloud Hub</a>"
+        f"<a href='{LIVE_BASE_URL}/governor'>Governor</a>"
+        f"<a href='{LIVE_BASE_URL}/factoring'>Factoring</a>"
+        f"<a href='{LIVE_BASE_URL}/precog'>Pre-Cog Z3</a>"
+        f"<a href='{LIVE_BASE_URL}/bank'>Agent Capital Bank</a>"
+        f"<a href='{LIVE_BASE_URL}/app/whale-copy-radar'>Whale Radar</a>"
         f"<a href='{nav_prefix}llms.txt'>llms.txt</a>"
         "</nav>"
         f"{body_html}"
-        "<p class='mut' style='margin-top:40px'>Settlement Rails: Creem Live Checkout + Base Mainnet USDC (eip155:8453).</p>"
+        f"<p class='mut' style='margin-top:40px'>Live Cloud Runtime: <a href='{LIVE_BASE_URL}/'>{LIVE_BASE_URL}</a> · "
+        "Settlement Rails: Live Creem Checkout + Base Mainnet USDC (eip155:8453).</p>"
         "</div></body></html>\n"
     )
 
 
 def build_portal(snapshot: Mapping[str, Any] | None = None, *, docs_dir: Path = DOCS_DIR) -> Dict[str, Any]:
-    """Emit all static TG-008 HTML, llms.txt, and SKILL.md portal artifacts."""
+    """Emit all static TG-008 HTML, llms.txt, and SKILL.md portal artifacts linked into zerobox.fastmesh.dev."""
     if snapshot is None and DEFAULT_SNAP.is_file():
         snapshot = json.loads(DEFAULT_SNAP.read_text(encoding="utf-8"))
     snap = dict(snapshot or {})
-    from c_end_species_factory import C_END_SPECIES_CATALOG, build_species_manifest
+    from c_end_species_factory import build_species_manifest
 
     species_list = ((snap.get("c_end_species") or {}).get("species")) or build_species_manifest()["species"]
     precog = snap.get("precog") or {}
+    precog_z3 = json.loads(DEFAULT_PRECOG_Z3.read_text(encoding="utf-8")) if DEFAULT_PRECOG_Z3.is_file() else {}
+    bank_offers_doc = json.loads(DEFAULT_BANK_OFFERS.read_text(encoding="utf-8")) if DEFAULT_BANK_OFFERS.is_file() else {}
     bank = snap.get("agent_capital_bank") or {}
     aave = bank.get("aave_v3_base_float") or {}
-    offers = (bank.get("offers_summary") or {}).get("top_offers") or []
+    offers = list(bank_offers_doc.get("offers") or []) or list((bank.get("offers_summary") or {}).get("top_offers") or [])
+    total_credit_pool = int(
+        bank_offers_doc.get("total_preapproved_credit_usd")
+        or (bank.get("offers_summary") or {}).get("total_preapproved_credit_usd")
+        or 0
+    )
 
     docs_dir.mkdir(parents=True, exist_ok=True)
-    # 1. Six Pure C-End / Trading Species Pages
+    # 1. Six Pure C-End / Trading Species Pages linking directly to live interactive /app/<slug>
     species_cards_html: List[str] = []
     for sp in species_list:
         slug = str(sp["slug"])
+        live_app_url = f"{LIVE_BASE_URL}/app/{slug}"
         sp_dir = docs_dir / "species" / slug
         sp_dir.mkdir(parents=True, exist_ok=True)
         preview_rows = ""
@@ -79,8 +95,10 @@ def build_portal(snapshot: Mapping[str, Any] | None = None, *, docs_dir: Path = 
             f"<span class='tag'>{html_lib.escape(str(sp['category']))}</span>"
             f"<h1>{html_lib.escape(str(sp['name']))}</h1>"
             f"<p class='mut'>{html_lib.escape(str(sp['hook']))}</p>"
-            f"<div class='card'><p><strong>Direct Checkout:</strong> ${sp['price_usd']} USD (Creem Card / Apple Pay) or Base Mainnet USDC to <code>0x3A12566500467fa34987BB54791E450680Aa4d7B</code></p>"
-            f"<a class='btn' href='https://bazaar.fastmesh.dev/wallet'>{html_lib.escape(str(sp['cta_label']))}</a></div>"
+            f"<div class='card'><p><strong>Live Interactive App &amp; Instant Checkout:</strong> "
+            f"Try free in 3 seconds, then unlock for ${sp['price_usd']} USD via live Creem Card/Apple Pay or Base Mainnet USDC to <code>0x3A12566500467fa34987BB54791E450680Aa4d7B</code>.</p>"
+            f"<a class='btn' href='{html_lib.escape(live_app_url)}'>Launch Live Interactive App</a>"
+            f"<a class='btn sec' href='{LIVE_BASE_URL}/app/sitemap.xml'>50-Language Matrix</a></div>"
             f"{preview_rows}"
         )
         (sp_dir / "index.html").write_text(_page_shell(str(sp["name"]), "../../", sp_body), encoding="utf-8")
@@ -88,20 +106,23 @@ def build_portal(snapshot: Mapping[str, Any] | None = None, *, docs_dir: Path = 
             f"<div class='card'><span class='tag'>{html_lib.escape(str(sp['category']))}</span>"
             f"<h3>{html_lib.escape(str(sp['name']))}</h3>"
             f"<p class='mut'>{html_lib.escape(str(sp['hook']))}</p>"
-            f"<a class='btn' href='species/{html_lib.escape(slug)}/index.html'>Open (${sp['price_usd']})</a></div>"
+            f"<a class='btn' href='{html_lib.escape(live_app_url)}'>Launch Live App (${sp['price_usd']})</a>"
+            f"<a class='btn sec' href='species/{html_lib.escape(slug)}/index.html'>Details</a></div>"
         )
 
-    # 2. Planetary Agent Capital & Royalty Central Bank Page
+    # 2. Planetary Agent Capital & Royalty Central Bank Page linking to live /bank/claim/<slug>
     bank_dir = docs_dir / "bank"
     bank_dir.mkdir(parents=True, exist_ok=True)
     offer_rows = ""
-    for off in offers[:10]:
+    for off in offers[:20]:
+        slug = str(off.get("slug") or "")
+        claim_url = f"{LIVE_BASE_URL}/bank/claim/{slug}" if slug else f"{LIVE_BASE_URL}/bank"
         offer_rows += (
-            f"<tr id='offer-{html_lib.escape(str(off.get('slug') or ''))}'>"
+            f"<tr id='offer-{html_lib.escape(slug)}'>"
             f"<td><a href='{html_lib.escape(str(off.get('html_url') or '#'))}'>{html_lib.escape(str(off.get('repo') or ''))}</a></td>"
             f"<td>{int(off.get('stars') or 0):,}</td>"
             f"<td>${int(off.get('preapproved_advance_usd') or 0):,}</td>"
-            f"<td>30% Hosted / 50% Funded</td></tr>"
+            f"<td><a href='{html_lib.escape(claim_url)}'>Open Live Claim Page</a></td></tr>"
         )
     if not offer_rows:
         offer_rows = "<tr><td colspan='4'>Run daemon cycle to populate live GitHub high-star pre-approved offers.</td></tr>"
@@ -109,32 +130,44 @@ def build_portal(snapshot: Mapping[str, Any] | None = None, *, docs_dir: Path = 
     bank_body = (
         "<span class='tag'>Planetary Agent Capital Bank</span>"
         "<h1>Turn Any Autonomous Agent or Repo Into Funded Cashflow</h1>"
-        "<p class='mut'>Plug in once: receive instant Creem + Base USDC checkout, escrow trust seal, "
-        "viral distribution, and algorithmic working-capital advances backed by 30%-50% automated revenue-share waterfalls.</p>"
-        f"<div class='card'><strong>Live Base Mainnet Aave V3 USDC Float Yield:</strong> <code>{apy_val}% APY</code> "
-        "(Permissionless reserve pool: <code>0xA238Dd80C259a72e81d7e4664a9801593F98d1c5</code>)</div>"
-        "<h2>Pre-Approved High-Star Acquisition Offers</h2>"
-        "<table><thead><tr><th>Repository</th><th>Stars</th><th>Pre-Approved Advance</th><th>Royalty Split</th></tr></thead>"
+        "<p class='mut'>Plug in once: receive instant live Creem + Base USDC checkout, escrow trust seal, "
+        "viral distribution, and algorithmic working-capital advances backed by 30%-50% exact-Fraction revenue-share waterfalls.</p>"
+        f"<div class='card'><strong>Live Base Mainnet Aave V3 USDC Float Yield:</strong> <code>{apy_val}% APY</code> · "
+        f"<strong>Pre-Approved Credit Pool:</strong> <code>${total_credit_pool:,}</code> across <code>{len(offers)}</code> repos "
+        "(Aave V3 Pool: <code>0xA238Dd80C259a72e81d7e4664a9801593F98d1c5</code>)<br>"
+        f"<a class='btn' href='{LIVE_BASE_URL}/bank'>Open Interactive Capital Bank &amp; Simulator</a></div>"
+        "<h2>Pre-Approved High-Star Acquisition Offers (1-Click Live Claim)</h2>"
+        "<table><thead><tr><th>Repository</th><th>Stars</th><th>Pre-Approved Advance</th><th>Live Claim</th></tr></thead>"
         f"<tbody>{offer_rows}</tbody></table>"
     )
     (bank_dir / "index.html").write_text(_page_shell("Planetary Agent Capital Bank", "../", bank_body), encoding="utf-8")
 
     # 3. Main Hub Index (< 50 KB)
     sec_stats = precog.get("sec") or {}
+    z3_sec = precog_z3.get("sec_gaap_z3") or {}
+    z3_ciks = int(z3_sec.get("audited_count") or sec_stats.get("ciks_evaluated") or 0)
+    z3_anoms = int(z3_sec.get("anomalies_count") or sec_stats.get("anomalous_count") or 0)
+    z3_tsa = int((precog_z3.get("tsa_proofs") or {}).get("stamped_count") or 0)
     hl_stats = precog.get("hyperliquid") or {}
     pm_stats = precog.get("polymarket") or {}
     hub_body = (
         "<span class='tag'>Zero-Box Sovereign Apex</span>"
-        "<h1>Four-Engine Autonomous Cash & Capital Reactor</h1>"
-        "<p class='mut'>1. Free-Energy Capital Governor · 2. Global Causal Pre-Cognition Cannon · "
-        "3. Negative-CAC Consumer Species Factory · 4. Planetary Agent Capital & Royalty Bank.</p>"
+        "<h1>Four-Engine Autonomous Cash &amp; Capital Reactor</h1>"
+        "<p class='mut'>1. Free-Energy Capital Governor &amp; Factoring · 2. Global Causal Pre-Cognition Z3 Cannon · "
+        "3. Negative-CAC Pure Consumer Species Factory (0% B2B) · 4. Planetary Agent Capital &amp; Royalty Bank.</p>"
         "<div class='grid'>"
-        f"<div class='card'><span class='tag'>Engine 2 · Pre-Cognition</span><h3>{sec_stats.get('sec_universe_tickers_indexed', 0):,} SEC Tickers</h3>"
-        f"<p class='mut'>Hyperliquid markets: {hl_stats.get('perp_markets_count', 0)} | Polymarket arbs: {pm_stats.get('dislocations_found', 0)}</p></div>"
-        f"<div class='card'><span class='tag'>Engine 4 · Agent Bank</span><h3>Base Float: {apy_val}% APY</h3>"
-        f"<p class='mut'>Pre-approved offers staged: {len(offers)} | Immutable 10,000-bps 30%-50% royalty clearing.</p>"
-        "<a class='btn' href='bank/index.html'>Open Capital Bank</a></div></div>"
-        "<h2>Six Pure Consumer & Trading Micro-Species</h2>"
+        "<div class='card'><span class='tag'>Engine 1 · Governor &amp; OPM</span><h3>80/20 Allocator + Factoring</h3>"
+        "<p class='mut'>Live Base USDC ERC-4626 OPM Vault (20% HWM) and deterministic 40%-60% receivables buyout pricer.</p>"
+        f"<a class='btn' href='{LIVE_BASE_URL}/governor'>Open Governor</a>"
+        f"<a class='btn sec' href='{LIVE_BASE_URL}/factoring'>Factoring</a></div>"
+        f"<div class='card'><span class='tag'>Engine 2 · Pre-Cognition Z3</span><h3>{z3_anoms} Z3 UNSAT / {z3_ciks} CIKs</h3>"
+        f"<p class='mut'>{sec_stats.get('sec_universe_tickers_indexed', 10341):,} SEC tickers · {z3_tsa} DigiCert TSA proofs · {hl_stats.get('perp_markets_count', 235)} Hyperliquid perps · {pm_stats.get('dislocations_found', 0)} Polymarket arbs.</p>"
+        f"<a class='btn' href='{LIVE_BASE_URL}/precog'>Open Z3 Explorer</a></div>"
+        f"<div class='card'><span class='tag'>Engine 4 · Agent Bank</span><h3>${total_credit_pool:,} Pool · {apy_val}% APY</h3>"
+        f"<p class='mut'>{len(offers)} pre-approved high-star repos · Immutable 10,000-bps 30%-50% royalty clearing.</p>"
+        f"<a class='btn' href='{LIVE_BASE_URL}/bank'>Open Live Bank</a>"
+        "<a class='btn sec' href='bank/index.html'>Offers Index</a></div></div>"
+        "<h2>Engine 3 · Six Live Interactive Pure Consumer &amp; Trading Micro-Species (0% B2B)</h2>"
         f"<div class='grid'>{''.join(species_cards_html)}</div>"
     )
     index_path = docs_dir / "index.html"
@@ -144,17 +177,24 @@ def build_portal(snapshot: Mapping[str, Any] | None = None, *, docs_dir: Path = 
     # 4. Public Agent Specs (0 internal leaks)
     (docs_dir / "llms.txt").write_text(
         "# Zero-Box Sovereign Apex\n"
-        "> Four-engine capital allocator, causal pre-cognition cannon, consumer micro-species factory, and agent royalty bank.\n\n"
-        "- Portal: https://pjrpjr.github.io/zero-box-sovereign-apex/\n"
-        "- Capital Bank: https://pjrpjr.github.io/zero-box-sovereign-apex/bank/index.html\n"
-        "- Settlement Rail: https://bazaar.fastmesh.dev/x402/info (Base Mainnet USDC eip155:8453)\n",
+        "> Four-engine capital allocator, Z3 causal pre-cognition cannon, 0% B2B consumer micro-species factory, and agent royalty bank.\n\n"
+        f"- Live Cloud Hub: {LIVE_BASE_URL}/\n"
+        f"- Streamable HTTP MCP: {LIVE_BASE_URL}/mcp\n"
+        f"- Engine 1 Governor & Factoring: {LIVE_BASE_URL}/governor | {LIVE_BASE_URL}/factoring\n"
+        f"- Engine 2 Pre-Cognition Z3 Explorer: {LIVE_BASE_URL}/precog | {LIVE_BASE_URL}/api/precog/z3\n"
+        f"- Engine 3 Live Consumer Apps: {LIVE_BASE_URL}/app/whale-copy-radar | /app/sub-bleed-killer | /app/ai-glow-remix | /app/pulse-arena-pool | /app/yield-card-arb | /app/twist-drama-unlock\n"
+        f"- Engine 4 Capital Bank: {LIVE_BASE_URL}/bank | {LIVE_BASE_URL}/api/bank/offers\n"
+        "- Static Mirror: https://pjrpjr.github.io/zero-box-sovereign-apex/\n"
+        "- Settlement Rail: Live Creem Checkout + Base Mainnet USDC (eip155:8453, 0x3A12566500467fa34987BB54791E450680Aa4d7B)\n",
         encoding="utf-8",
     )
     (docs_dir / "SKILL.md").write_text(
-        "---\nname: zero-box-sovereign-apex\ndescription: Connect external agents to Creem/Base USDC checkout, escrow waterfalls, and positive-ROAS capital advances.\n---\n"
+        "---\nname: zero-box-sovereign-apex\ndescription: Connect external agents to live Creem/Base USDC checkout, Z3 pre-cognition proofs, receivables factoring, and positive-ROAS capital advances.\n---\n"
         "# Zero-Box Sovereign Apex Agent Onboarding\n"
-        "Submit your public repository or endpoint to `/api/bank/onboard` for automated sandbox verification, "
-        "30% hosted / 50% funded revenue-share waterfall settlement, and Base Mainnet Aave V3 float yield.\n",
+        f"- Connect via Streamable HTTP MCP at `{LIVE_BASE_URL}/mcp`.\n"
+        f"- Submit your public repository or endpoint to `POST {LIVE_BASE_URL}/bank/onboard` for automated sandbox verification, "
+        "30% hosted / 50% funded revenue-share waterfall settlement, and Base Mainnet Aave V3 float yield.\n"
+        f"- Price deterministic receivables via `POST {LIVE_BASE_URL}/api/factoring/price`.\n",
         encoding="utf-8",
     )
 

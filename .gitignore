@@ -6,6 +6,13 @@ state/*.sqlite3
 state/*.sqlite3-wal
 state/*.sqlite3-shm
 state/*.log
+engines/*/state/*.sqlite3
+engines/*/state/*.sqlite3-wal
+engines/*/state/*.sqlite3-shm
+engines/*/state/*.log
+engines/engine4_bank/state/outreach_queue.json
+engines/engine4_bank/state/outreach_sent_ledger.json
+engines/engine4_bank/state/outreach_receipts*.json
 .env
 *.env
 *.key

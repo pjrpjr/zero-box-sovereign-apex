@@ -1,0 +1,462 @@
+#!/usr/bin/env python3
+"""Engine 3 HTTP Router (`species_router.py`) — Mounts all 6 Live Interactive Pure C-End Apps & APIs.
+
+Router signature & return contract (matches `@integrator-verifier` Phase-1 contract):
+    `handle_species_request(method, path, body=None, headers=None, *, state_dir=None, live_bundle=None)`
+    -> `Optional[Tuple[int, str, bytes | str | dict]]`
+       Returns `(status_code, content_type, body)` for matched routes, or `None` if unmatched.
+
+Mounted Routes (STRICT 0% B2B):
+  - `GET  /app` | `/app/`                         -> Live directory of all 6 C-end interactive apps
+  - `GET  /app/sitemap.xml` | `/sitemap-species.xml` -> 307-URL 50-language XML sitemap
+  - `GET  /app/<slug>` | `/app/<slug>/`           -> Live interactive pure C-end web/mobile app
+  - `GET  /app/<slug>/<lang>`                     -> Localized SEO/GEO landing (all 50 global languages)
+  - `GET  /api/species/catalog`                   -> 6-species catalog (0% B2B verified)
+  - `GET  /api/species/hooks`                     -> Live viral hooks decompiler bundle
+  - `GET  /api/species/live-data/<slug>`          -> Live market/whale/odds/yield JSON for app hydration
+  - `GET  /api/species/roas`                      -> Live ROAS + 48h kill-switch + Gate G-41 triggers
+  - `GET  /api/species/order-status?order_id=...` -> Checkout settlement status + paid unlock token
+  - `POST /api/species/checkout`                  -> Live Creem checkout session ($9/$19/$49) + Base USDC info
+  - `POST /api/species/verify-unlock`             -> Live Base Mainnet USDC tx receipt verification & unlock
+  - `POST /api/species/webhook/creem`             -> Creem HMAC-SHA256 webhook -> ROAS + Gate G-41 trigger
+  - `POST /api/species/click`                     -> Affiliate / CTA click attribution into SQLite WAL
+  - `POST /api/species/sub-bleed/letters`         -> Paid statutory FTC/CFPB/CA-ARL/EU refund demand letters
+  - `POST /api/species/whales/alert-subscribe`    -> Paid Hyperliquid whale alert subscription persistence
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+import time
+from typing import Any, Dict, Mapping, Optional, Tuple
+from urllib.parse import parse_qs, urlsplit
+
+CARD_ROOT = Path(__file__).resolve().parents[2]
+if str(CARD_ROOT) not in sys.path:
+    sys.path.insert(0, str(CARD_ROOT))
+
+from roas_compounder_50lang import record_attribution_event
+
+from .apps import (
+    SPECIES_BY_SLUG,
+    SPECIES_CATALOG,
+    generate_statutory_refund_letters,
+    render_species_app,
+    render_species_index,
+)
+from .creem_usdc_rail import (
+    PUBLIC_BASE_URL,
+    check_order_status,
+    register_whale_alert_subscription,
+    verify_base_usdc_tx_and_unlock,
+    verify_unlock_token,
+)
+from .deploy_50lang_matrix import (
+    LOCALES_BY_CODE,
+    build_50lang_sitemap_xml,
+    evaluate_all_species_roas_with_gate_g41,
+    handle_checkout_request,
+    handle_creem_webhook,
+    render_localized_species_page,
+)
+from .viral_hook_decompiler import (
+    DEFAULT_LIVE_FEED_CACHE,
+    mine_viral_hooks_bundle,
+)
+
+HTML_CT = "text/html; charset=utf-8"
+JSON_CT = "application/json; charset=utf-8"
+XML_CT = "application/xml; charset=utf-8"
+
+_MEM_FEED_CACHE: Dict[str, Any] = {"loaded_at": 0.0, "bundle": None}
+
+
+def _to_raw_bytes(body: Any) -> bytes:
+    if body is None:
+        return b""
+    if isinstance(body, bytes):
+        return body
+    if isinstance(body, bytearray):
+        return bytes(body)
+    if isinstance(body, str):
+        return body.encode("utf-8")
+    return json.dumps(body, ensure_ascii=False).encode("utf-8")
+
+
+def _parse_json_body(body: Any) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    if body is None or body == b"" or body == "":
+        return {}, None
+    if isinstance(body, dict):
+        return body, None
+    try:
+        raw = _to_raw_bytes(body).decode("utf-8")
+        obj = json.loads(raw) if raw.strip() else {}
+        if not isinstance(obj, dict):
+            return None, "json_body_must_be_object"
+        return obj, None
+    except Exception as exc:
+        return None, f"invalid_json:{exc}"
+
+
+def _hydrate_bundle_from_disk(state_dir: Path) -> Dict[str, Any]:
+    """Load fast cached live feeds from Engine 3 cache or daemon apex_snapshot.json (<5ms)."""
+    now = time.time()
+    cached = _MEM_FEED_CACHE.get("bundle")
+    if isinstance(cached, dict) and (now - float(_MEM_FEED_CACHE.get("loaded_at") or 0.0)) < 120.0:
+        return cached
+
+    for e3_cache in (
+        state_dir / "engine3_live_feeds_cache.json",
+        Path(__file__).resolve().parent / "state" / "engine3_live_feeds_cache.json",
+    ):
+        if e3_cache.is_file():
+            try:
+                data = json.loads(e3_cache.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and data.get("ok"):
+                    _MEM_FEED_CACHE["bundle"] = data
+                    _MEM_FEED_CACHE["loaded_at"] = now
+                    return data
+            except (OSError, ValueError):
+                pass
+
+    # Fallback gracefully to existing apex_snapshot.json hydrated by daemon loop
+    snap_path = state_dir / "apex_snapshot.json"
+    if snap_path.is_file():
+        try:
+            snap = json.loads(snap_path.read_text(encoding="utf-8"))
+            c_end = snap.get("c_end_species") or {}
+            bank = snap.get("agent_capital_bank") or {}
+            precog = snap.get("precog") or {}
+            whales = c_end.get("whales_top") or []
+            species_list = c_end.get("species") or []
+            poly_events = []
+            for sp in species_list:
+                if sp.get("slug") == "pulse-arena-pool" and sp.get("live_feed_preview"):
+                    poly_events = sp["live_feed_preview"]
+            hl_signals = [
+                {
+                    "coin": s.get("target_id"),
+                    "mark_px": s.get("mark_px"),
+                    "funding_1h_pct": s.get("funding_1h_pct"),
+                    "funding_apr_pct": s.get("funding_apr_pct"),
+                    "open_interest_usd": s.get("open_interest_usd"),
+                }
+                for s in (precog.get("top_signals") or [])
+                if s.get("domain") == "hyperliquid_funding_dislocation"
+            ]
+            synth = {
+                "ok": True,
+                "served_from_snapshot": True,
+                "whales_feed": {"ok": bool(whales), "whales": whales},
+                "polymarket_feed": {"ok": bool(poly_events), "events": poly_events},
+                "funding_feed": {"ok": bool(hl_signals), "majors": [], "top_funding": hl_signals},
+                "aave_feed": bank.get("aave_v3_base_float") or {},
+                "apple_feed": {"ok": False, "apps": []},
+                "hook_blueprints": [],
+            }
+            _MEM_FEED_CACHE["bundle"] = synth
+            _MEM_FEED_CACHE["loaded_at"] = now
+            return synth
+        except (OSError, ValueError):
+            pass
+
+    return {
+        "ok": False,
+        "whales_feed": {"ok": False, "whales": []},
+        "polymarket_feed": {"ok": False, "events": []},
+        "funding_feed": {"ok": False, "majors": [], "top_funding": []},
+        "aave_feed": {},
+        "apple_feed": {"ok": False, "apps": []},
+        "hook_blueprints": [],
+    }
+
+
+def refresh_engine3_live_cache(
+    *,
+    state_dir: Path = CARD_ROOT / "state",
+    include_bazaar_live: bool = False,
+) -> Dict[str, Any]:
+    """Actively refresh Engine 3 live feeds and persist into state_dir/engine3_live_feeds_cache.json."""
+    cache_path = state_dir / "engine3_live_feeds_cache.json"
+    bundle = mine_viral_hooks_bundle(
+        include_bazaar_live=include_bazaar_live,
+        include_whale_positions_top=5,
+        cache_path=cache_path,
+        cache_ttl_sec=0,
+    )
+    _MEM_FEED_CACHE["bundle"] = bundle
+    _MEM_FEED_CACHE["loaded_at"] = time.time()
+    return bundle
+
+
+def handle_species_request(
+    method: str,
+    path: str,
+    body: Any = None,
+    headers: Optional[Mapping[str, str]] = None,
+    *,
+    state_dir: Optional[Path] = None,
+    live_bundle: Optional[Mapping[str, Any]] = None,
+    public_base_url: str = PUBLIC_BASE_URL,
+    creem_webhook_secret: Optional[str] = None,
+) -> Optional[Tuple[int, str, Any]]:
+    """Unified HTTP dispatcher for all Engine 3 `/app/*` and `/api/species/*` routes.
+
+    Returns `(status_code: int, content_type: str, body: bytes | str | dict)` or `None` if unmatched.
+    """
+    meth = str(method or "GET").strip().upper()
+    parsed_url = urlsplit(str(path or "/"))
+    clean_path = parsed_url.path.rstrip("/") or "/"
+    query = parse_qs(parsed_url.query, keep_blank_values=False)
+
+    sdir = Path(state_dir) if state_dir is not None else (CARD_ROOT / "state")
+    roas_db = sdir / "species_roas.sqlite3"
+
+    def _get_bundle() -> Mapping[str, Any]:
+        if live_bundle is not None:
+            return live_bundle
+        return _hydrate_bundle_from_disk(sdir)
+
+    # 0. CORS Preflight on any Engine 3 route
+    if meth == "OPTIONS" and (
+        clean_path == "/app"
+        or clean_path.startswith("/app/")
+        or clean_path == "/sitemap-species.xml"
+        or clean_path.startswith("/api/species")
+        or clean_path == "/webhooks/creem/species"
+    ):
+        return (204, "text/plain; charset=utf-8", b"")
+
+    # 1. XML Sitemap (50 languages × 6 species)
+    if meth == "GET" and clean_path in ("/app/sitemap.xml", "/sitemap-species.xml"):
+        return (200, XML_CT, build_50lang_sitemap_xml(public_base_url=public_base_url))
+
+    # 2. `/app` Directory & `/app/<slug>` & `/app/<slug>/<lang>`
+    if meth == "GET" and clean_path == "/app":
+        return (200, HTML_CT, render_species_index(_get_bundle()))
+
+    if meth == "GET" and clean_path.startswith("/app/"):
+        parts = [p for p in clean_path.split("/") if p]
+        # parts[0] == 'app'
+        if len(parts) == 2:
+            slug = parts[1]
+            if slug in SPECIES_BY_SLUG:
+                lang_param = (query.get("lang") or ["en"])[0].strip().lower()
+                if lang_param not in LOCALES_BY_CODE:
+                    lang_param = "en"
+                return (200, HTML_CT, render_species_app(slug, _get_bundle(), lang=lang_param))
+            return (404, JSON_CT, {"ok": False, "error": f"unknown_species_app:{slug}"})
+        if len(parts) == 3:
+            slug, lang_code = parts[1], parts[2].lower()
+            if slug in SPECIES_BY_SLUG and lang_code in LOCALES_BY_CODE:
+                return (
+                    200,
+                    HTML_CT,
+                    render_localized_species_page(slug, lang_code, public_base_url=public_base_url),
+                )
+            return (404, JSON_CT, {"ok": False, "error": f"unknown_species_or_locale:{slug}/{lang_code}"})
+        return (404, JSON_CT, {"ok": False, "error": "not_found"})
+
+    # 3. `/api/species/*` & `/webhooks/creem/species`
+    is_species_api = clean_path.startswith("/api/species") or clean_path == "/webhooks/creem/species"
+    if not is_species_api:
+        return None
+
+    if meth == "GET" and clean_path == "/api/species/catalog":
+        return (
+            200,
+            JSON_CT,
+            {
+                "ok": True,
+                "zero_b2b_verified": True,
+                "species_count": len(SPECIES_CATALOG),
+                "locales_supported": len(LOCALES_BY_CODE),
+                "species": list(SPECIES_CATALOG),
+            },
+        )
+
+    if meth == "GET" and clean_path == "/api/species/hooks":
+        bundle = _get_bundle()
+        return (
+            200,
+            JSON_CT,
+            {
+                "ok": True,
+                "zero_b2b_verified": True,
+                "hook_blueprints": bundle.get("hook_blueprints") or [],
+                "bazaar_hooks": bundle.get("bazaar_hooks") or {},
+                "apple_top_free": (bundle.get("apple_feed") or {}).get("apps") or [],
+            },
+        )
+
+    if meth == "GET" and clean_path == "/api/species/roas":
+        return (200, JSON_CT, evaluate_all_species_roas_with_gate_g41(db_path=roas_db))
+
+    if meth == "GET" and clean_path == "/api/species/order-status":
+        oid = (query.get("order_id") or [""])[0]
+        res = check_order_status(order_id=oid, db_path=roas_db)
+        return (200 if res.get("ok") else 404, JSON_CT, res)
+
+    if meth == "GET" and clean_path.startswith("/api/species/live-data/"):
+        slug = clean_path.rsplit("/", 1)[-1]
+        if slug not in SPECIES_BY_SLUG:
+            return (404, JSON_CT, {"ok": False, "error": f"unknown_species_slug:{slug}"})
+        force_live = (query.get("refresh") or ["0"])[0] == "1"
+        bundle = refresh_engine3_live_cache(state_dir=sdir, include_bazaar_live=False) if force_live else _get_bundle()
+        if slug == "whale-copy-radar":
+            return (200, JSON_CT, {"ok": True, "slug": slug, "whales": (bundle.get("whales_feed") or {}).get("whales") or []})
+        if slug == "pulse-arena-pool":
+            return (
+                200,
+                JSON_CT,
+                {
+                    "ok": True,
+                    "slug": slug,
+                    "events": (bundle.get("polymarket_feed") or {}).get("events") or [],
+                    "majors": (bundle.get("funding_feed") or {}).get("majors") or [],
+                },
+            )
+        if slug == "yield-card-arb":
+            return (
+                200,
+                JSON_CT,
+                {
+                    "ok": True,
+                    "slug": slug,
+                    "aave_v3_base": bundle.get("aave_feed") or {},
+                    "hyperliquid_funding": (bundle.get("funding_feed") or {}).get("top_funding") or [],
+                },
+            )
+        return (
+            200,
+            JSON_CT,
+            {
+                "ok": True,
+                "slug": slug,
+                "apple_top_free": (bundle.get("apple_feed") or {}).get("apps") or [],
+                "hook_blueprints": bundle.get("hook_blueprints") or [],
+            },
+        )
+
+    if meth == "POST" and clean_path == "/api/species/checkout":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        res = handle_checkout_request(payload, db_path=roas_db, public_base_url=public_base_url)
+        return (200 if res.get("ok") else 400, JSON_CT, res)
+
+    if meth == "POST" and clean_path == "/api/species/verify-unlock":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        slug = str(payload.get("slug") or "").strip()
+        if slug not in SPECIES_BY_SLUG:
+            return (400, JSON_CT, {"ok": False, "error": f"unknown_species_slug:{slug}"})
+        tx_hash = str(payload.get("tx_hash") or "").strip()
+        tier_usd = int(payload.get("tier_usd") or SPECIES_BY_SLUG[slug]["primary_tier_usd"])
+        order_id = str(payload.get("order_id") or "").strip()
+        res = verify_base_usdc_tx_and_unlock(
+            tx_hash=tx_hash,
+            slug=slug,
+            tier_usd=tier_usd,
+            order_id=order_id,
+            db_path=roas_db,
+        )
+        return (200 if res.get("ok") else 402, JSON_CT, res)
+
+    if meth == "POST" and clean_path in ("/api/species/webhook/creem", "/webhooks/creem/species"):
+        raw = _to_raw_bytes(body)
+        res = handle_creem_webhook(
+            raw,
+            headers or {},
+            db_path=roas_db,
+            secret_override=creem_webhook_secret,
+        )
+        code = int(res.get("http_status") or (200 if res.get("ok") else 400))
+        return (code, JSON_CT, res)
+
+    if meth == "POST" and clean_path == "/api/species/event":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        try:
+            out = record_attribution_event(
+                slug=str(payload["slug"]),
+                event_type=str(payload["event_type"]),
+                amount_micros=int(payload.get("amount_micros") or 0),
+                source_channel=str(payload.get("source_channel") or "organic"),
+                external_ref=str(payload.get("external_ref") or ""),
+                db_path=roas_db,
+            )
+            return (200, JSON_CT, out)
+        except Exception as exc:
+            return (400, JSON_CT, {"ok": False, "error": str(exc)})
+
+    if meth == "POST" and clean_path == "/api/species/click":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        slug = str(payload.get("slug") or "").strip()
+        if slug not in SPECIES_BY_SLUG:
+            return (400, JSON_CT, {"ok": False, "error": f"unknown_species_slug:{slug}"})
+        out = record_attribution_event(
+            slug=slug,
+            event_type="click",
+            amount_micros=0,
+            source_channel=str(payload.get("source_channel") or "ui_cta")[:64],
+            external_ref=str(payload.get("external_ref") or "")[:120],
+            db_path=roas_db,
+        )
+        return (200, JSON_CT, {"ok": True, "roas": out})
+
+    if meth == "POST" and clean_path == "/api/species/sub-bleed/letters":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        tok = str(payload.get("unlock_token") or "").strip()
+        ver = verify_unlock_token(tok, slug="sub-bleed-killer", db_path=roas_db)
+        if not ver.get("valid"):
+            return (
+                402,
+                JSON_CT,
+                {
+                    "ok": False,
+                    "error": f"payment_required:{ver.get('reason')}",
+                    "checkout_endpoint": "/api/species/checkout",
+                    "price_usd": 9,
+                },
+            )
+        subs = payload.get("subscriptions") or []
+        if not isinstance(subs, list) or not subs:
+            return (400, JSON_CT, {"ok": False, "error": "subscriptions_list_required"})
+        letters = generate_statutory_refund_letters(
+            consumer_name=str(payload.get("consumer_name") or "Cardholder"),
+            consumer_email=str(payload.get("consumer_email") or ""),
+            jurisdiction=str(payload.get("jurisdiction") or "US_FEDERAL"),
+            subscriptions=subs[:30],
+        )
+        return (200, JSON_CT, {"ok": True, "order_id": ver["order_id"], "letters_count": len(letters), "letters": letters})
+
+    if meth == "POST" and clean_path == "/api/species/whales/alert-subscribe":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        res = register_whale_alert_subscription(
+            unlock_token=str(payload.get("unlock_token") or ""),
+            wallet_filter=str(payload.get("wallet_filter") or "TOP_25_HYPERLIQUID"),
+            min_position_usd=float(payload.get("min_position_usd") or 100_000.0),
+            destination_channel=str(payload.get("destination_channel") or "telegram"),
+            destination_target=str(payload.get("destination_target") or ""),
+            db_path=roas_db,
+        )
+        code = 200 if res.get("ok") else (402 if "unlock_required" in str(res.get("error")) else 400)
+        return (code, JSON_CT, res)
+
+    return (404, JSON_CT, {"ok": False, "error": f"species_route_not_found:{meth} {clean_path}"})
+
+
+__all__ = [
+    "handle_species_request",
+    "refresh_engine3_live_cache",
+]

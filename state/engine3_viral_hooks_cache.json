@@ -1,0 +1,148 @@
+{
+  "ok": true,
+  "fetched_at_utc": "2026-12-07T22:32:55Z",
+  "cached_at_epoch": 1796682775.11428,
+  "served_from_cache": false,
+  "consumer_brand": "capcut",
+  "budget_cap_micros": 50000,
+  "spent_micros": 25000,
+  "within_budget_ok": true,
+  "ad_hooks": [
+    {
+      "source": "bazaar_intel_ad_social_waterfall_live",
+      "brand": "capcut",
+      "hook_text": "OpenCut: The open-source CapCut alternative",
+      "excerpt": "The timing of the project was pretty good and things were just aligned: AI video is booming, capcut is popular but changed pricing, there’s regulatory risk, and the dev is building publicly.",
+      "pain_category": "pricing_spike",
+      "channel": "hackernews",
+      "cta": "",
+      "landing_url": "https://github.com/OpenCut-app/OpenCut",
+      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+      "engagement_metric": null
+    },
+    {
+      "source": "bazaar_intel_ad_social_waterfall_live",
+      "brand": "capcut",
+      "hook_text": "Apple brings Final Cut Pro and Logic Pro to iPad",
+      "excerpt": "The $5 per month pricing is for skeptics to try the product without committing to a $299 purchase. And yes, it does bring in some revenue from non-professionals, but they have other alternatives on iPad. Including iMovie from Apple which is",
+      "pain_category": "pricing_spike",
+      "channel": "hackernews",
+      "cta": "",
+      "landing_url": "https://www.apple.com/newsroom/2023/05/apple-brings-final-cut-pro-and-logic-pro-to-ipad/",
+      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+      "engagement_metric": null
+    },
+    {
+      "source": "bazaar_intel_ad_social_waterfall_live",
+      "brand": "capcut",
+      "hook_text": "Studio thread: October 2026 (cont.)",
+      "excerpt": "Orbit desk thread from 24 Oct 2026 (Ben OK 17:37 London). It succeeds the studio thread on OWB PR #99 (https://github.com/TheLaughingGod1986/orbit-with-ben/pull/99), which hit GitHub's 2,500-comment limit, so new posts there fail with 403. ",
+      "pain_category": "broken_api",
+      "channel": "github",
+      "cta": "",
+      "landing_url": "https://github.com/TheLaughingGod1986/orbit-with-ben/issues/264",
+      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+      "engagement_metric": 2213.0
+    },
+    {
+      "source": "bazaar_intel_ad_social_waterfall_live",
+      "brand": "capcut",
+      "hook_text": "Show HN: I created automatic subtitling app to boost short videos",
+      "excerpt": "I signed up. I often have to caption videos for TikTok/Reels etc. I normally use CapCut mobile (desktop version has weak subtitling). It is a massive PITA to make compelling engaging captions like this. Going back and adding emojis etc is a",
+      "pain_category": "pricing_spike",
+      "channel": "hackernews",
+      "cta": "",
+      "landing_url": "https://videofa.st/en/short-video/automatic-subtitles/",
+      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+      "engagement_metric": null
+    },
+    {
+      "source": "bazaar_intel_ad_social_waterfall_live",
+      "brand": "capcut",
+      "hook_text": "CapCut剪映国际版-视频剪辑编辑制作工具 解锁专业版 资源url：https://pan.quark.cn/s/0429109c3069 海量资源频道：https://t.me/okpojie 海量资源网站：http",
+      "excerpt": "CapCut剪映国际版-视频剪辑编辑制作工具 解锁专业版 资源url：https://pan.quark.cn/s/0429109c3069 海量资源频道：https://t.me/okpojie 海量资源网站：https://www.okpojie.com/",
+      "pain_category": "rate_limit",
+      "channel": "bluesky",
+      "cta": "",
+      "landing_url": "https://bsky.app/profile/yesokplease.bsky.social/post/3n44f5cavbc2r",
+      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+      "engagement_metric": null
+    },
+    {
+      "source": "bazaar_intel_ad_social_waterfall_live",
+      "brand": "capcut",
+      "hook_text": "Apple Creator Studio",
+      "excerpt": "I would assume it's because younger generations of creatives are using their software less and less, increasing the risk of losing the market completely on the software side. At this pricing, more of them will turn to paying Apple rather th",
+      "pain_category": "pricing_spike",
+      "channel": "hackernews",
+      "cta": "",
+      "landing_url": "https://www.apple.com/newsroom/2026/01/introducing-apple-creator-studio-an-inspiring-collection-of-creative-apps/",
+      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+      "engagement_metric": null
+    },
+    {
+      "source": "bazaar_intel_ad_social_waterfall_live",
+      "brand": "capcut",
+      "hook_text": "Where did all the wealth go? To our kids.",
+      "excerpt": "Let's say that in the counterfeiting example, the counterfeiters pumped $300 billion a year of counterfeit bills into the economy. The counterfeiters spend all this money on wine and women. When the counterfeiters are found out, this $300 b",
+      "pain_category": "pricing_spike",
+      "channel": "hackernews",
+      "cta": "",
+      "landing_url": "http://business.theatlantic.com/2009/03/where_did_all_the_wealth_go_to_our_kids.php",
+      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+      "engagement_metric": null
+    },
+    {
+      "source": "bazaar_intel_ad_social_waterfall_live",
+      "brand": "capcut",
+      "hook_text": "How it works with multiple subscription package have same period and different price?",
+      "excerpt": "Tags: ios, swift, storekit | Answers: 1",
+      "pain_category": "pricing_spike",
+      "channel": "stackexchange",
+      "cta": "",
+      "landing_url": "https://stackoverflow.com/questions/74859239/how-it-works-with-multiple-subscription-package-have-same-period-and-different-p",
+      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+      "engagement_metric": null
+    },
+    {
+      "source": "bazaar_intel_ad_social_waterfall_live",
+      "brand": "capcut",
+      "hook_text": "He Already has a Galaxy S27 Pro?! Samsung Please Send me One #CapCut #samsung #galaxy #s27 #android",
+      "excerpt": "He Already has a Galaxy S27 Pro?! Samsung Please Send me One #CapCut #samsung #galaxy #s27 #android",
+      "pain_category": "rate_limit",
+      "channel": "bluesky",
+      "cta": "",
+      "landing_url": "https://bsky.app/profile/altorhok.bsky.social/post/3n44egcn4zb2f",
+      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+      "engagement_metric": null
+    },
+    {
+      "source": "bazaar_intel_ad_social_waterfall_live",
+      "brand": "capcut",
+      "hook_text": "#buddhism #deathmeditations #gengomlam #CapCut",
+      "excerpt": "#buddhism #deathmeditations #gengomlam #CapCut",
+      "pain_category": "rate_limit",
+      "channel": "bluesky",
+      "cta": "",
+      "landing_url": "https://bsky.app/profile/modernbuddhism.bsky.social/post/3n44ed45zxy2f",
+      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+      "engagement_metric": null
+    }
+  ],
+  "run_receipts": [
+    {
+      "card_id": "bazaar_intel_ad_social_waterfall_live",
+      "run_id": "r_487507412a42",
+      "outcome": "ok",
+      "charged_micros": 25000,
+      "http_sha256": "6e1353f77ab4cf1fffc24bb2510ccce4667fafb751a15e18f158c7930e96b464"
+    }
+  ],
+  "discovery": {
+    "ok": true,
+    "query": "tiktok creative center",
+    "cards": [],
+    "wholesale_matches": [],
+    "source_sha256": "1376a74c143538b785f86e933c36eadd173fcefafab4a5d84edf8a465a424743"
+  }
+}

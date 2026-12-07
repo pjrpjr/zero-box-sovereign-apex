@@ -194,7 +194,29 @@ class TestZeroBoxSovereignApex(unittest.TestCase):
                     self.assertEqual(r.status, 200)
                     h = json.loads(r.read().decode("utf-8"))
                     self.assertTrue(h["ok"])
+                    self.assertEqual(h["engines_mounted"], 4)
                     self.assertEqual(h["zero_b2b_species"], 6)
+
+                for route in (
+                    "/",
+                    "/governor",
+                    "/factoring",
+                    "/precog",
+                    "/api/precog/z3",
+                    "/bank",
+                    "/bank/claim/stickerdaniel__linkedin-mcp-server",
+                    "/app/whale-copy-radar",
+                    "/app/sub-bleed-killer",
+                    "/app/ai-glow-remix",
+                    "/app/pulse-arena-pool",
+                    "/app/yield-card-arb",
+                    "/app/twist-drama-unlock",
+                    "/sitemap.xml",
+                    "/llms.txt",
+                ):
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}{route}", timeout=8) as rr:
+                        self.assertEqual(rr.status, 200, f"Expected 200 for {route}")
+                        self.assertGreater(len(rr.read()), 80, f"Empty body for {route}")
 
                 req = urllib.request.Request(
                     f"http://127.0.0.1:{port}/mcp",
@@ -204,7 +226,7 @@ class TestZeroBoxSovereignApex(unittest.TestCase):
                 )
                 with urllib.request.urlopen(req, timeout=5) as r2:
                     m = json.loads(r2.read().decode("utf-8"))
-                    self.assertEqual(len(m["result"]["tools"]), 3)
+                    self.assertGreaterEqual(len(m["result"]["tools"]), 6)
             finally:
                 srv.shutdown()
                 srv.server_close()

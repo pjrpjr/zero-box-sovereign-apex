@@ -1,0 +1,1252 @@
+{
+  "ok": true,
+  "mined_at_utc": "2026-12-07T22:32:55Z",
+  "cached_at_epoch": 1796682848.850889,
+  "served_from_cache": false,
+  "zero_b2b_verified": true,
+  "bazaar_hooks": {
+    "ok": true,
+    "fetched_at_utc": "2026-12-07T22:32:55Z",
+    "cached_at_epoch": 1796682775.11428,
+    "served_from_cache": false,
+    "consumer_brand": "capcut",
+    "budget_cap_micros": 50000,
+    "spent_micros": 25000,
+    "within_budget_ok": true,
+    "ad_hooks": [
+      {
+        "source": "bazaar_intel_ad_social_waterfall_live",
+        "brand": "capcut",
+        "hook_text": "OpenCut: The open-source CapCut alternative",
+        "excerpt": "The timing of the project was pretty good and things were just aligned: AI video is booming, capcut is popular but changed pricing, there’s regulatory risk, and the dev is building publicly.",
+        "pain_category": "pricing_spike",
+        "channel": "hackernews",
+        "cta": "",
+        "landing_url": "https://github.com/OpenCut-app/OpenCut",
+        "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+        "engagement_metric": null
+      },
+      {
+        "source": "bazaar_intel_ad_social_waterfall_live",
+        "brand": "capcut",
+        "hook_text": "Apple brings Final Cut Pro and Logic Pro to iPad",
+        "excerpt": "The $5 per month pricing is for skeptics to try the product without committing to a $299 purchase. And yes, it does bring in some revenue from non-professionals, but they have other alternatives on iPad. Including iMovie from Apple which is",
+        "pain_category": "pricing_spike",
+        "channel": "hackernews",
+        "cta": "",
+        "landing_url": "https://www.apple.com/newsroom/2023/05/apple-brings-final-cut-pro-and-logic-pro-to-ipad/",
+        "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+        "engagement_metric": null
+      },
+      {
+        "source": "bazaar_intel_ad_social_waterfall_live",
+        "brand": "capcut",
+        "hook_text": "Studio thread: October 2026 (cont.)",
+        "excerpt": "Orbit desk thread from 24 Oct 2026 (Ben OK 17:37 London). It succeeds the studio thread on OWB PR #99 (https://github.com/TheLaughingGod1986/orbit-with-ben/pull/99), which hit GitHub's 2,500-comment limit, so new posts there fail with 403. ",
+        "pain_category": "broken_api",
+        "channel": "github",
+        "cta": "",
+        "landing_url": "https://github.com/TheLaughingGod1986/orbit-with-ben/issues/264",
+        "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+        "engagement_metric": 2213.0
+      },
+      {
+        "source": "bazaar_intel_ad_social_waterfall_live",
+        "brand": "capcut",
+        "hook_text": "Show HN: I created automatic subtitling app to boost short videos",
+        "excerpt": "I signed up. I often have to caption videos for TikTok/Reels etc. I normally use CapCut mobile (desktop version has weak subtitling). It is a massive PITA to make compelling engaging captions like this. Going back and adding emojis etc is a",
+        "pain_category": "pricing_spike",
+        "channel": "hackernews",
+        "cta": "",
+        "landing_url": "https://videofa.st/en/short-video/automatic-subtitles/",
+        "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+        "engagement_metric": null
+      },
+      {
+        "source": "bazaar_intel_ad_social_waterfall_live",
+        "brand": "capcut",
+        "hook_text": "CapCut剪映国际版-视频剪辑编辑制作工具 解锁专业版 资源url：https://pan.quark.cn/s/0429109c3069 海量资源频道：https://t.me/okpojie 海量资源网站：http",
+        "excerpt": "CapCut剪映国际版-视频剪辑编辑制作工具 解锁专业版 资源url：https://pan.quark.cn/s/0429109c3069 海量资源频道：https://t.me/okpojie 海量资源网站：https://www.okpojie.com/",
+        "pain_category": "rate_limit",
+        "channel": "bluesky",
+        "cta": "",
+        "landing_url": "https://bsky.app/profile/yesokplease.bsky.social/post/3n44f5cavbc2r",
+        "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+        "engagement_metric": null
+      },
+      {
+        "source": "bazaar_intel_ad_social_waterfall_live",
+        "brand": "capcut",
+        "hook_text": "Apple Creator Studio",
+        "excerpt": "I would assume it's because younger generations of creatives are using their software less and less, increasing the risk of losing the market completely on the software side. At this pricing, more of them will turn to paying Apple rather th",
+        "pain_category": "pricing_spike",
+        "channel": "hackernews",
+        "cta": "",
+        "landing_url": "https://www.apple.com/newsroom/2026/01/introducing-apple-creator-studio-an-inspiring-collection-of-creative-apps/",
+        "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+        "engagement_metric": null
+      },
+      {
+        "source": "bazaar_intel_ad_social_waterfall_live",
+        "brand": "capcut",
+        "hook_text": "Where did all the wealth go? To our kids.",
+        "excerpt": "Let's say that in the counterfeiting example, the counterfeiters pumped $300 billion a year of counterfeit bills into the economy. The counterfeiters spend all this money on wine and women. When the counterfeiters are found out, this $300 b",
+        "pain_category": "pricing_spike",
+        "channel": "hackernews",
+        "cta": "",
+        "landing_url": "http://business.theatlantic.com/2009/03/where_did_all_the_wealth_go_to_our_kids.php",
+        "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+        "engagement_metric": null
+      },
+      {
+        "source": "bazaar_intel_ad_social_waterfall_live",
+        "brand": "capcut",
+        "hook_text": "How it works with multiple subscription package have same period and different price?",
+        "excerpt": "Tags: ios, swift, storekit | Answers: 1",
+        "pain_category": "pricing_spike",
+        "channel": "stackexchange",
+        "cta": "",
+        "landing_url": "https://stackoverflow.com/questions/74859239/how-it-works-with-multiple-subscription-package-have-same-period-and-different-p",
+        "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+        "engagement_metric": null
+      },
+      {
+        "source": "bazaar_intel_ad_social_waterfall_live",
+        "brand": "capcut",
+        "hook_text": "He Already has a Galaxy S27 Pro?! Samsung Please Send me One #CapCut #samsung #galaxy #s27 #android",
+        "excerpt": "He Already has a Galaxy S27 Pro?! Samsung Please Send me One #CapCut #samsung #galaxy #s27 #android",
+        "pain_category": "rate_limit",
+        "channel": "bluesky",
+        "cta": "",
+        "landing_url": "https://bsky.app/profile/altorhok.bsky.social/post/3n44egcn4zb2f",
+        "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+        "engagement_metric": null
+      },
+      {
+        "source": "bazaar_intel_ad_social_waterfall_live",
+        "brand": "capcut",
+        "hook_text": "#buddhism #deathmeditations #gengomlam #CapCut",
+        "excerpt": "#buddhism #deathmeditations #gengomlam #CapCut",
+        "pain_category": "rate_limit",
+        "channel": "bluesky",
+        "cta": "",
+        "landing_url": "https://bsky.app/profile/modernbuddhism.bsky.social/post/3n44ed45zxy2f",
+        "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+        "engagement_metric": null
+      }
+    ],
+    "run_receipts": [
+      {
+        "card_id": "bazaar_intel_ad_social_waterfall_live",
+        "run_id": "r_487507412a42",
+        "outcome": "ok",
+        "charged_micros": 25000,
+        "http_sha256": "6e1353f77ab4cf1fffc24bb2510ccce4667fafb751a15e18f158c7930e96b464"
+      }
+    ],
+    "discovery": {
+      "ok": true,
+      "query": "tiktok creative center",
+      "cards": [],
+      "wholesale_matches": [],
+      "source_sha256": "1376a74c143538b785f86e933c36eadd173fcefafab4a5d84edf8a465a424743"
+    }
+  },
+  "whales_feed": {
+    "ok": true,
+    "fetched_at_utc": "2026-12-07T22:31:54Z",
+    "total_rows_scanned": 1008,
+    "whales": [
+      {
+        "trader": "0x87f9cd15f5050a9283b8896300f7c8cf69ece2cf",
+        "display_name": "0x87f9...e2cf",
+        "account_value_usd": 112833510.78,
+        "day_pnl_usd": 1660365.12,
+        "week_pnl_usd": 23516507.35,
+        "month_pnl_usd": 60799115.45,
+        "all_time_pnl_usd": 127200178.49,
+        "day_roi_pct": 1.76,
+        "week_roi_pct": 17.59,
+        "day_volume_usd": 900450666.02,
+        "open_positions": []
+      },
+      {
+        "trader": "0x7fdafde5cfb5465924316eced2d3715494c517d1",
+        "display_name": "BobbyBigSize",
+        "account_value_usd": 28858340.95,
+        "day_pnl_usd": 398230.21,
+        "week_pnl_usd": 19144132.86,
+        "month_pnl_usd": 45761987.03,
+        "all_time_pnl_usd": 205816877.9,
+        "day_roi_pct": 1.02,
+        "week_roi_pct": 42.53,
+        "day_volume_usd": 49130582.06,
+        "open_positions": [
+          {
+            "coin": "BTC",
+            "side": "SHORT",
+            "size": 931.1962,
+            "entry_px": 50817.8,
+            "position_value_usd": 44546565.72912,
+            "unrealized_pnl_usd": 2774788.930889,
+            "return_on_equity_pct": 175.91,
+            "leverage_x": 30.0,
+            "liquidation_px": 63526.8396973991
+          },
+          {
+            "coin": "ETH",
+            "side": "SHORT",
+            "size": 11805.7005,
+            "entry_px": 1604.43,
+            "position_value_usd": 17191461.0681,
+            "unrealized_pnl_usd": 1750014.222822,
+            "return_on_equity_pct": 230.98,
+            "leverage_x": 25.0,
+            "liquidation_px": 2684.5867917579
+          },
+          {
+            "coin": "ZEC",
+            "side": "SHORT",
+            "size": 11515.68,
+            "entry_px": 777.3277,
+            "position_value_usd": 8661979.3392,
+            "unrealized_pnl_usd": 289478.413416,
+            "return_on_equity_pct": 16.17,
+            "leverage_x": 5.0,
+            "liquidation_px": 1964.6796367327
+          },
+          {
+            "coin": "SOL",
+            "side": "SHORT",
+            "size": 137121.78,
+            "entry_px": 66.7508,
+            "position_value_usd": 8144485.24488,
+            "unrealized_pnl_usd": 1008504.756604,
+            "return_on_equity_pct": 220.37,
+            "leverage_x": 20.0,
+            "liquidation_px": 164.6398588629
+          },
+          {
+            "coin": "HYPE",
+            "side": "LONG",
+            "size": 30221.91,
+            "entry_px": 58.7399,
+            "position_value_usd": 1757186.468748,
+            "unrealized_pnl_usd": -18046.770972,
+            "return_on_equity_pct": -5.08,
+            "leverage_x": 5.0,
+            "liquidation_px": null
+          }
+        ]
+      },
+      {
+        "trader": "0xdf954bbe619273a56e0cfa90dad8382195dc7d72",
+        "display_name": "0xdf95...7d72",
+        "account_value_usd": 50188147.38,
+        "day_pnl_usd": 1035838.91,
+        "week_pnl_usd": 13184036.84,
+        "month_pnl_usd": 44626544.05,
+        "all_time_pnl_usd": 49818094.63,
+        "day_roi_pct": 2.39,
+        "week_roi_pct": 29.14,
+        "day_volume_usd": 10647055.56,
+        "open_positions": [
+          {
+            "coin": "BTC",
+            "side": "SHORT",
+            "size": 796.3581,
+            "entry_px": 60662.9,
+            "position_value_usd": 38083436.57998,
+            "unrealized_pnl_usd": 10226025.408266,
+            "return_on_equity_pct": 846.71,
+            "leverage_x": 40.0,
+            "liquidation_px": 95411.0753873885
+          },
+          {
+            "coin": "ETH",
+            "side": "SHORT",
+            "size": 22829.6519,
+            "entry_px": 2045.25,
+            "position_value_usd": 33228558.34045,
+            "unrealized_pnl_usd": 13463789.533152,
+            "return_on_equity_pct": 720.88,
+            "leverage_x": 25.0,
+            "liquidation_px": 3103.3255552704
+          },
+          {
+            "coin": "HYPE",
+            "side": "SHORT",
+            "size": 97842.62,
+            "entry_px": 68.3766,
+            "position_value_usd": 5689744.03824,
+            "unrealized_pnl_usd": 1000405.218359,
+            "return_on_equity_pct": 149.53,
+            "leverage_x": 10.0,
+            "liquidation_px": 421.3250434522
+          },
+          {
+            "coin": "NEAR",
+            "side": "SHORT",
+            "size": 535473.4,
+            "entry_px": 3.47717,
+            "position_value_usd": 1558495.3307,
+            "unrealized_pnl_usd": 303436.875904,
+            "return_on_equity_pct": 162.97,
+            "leverage_x": 10.0,
+            "liquidation_px": 69.6207905894
+          },
+          {
+            "coin": "ZEC",
+            "side": "SHORT",
+            "size": 1389.31,
+            "entry_px": 861.526,
+            "position_value_usd": 1044149.8236,
+            "unrealized_pnl_usd": 152776.913961,
+            "return_on_equity_pct": 127.64,
+            "leverage_x": 10.0,
+            "liquidation_px": 26480.1342261476
+          }
+        ]
+      },
+      {
+        "trader": "0xfc27136e42af1732ddc9ce2605ea9bff1b959d9d",
+        "display_name": "0xfc27...9d9d",
+        "account_value_usd": 39792725.98,
+        "day_pnl_usd": -1787813.3,
+        "week_pnl_usd": 10224153.7,
+        "month_pnl_usd": 31222129.2,
+        "all_time_pnl_usd": 52411456.82,
+        "day_roi_pct": -4.36,
+        "week_roi_pct": 22.29,
+        "day_volume_usd": 111752461.31,
+        "open_positions": []
+      },
+      {
+        "trader": "0xfc667adba8d4837586078f4fdcdc29804337ca06",
+        "display_name": "0xfc66...ca06",
+        "account_value_usd": 91147180.09,
+        "day_pnl_usd": 1466900.21,
+        "week_pnl_usd": 9695950.92,
+        "month_pnl_usd": 11518818.52,
+        "all_time_pnl_usd": 57347314.62,
+        "day_roi_pct": 1.65,
+        "week_roi_pct": 12.04,
+        "day_volume_usd": 170659066.27,
+        "open_positions": []
+      },
+      {
+        "trader": "0xecb63caa47c7c4e77f60f1ce858cf28dc2b82b00",
+        "display_name": "0xecb6...2b00",
+        "account_value_usd": 83036090.08,
+        "day_pnl_usd": 216559.21,
+        "week_pnl_usd": 8576386.8,
+        "month_pnl_usd": 28718622.21,
+        "all_time_pnl_usd": 241919622.14,
+        "day_roi_pct": 0.36,
+        "week_roi_pct": 15.08,
+        "day_volume_usd": 624329785.09,
+        "open_positions": []
+      },
+      {
+        "trader": "0x0b8aa35c28b7c6ab18f11dc168f437a8a69fd4f8",
+        "display_name": "0x0b8a...d4f8",
+        "account_value_usd": 34377948.31,
+        "day_pnl_usd": 206336.47,
+        "week_pnl_usd": 7908686.66,
+        "month_pnl_usd": 25445904.99,
+        "all_time_pnl_usd": 8720367.83,
+        "day_roi_pct": 2.05,
+        "week_roi_pct": 59.99,
+        "day_volume_usd": 18158048.64,
+        "open_positions": []
+      },
+      {
+        "trader": "0xca4903c207a0df58bf37d4bc8bbc5210726f53c8",
+        "display_name": "0xca49...53c8",
+        "account_value_usd": 13885118.04,
+        "day_pnl_usd": -747004.77,
+        "week_pnl_usd": 7593262.95,
+        "month_pnl_usd": 22456621.06,
+        "all_time_pnl_usd": 32054363.57,
+        "day_roi_pct": -4.77,
+        "week_roi_pct": 54.35,
+        "day_volume_usd": 3859245.4899999998,
+        "open_positions": []
+      },
+      {
+        "trader": "0x8def9f50456c6c4e37fa5d3d57f108ed23992dae",
+        "display_name": "0x8def...2dae",
+        "account_value_usd": 34873927.68,
+        "day_pnl_usd": -600881.71,
+        "week_pnl_usd": 7454086.84,
+        "month_pnl_usd": -18397190.89,
+        "all_time_pnl_usd": -42692653.25,
+        "day_roi_pct": -1.76,
+        "week_roi_pct": 28.5,
+        "day_volume_usd": 848393.21,
+        "open_positions": []
+      },
+      {
+        "trader": "0x5d2822d7cf7f3aeefa3b92826645b5838b75caca",
+        "display_name": "0x5d28...caca",
+        "account_value_usd": 21449641.7,
+        "day_pnl_usd": 1567367.36,
+        "week_pnl_usd": 6949642.9,
+        "month_pnl_usd": 6949642.9,
+        "all_time_pnl_usd": 6949642.9,
+        "day_roi_pct": 17.15,
+        "week_roi_pct": 47.93,
+        "day_volume_usd": 0.0,
+        "open_positions": []
+      },
+      {
+        "trader": "0xf5d81a135f756ca16544e53c20fc20643ec3ad53",
+        "display_name": "0xf5d8...ad53",
+        "account_value_usd": 97968016.73,
+        "day_pnl_usd": 10770403.86,
+        "week_pnl_usd": 6890407.19,
+        "month_pnl_usd": 11548260.62,
+        "all_time_pnl_usd": 31812826.38,
+        "day_roi_pct": 12.71,
+        "week_roi_pct": 7.5,
+        "day_volume_usd": 1502836416.0500002,
+        "open_positions": []
+      },
+      {
+        "trader": "0xfe7ce058edc7cfcde9ef8262ba51f8d4796ab7ae",
+        "display_name": "0xfe7c...b7ae",
+        "account_value_usd": 36628363.09,
+        "day_pnl_usd": -1315724.18,
+        "week_pnl_usd": 6556944.97,
+        "month_pnl_usd": 11203634.38,
+        "all_time_pnl_usd": 29125445.43,
+        "day_roi_pct": -4.75,
+        "week_roi_pct": 24.39,
+        "day_volume_usd": 26892816.99,
+        "open_positions": []
+      },
+      {
+        "trader": "0xff4cd3826ecee12acd4329aada4a2d3419fc463c",
+        "display_name": "0xff4c...463c",
+        "account_value_usd": 44594662.86,
+        "day_pnl_usd": -147310.84,
+        "week_pnl_usd": 5251507.09,
+        "month_pnl_usd": 9411980.17,
+        "all_time_pnl_usd": 37952951.87,
+        "day_roi_pct": -0.41,
+        "week_roi_pct": 12.98,
+        "day_volume_usd": 874681417.18,
+        "open_positions": []
+      },
+      {
+        "trader": "0x024294c53a69c1e6b39810b3fac87385752fffa1",
+        "display_name": "0x0242...ffa1",
+        "account_value_usd": 23594380.31,
+        "day_pnl_usd": 799389.86,
+        "week_pnl_usd": 5179514.72,
+        "month_pnl_usd": -1519240.14,
+        "all_time_pnl_usd": 27098244.82,
+        "day_roi_pct": 5.43,
+        "week_roi_pct": 25.09,
+        "day_volume_usd": 28813088.12,
+        "open_positions": []
+      },
+      {
+        "trader": "0xb695651daa495f59dd2725c6fe98322d8b51a92d",
+        "display_name": "0xb695...a92d",
+        "account_value_usd": 19259200.46,
+        "day_pnl_usd": -554499.48,
+        "week_pnl_usd": 5095726.91,
+        "month_pnl_usd": 29689058.56,
+        "all_time_pnl_usd": 48924327.61,
+        "day_roi_pct": -2.88,
+        "week_roi_pct": 27.76,
+        "day_volume_usd": 5446130.16,
+        "open_positions": []
+      },
+      {
+        "trader": "0x856c35038594767646266bc7fd68dc26480e910d",
+        "display_name": "0x856c...910d",
+        "account_value_usd": 52573188.4,
+        "day_pnl_usd": -323705.65,
+        "week_pnl_usd": 4621366.42,
+        "month_pnl_usd": 11251717.93,
+        "all_time_pnl_usd": 51868218.92,
+        "day_roi_pct": -1.01,
+        "week_roi_pct": 12.34,
+        "day_volume_usd": 82270117.43,
+        "open_positions": []
+      },
+      {
+        "trader": "0x15a4f009bb324a3fb9e36137136b201e3fe0dfdb",
+        "display_name": "0x15a4...dfdb",
+        "account_value_usd": 25915933.69,
+        "day_pnl_usd": -315604.2,
+        "week_pnl_usd": 4289649.95,
+        "month_pnl_usd": 23947655.18,
+        "all_time_pnl_usd": 45478956.83,
+        "day_roi_pct": -1.2,
+        "week_roi_pct": 7.16,
+        "day_volume_usd": 0.0,
+        "open_positions": []
+      },
+      {
+        "trader": "0xaeaab54bbf65bfd6efed7d2eb68372298e3c2416",
+        "display_name": "0xaeaa...2416",
+        "account_value_usd": 16956504.54,
+        "day_pnl_usd": 761.04,
+        "week_pnl_usd": 3696322.63,
+        "month_pnl_usd": 4790906.25,
+        "all_time_pnl_usd": 12445833.13,
+        "day_roi_pct": 0.0,
+        "week_roi_pct": 27.8,
+        "day_volume_usd": 0.0,
+        "open_positions": []
+      },
+      {
+        "trader": "0xf517639a8872e756ac98d3c65507d2ebc25cc032",
+        "display_name": "NMTD -Thank you Jeff",
+        "account_value_usd": 12989497.1,
+        "day_pnl_usd": -16654.99,
+        "week_pnl_usd": 3616341.19,
+        "month_pnl_usd": 1918771.48,
+        "all_time_pnl_usd": 33007801.05,
+        "day_roi_pct": -0.14,
+        "week_roi_pct": 39.53,
+        "day_volume_usd": 523156864.19,
+        "open_positions": []
+      },
+      {
+        "trader": "0x4ba3979955f52158c0e4e3378b18985475182ce2",
+        "display_name": "0x4ba3...2ce2",
+        "account_value_usd": 25580314.9,
+        "day_pnl_usd": 247093.16,
+        "week_pnl_usd": 2957550.08,
+        "month_pnl_usd": 13726590.84,
+        "all_time_pnl_usd": 21458273.05,
+        "day_roi_pct": 12.0,
+        "week_roi_pct": 60.3,
+        "day_volume_usd": 378000.0,
+        "open_positions": []
+      },
+      {
+        "trader": "0x77eeda199553e33b246e4b4666849b9ad0972902",
+        "display_name": "0x77ee...2902",
+        "account_value_usd": 17759582.13,
+        "day_pnl_usd": -98804.92,
+        "week_pnl_usd": 2866881.3,
+        "month_pnl_usd": 7446591.65,
+        "all_time_pnl_usd": 4773892.87,
+        "day_roi_pct": -5.4,
+        "week_roi_pct": 79.8,
+        "day_volume_usd": 22695.32,
+        "open_positions": []
+      },
+      {
+        "trader": "0x007d76eec0ba411ce873a8819df50dd443d967a0",
+        "display_name": "0x007d...67a0",
+        "account_value_usd": 14529146.95,
+        "day_pnl_usd": -75374.65,
+        "week_pnl_usd": 2793071.53,
+        "month_pnl_usd": 1903550.23,
+        "all_time_pnl_usd": 3804502.19,
+        "day_roi_pct": -3.39,
+        "week_roi_pct": 86.24,
+        "day_volume_usd": 44635618.31,
+        "open_positions": []
+      },
+      {
+        "trader": "0x8f3c142fb2126d855ad1ef6c13376c7a687d33a6",
+        "display_name": "0x8f3c...33a6",
+        "account_value_usd": 16232131.99,
+        "day_pnl_usd": 8416.92,
+        "week_pnl_usd": 2762400.22,
+        "month_pnl_usd": 5221325.48,
+        "all_time_pnl_usd": 5229221.41,
+        "day_roi_pct": 0.05,
+        "week_roi_pct": 90.06,
+        "day_volume_usd": 4930658.12,
+        "open_positions": []
+      },
+      {
+        "trader": "0x469e9a7f624b04c24f0e64edf8d8a277e6bf58a5",
+        "display_name": "0x469e...58a5",
+        "account_value_usd": 12331316.35,
+        "day_pnl_usd": -842647.97,
+        "week_pnl_usd": 2752420.38,
+        "month_pnl_usd": 5848713.38,
+        "all_time_pnl_usd": 22117173.48,
+        "day_roi_pct": -10.25,
+        "week_roi_pct": 44.14,
+        "day_volume_usd": 19612280.19,
+        "open_positions": []
+      },
+      {
+        "trader": "0xdf6097a9e585e3d72556d19fa147562ffef5d3c7",
+        "display_name": "0xdf60...d3c7",
+        "account_value_usd": 4214272.9,
+        "day_pnl_usd": 388884.03,
+        "week_pnl_usd": 2572806.14,
+        "month_pnl_usd": 3027796.86,
+        "all_time_pnl_usd": 4925279.88,
+        "day_roi_pct": 44.84,
+        "week_roi_pct": 314.7,
+        "day_volume_usd": 3129814.52,
+        "open_positions": []
+      }
+    ],
+    "source_sha256": "5699388de5cbf48f75e2c2184528cc1ce4ac37d18608b8e083aeb03aca995074",
+    "position_receipts": [
+      "d2ed274ff02c6086aef51d962aa24632d534f355a5a8c76d159c64ba4e9f5973",
+      "30bb4d91cd2a8281d31187248989da1f7b1e2d0a0ae8bef6770b06871234a30e",
+      "31af6d410eccfe72a39be338c08cd0dbd871c0f1644914b56c1d0ecda0814a0a"
+    ]
+  },
+  "funding_feed": {
+    "ok": true,
+    "fetched_at_utc": "2026-12-07T22:31:59Z",
+    "total_markets": 235,
+    "majors": [
+      {
+        "coin": "XRP",
+        "mark_px": 0.790268,
+        "funding_1h_pct": -0.00244,
+        "funding_apr_pct": -21.4,
+        "day_notional_vol_usd": 49600807.97,
+        "open_interest_usd": 54093553.78
+      },
+      {
+        "coin": "BTC",
+        "mark_px": 47821.0,
+        "funding_1h_pct": 0.00125,
+        "funding_apr_pct": 10.95,
+        "day_notional_vol_usd": 4987873330.52,
+        "open_interest_usd": 2260423606.33
+      },
+      {
+        "coin": "ETH",
+        "mark_px": 1455.3,
+        "funding_1h_pct": 0.00125,
+        "funding_apr_pct": 10.95,
+        "day_notional_vol_usd": 1326217956.45,
+        "open_interest_usd": 1099994958.38
+      },
+      {
+        "coin": "SOL",
+        "mark_px": 59.359,
+        "funding_1h_pct": 0.00125,
+        "funding_apr_pct": 10.95,
+        "day_notional_vol_usd": 314510119.54,
+        "open_interest_usd": 251957850.5
+      },
+      {
+        "coin": "HYPE",
+        "mark_px": 58.152,
+        "funding_1h_pct": 0.00125,
+        "funding_apr_pct": 10.95,
+        "day_notional_vol_usd": 546286312.5,
+        "open_interest_usd": 1086225534.51
+      },
+      {
+        "coin": "DOGE",
+        "mark_px": 0.049046,
+        "funding_1h_pct": 0.00074,
+        "funding_apr_pct": 6.52,
+        "day_notional_vol_usd": 11558082.23,
+        "open_interest_usd": 19246673.6
+      }
+    ],
+    "top_funding": [
+      {
+        "coin": "AZTEC",
+        "mark_px": 0.009241,
+        "funding_1h_pct": -0.12468,
+        "funding_apr_pct": -1092.2,
+        "day_notional_vol_usd": 5628191.59,
+        "open_interest_usd": 1771401.41
+      },
+      {
+        "coin": "RESOLV",
+        "mark_px": 0.009895,
+        "funding_1h_pct": 0.05271,
+        "funding_apr_pct": 461.75,
+        "day_notional_vol_usd": 192155.11,
+        "open_interest_usd": 1817012.22
+      },
+      {
+        "coin": "MEME",
+        "mark_px": 0.000386,
+        "funding_1h_pct": -0.03862,
+        "funding_apr_pct": -338.32,
+        "day_notional_vol_usd": 545274.32,
+        "open_interest_usd": 1363864.68
+      },
+      {
+        "coin": "WLFI",
+        "mark_px": 0.0072,
+        "funding_1h_pct": -0.021,
+        "funding_apr_pct": -183.94,
+        "day_notional_vol_usd": 3195377.22,
+        "open_interest_usd": 5297551.34
+      },
+      {
+        "coin": "SAGA",
+        "mark_px": 0.01167,
+        "funding_1h_pct": 0.02068,
+        "funding_apr_pct": 181.13,
+        "day_notional_vol_usd": 5159.51,
+        "open_interest_usd": 2193752.68
+      },
+      {
+        "coin": "INIT",
+        "mark_px": 0.11643,
+        "funding_1h_pct": -0.01931,
+        "funding_apr_pct": -169.15,
+        "day_notional_vol_usd": 483835.74,
+        "open_interest_usd": 552086.61
+      },
+      {
+        "coin": "APE",
+        "mark_px": 0.03874,
+        "funding_1h_pct": -0.01924,
+        "funding_apr_pct": -168.57,
+        "day_notional_vol_usd": 756111.23,
+        "open_interest_usd": 783054.4
+      },
+      {
+        "coin": "BIGTIME",
+        "mark_px": 0.004198,
+        "funding_1h_pct": -0.01718,
+        "funding_apr_pct": -150.52,
+        "day_notional_vol_usd": 292373.89,
+        "open_interest_usd": 358442.85
+      },
+      {
+        "coin": "RUNE",
+        "mark_px": 0.45062,
+        "funding_1h_pct": -0.01655,
+        "funding_apr_pct": -144.99,
+        "day_notional_vol_usd": 694011.6,
+        "open_interest_usd": 2130919.61
+      },
+      {
+        "coin": "kLUNC",
+        "mark_px": 0.039353,
+        "funding_1h_pct": -0.01574,
+        "funding_apr_pct": -137.92,
+        "day_notional_vol_usd": 266139.85,
+        "open_interest_usd": 510101.61
+      },
+      {
+        "coin": "ACE",
+        "mark_px": 0.073,
+        "funding_1h_pct": -0.01168,
+        "funding_apr_pct": -102.34,
+        "day_notional_vol_usd": 346395.72,
+        "open_interest_usd": 231498.54
+      },
+      {
+        "coin": "kBONK",
+        "mark_px": 0.001943,
+        "funding_1h_pct": -0.01105,
+        "funding_apr_pct": -96.8,
+        "day_notional_vol_usd": 621570.88,
+        "open_interest_usd": 1741611.61
+      },
+      {
+        "coin": "STABLE",
+        "mark_px": 0.01641,
+        "funding_1h_pct": -0.00935,
+        "funding_apr_pct": -81.87,
+        "day_notional_vol_usd": 336155.37,
+        "open_interest_usd": 570310.42
+      },
+      {
+        "coin": "CHIP",
+        "mark_px": 0.02043,
+        "funding_1h_pct": -0.0087,
+        "funding_apr_pct": -76.23,
+        "day_notional_vol_usd": 401488.11,
+        "open_interest_usd": 1609499.38
+      },
+      {
+        "coin": "VIRTUAL",
+        "mark_px": 0.26675,
+        "funding_1h_pct": -0.00834,
+        "funding_apr_pct": -73.08,
+        "day_notional_vol_usd": 351646.41,
+        "open_interest_usd": 1329765.5
+      },
+      {
+        "coin": "CRV",
+        "mark_px": 0.12959,
+        "funding_1h_pct": -0.00772,
+        "funding_apr_pct": -67.6,
+        "day_notional_vol_usd": 2981634.63,
+        "open_interest_usd": 3255434.46
+      }
+    ],
+    "source_sha256": "58f21bfb5ce492d238cd872e03501da2f0c371a4d2576f3fafcd7e069bd4434e"
+  },
+  "apple_feed": {
+    "ok": true,
+    "fetched_at_utc": "2026-12-07T22:34:08Z",
+    "source_url": "https://rss.applemarketingtools.com/api/v2/us/apps/top-free/20/apps.json",
+    "zero_b2b_verified": true,
+    "filtered_out_b2b": 2,
+    "apps": [
+      {
+        "chart_rank": 1,
+        "name": "TikTok Pro - Events",
+        "artist": "TikTok Ltd.",
+        "genres": [],
+        "url": "https://apps.apple.com/us/app/tiktok-pro-events/id6741796873"
+      },
+      {
+        "chart_rank": 2,
+        "name": "frenzy - friends only",
+        "artist": "Fire Apps Ltd",
+        "genres": [],
+        "url": "https://apps.apple.com/us/app/frenzy-friends-only/id6753807741"
+      },
+      {
+        "chart_rank": 3,
+        "name": "Muse from Meta",
+        "artist": "Meta Platforms, Inc.",
+        "genres": [],
+        "url": "https://apps.apple.com/us/app/muse-from-meta/id6760173601"
+      },
+      {
+        "chart_rank": 4,
+        "name": "Trump Accounts: Official App",
+        "artist": "U.S. Department of the Treasury",
+        "genres": [],
+        "url": "https://apps.apple.com/us/app/trump-accounts-official-app/id6767364919"
+      },
+      {
+        "chart_rank": 5,
+        "name": "Vinted: Pre-loved marketplace",
+        "artist": "Vinted Limited",
+        "genres": [],
+        "url": "https://apps.apple.com/us/app/vinted-pre-loved-marketplace/id632064380"
+      },
+      {
+        "chart_rank": 6,
+        "name": "ChatGPT",
+        "artist": "OpenAI OpCo, LLC",
+        "genres": [],
+        "url": "https://apps.apple.com/us/app/chatgpt/id6448311069"
+      },
+      {
+        "chart_rank": 7,
+        "name": "PineDrama - Short Dramas",
+        "artist": "TikTok Ltd.",
+        "genres": [],
+        "url": "https://apps.apple.com/us/app/pinedrama-short-dramas/id6754134922"
+      },
+      {
+        "chart_rank": 8,
+        "name": "Claude by Anthropic",
+        "artist": "Anthropic PBC",
+        "genres": [],
+        "url": "https://apps.apple.com/us/app/claude-by-anthropic/id6473753684"
+      },
+      {
+        "chart_rank": 9,
+        "name": "Shop: Track, Pay, Discover",
+        "artist": "Shopify Inc.",
+        "genres": [],
+        "url": "https://apps.apple.com/us/app/shop-track-pay-discover/id1223471316"
+      },
+      {
+        "chart_rank": 10,
+        "name": "Google Gemini",
+        "artist": "Google",
+        "genres": [],
+        "url": "https://apps.apple.com/us/app/google-gemini/id6477489729"
+      },
+      {
+        "chart_rank": 11,
+        "name": "Temu: Shop Like a Billionaire",
+        "artist": "Temu",
+        "genres": [
+          "Shopping"
+        ],
+        "url": "https://apps.apple.com/us/app/temu-shop-like-a-billionaire/id1641486558"
+      },
+      {
+        "chart_rank": 12,
+        "name": "ReelShort - Stream Drama & TV",
+        "artist": "NewLeaf Publishing",
+        "genres": [
+          "Entertainment"
+        ],
+        "url": "https://apps.apple.com/us/app/reelshort-stream-drama-tv/id1636235979"
+      },
+      {
+        "chart_rank": 13,
+        "name": "CapCut: Video & Photo Editor",
+        "artist": "Bytedance Pte. Ltd",
+        "genres": [
+          "Photo & Video"
+        ],
+        "url": "https://apps.apple.com/us/app/capcut-video-photo-editor/id1500855883"
+      },
+      {
+        "chart_rank": 14,
+        "name": "Google",
+        "artist": "Google",
+        "genres": [
+          "Utilities",
+          "Reference"
+        ],
+        "url": "https://apps.apple.com/us/app/google/id284815942"
+      },
+      {
+        "chart_rank": 16,
+        "name": "Threads",
+        "artist": "Instagram, Inc.",
+        "genres": [
+          "Social Networking",
+          "Entertainment"
+        ],
+        "url": "https://apps.apple.com/us/app/threads/id6446901002"
+      },
+      {
+        "chart_rank": 18,
+        "name": "Kalshi: Trade Sports & Events",
+        "artist": "KalshiEX LLC",
+        "genres": [
+          "Finance",
+          "Sports"
+        ],
+        "url": "https://apps.apple.com/us/app/kalshi-trade-sports-events/id1632713844"
+      },
+      {
+        "chart_rank": 19,
+        "name": "GoWish - Your Digital Wishlist",
+        "artist": "Onskeskyen ApS",
+        "genres": [
+          "Lifestyle"
+        ],
+        "url": "https://apps.apple.com/us/app/gowish-your-digital-wishlist/id1605170923"
+      },
+      {
+        "chart_rank": 20,
+        "name": "Whatnot: Shop, Sell, Connect",
+        "artist": "Whatnot Inc.",
+        "genres": [
+          "Shopping",
+          "Lifestyle"
+        ],
+        "url": "https://apps.apple.com/us/app/whatnot-shop-sell-connect/id1488269261"
+      }
+    ],
+    "source_sha256": "bc208cf1f26ccaf62bf00fe532de16cdecc7e236e7b99757975e2e9cceb38a4e"
+  },
+  "polymarket_feed": {
+    "ok": true,
+    "fetched_at_utc": "2026-12-07T22:32:23Z",
+    "events": [
+      {
+        "slug": "will-there-be-no-change-in-fed-interest-rates-after-the-december-2026-meeting-20260729232808635",
+        "question": "Will there be no change in Fed interest rates after the December 2026 meeting?",
+        "outcomes": [
+          "Yes",
+          "No"
+        ],
+        "yes_prob_pct": 1.6,
+        "no_prob_pct": 98.4,
+        "volume_24h_usd": 2109477.88,
+        "liquidity_usd": 809459.92,
+        "end_date": "2026-12-09T23:59:00Z",
+        "polymarket_url": "https://polymarket.com/event/will-there-be-no-change-in-fed-interest-rates-after-the-december-2026-meeting-20260729232808635"
+      },
+      {
+        "slug": "will-the-fed-decrease-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808634",
+        "question": "Will the Fed decrease interest rates by 25 bps after the December 2026 meeting?",
+        "outcomes": [
+          "Yes",
+          "No"
+        ],
+        "yes_prob_pct": 0.25,
+        "no_prob_pct": 99.75,
+        "volume_24h_usd": 1696300.68,
+        "liquidity_usd": 273156.65,
+        "end_date": "2026-12-09T23:59:00Z",
+        "polymarket_url": "https://polymarket.com/event/will-the-fed-decrease-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808634"
+      },
+      {
+        "slug": "will-the-fed-decrease-interest-rates-by-50-bps-after-the-december-2026-meeting-20260729232808633",
+        "question": "Will the Fed decrease interest rates by 50+ bps after the December 2026 meeting?",
+        "outcomes": [
+          "Yes",
+          "No"
+        ],
+        "yes_prob_pct": 0.05,
+        "no_prob_pct": 99.95,
+        "volume_24h_usd": 1655610.42,
+        "liquidity_usd": 477730.97,
+        "end_date": "2026-12-09T23:59:00Z",
+        "polymarket_url": "https://polymarket.com/event/will-the-fed-decrease-interest-rates-by-50-bps-after-the-december-2026-meeting-20260729232808633"
+      },
+      {
+        "slug": "will-the-fed-increase-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808636",
+        "question": "Will the Fed increase interest rates by 25 bps after the December 2026 meeting?",
+        "outcomes": [
+          "Yes",
+          "No"
+        ],
+        "yes_prob_pct": 97.35,
+        "no_prob_pct": 2.65,
+        "volume_24h_usd": 1386878.97,
+        "liquidity_usd": 1238421.65,
+        "end_date": "2026-12-09T23:59:00Z",
+        "polymarket_url": "https://polymarket.com/event/will-the-fed-increase-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808636"
+      },
+      {
+        "slug": "dota2-pari-lgd-2026-12-07",
+        "question": "Dota 2: PARIVISION vs LGD Gaming (BO3) - DreamLeague Group Stage",
+        "outcomes": [
+          "PARIVISION",
+          "LGD Gaming"
+        ],
+        "yes_prob_pct": 0.05,
+        "no_prob_pct": 99.95,
+        "volume_24h_usd": 831067.9,
+        "liquidity_usd": 404092.62,
+        "end_date": "2026-12-08T00:00:00Z",
+        "polymarket_url": "https://polymarket.com/event/dota2-pari-lgd-2026-12-07"
+      },
+      {
+        "slug": "will-the-fed-increase-interest-rates-by-50-bps-after-the-december-2026-meeting-20260729232808637",
+        "question": "Will the Fed increase interest rates by 50+ bps after the December 2026 meeting?",
+        "outcomes": [
+          "Yes",
+          "No"
+        ],
+        "yes_prob_pct": 0.95,
+        "no_prob_pct": 99.05,
+        "volume_24h_usd": 826634.48,
+        "liquidity_usd": 1410013.52,
+        "end_date": "2026-12-09T23:59:00Z",
+        "polymarket_url": "https://polymarket.com/event/will-the-fed-increase-interest-rates-by-50-bps-after-the-december-2026-meeting-20260729232808637"
+      },
+      {
+        "slug": "dota2-xtreme-ch1-2026-12-07-game2",
+        "question": "Dota 2: Xtreme Gaming vs CyberHero - Game 2 Winner",
+        "outcomes": [
+          "Xtreme Gaming",
+          "CyberHero"
+        ],
+        "yes_prob_pct": 99.95,
+        "no_prob_pct": 0.05,
+        "volume_24h_usd": 758799.98,
+        "liquidity_usd": 464424.96,
+        "end_date": "2026-12-08T00:25:00Z",
+        "polymarket_url": "https://polymarket.com/event/dota2-xtreme-ch1-2026-12-07-game2"
+      },
+      {
+        "slug": "dota2-pari-lgd-2026-12-07-game2",
+        "question": "Dota 2: PARIVISION vs LGD Gaming - Game 2 Winner",
+        "outcomes": [
+          "PARIVISION",
+          "LGD Gaming"
+        ],
+        "yes_prob_pct": 0.05,
+        "no_prob_pct": 99.95,
+        "volume_24h_usd": 723911.33,
+        "liquidity_usd": 479413.49,
+        "end_date": "2026-12-08T00:00:00Z",
+        "polymarket_url": "https://polymarket.com/event/dota2-pari-lgd-2026-12-07-game2"
+      },
+      {
+        "slug": "dota2-pari-lgd-2026-12-07-game1",
+        "question": "Dota 2: PARIVISION vs LGD Gaming - Game 1 Winner",
+        "outcomes": [
+          "PARIVISION",
+          "LGD Gaming"
+        ],
+        "yes_prob_pct": 99.95,
+        "no_prob_pct": 0.05,
+        "volume_24h_usd": 679217.01,
+        "liquidity_usd": 321763.89,
+        "end_date": "2026-12-08T00:00:00Z",
+        "polymarket_url": "https://polymarket.com/event/dota2-pari-lgd-2026-12-07-game1"
+      },
+      {
+        "slug": "dota2-xtreme-ch1-2026-12-07-game1",
+        "question": "Dota 2: Xtreme Gaming vs CyberHero - Game 1 Winner",
+        "outcomes": [
+          "Xtreme Gaming",
+          "CyberHero"
+        ],
+        "yes_prob_pct": 99.95,
+        "no_prob_pct": 0.05,
+        "volume_24h_usd": 553132.94,
+        "liquidity_usd": 254654.81,
+        "end_date": "2026-12-08T00:25:00Z",
+        "polymarket_url": "https://polymarket.com/event/dota2-xtreme-ch1-2026-12-07-game1"
+      },
+      {
+        "slug": "russia-military-action-against-eu-country-by-december-31-2026",
+        "question": "Russia military action against an EU country by December 31, 2026?",
+        "outcomes": [
+          "Yes",
+          "No"
+        ],
+        "yes_prob_pct": 10.35,
+        "no_prob_pct": 89.65,
+        "volume_24h_usd": 550512.58,
+        "liquidity_usd": 79295.95,
+        "end_date": "2027-01-01T04:59:00Z",
+        "polymarket_url": "https://polymarket.com/event/russia-military-action-against-eu-country-by-december-31-2026"
+      },
+      {
+        "slug": "will-bitcoin-dip-to-40000-by-december-31-2026-593-522-842-874-931-776-991-167-531-959",
+        "question": "Will Bitcoin dip to $40,000 by December 31, 2026?",
+        "outcomes": [
+          "Yes",
+          "No"
+        ],
+        "yes_prob_pct": 36.75,
+        "no_prob_pct": 63.25,
+        "volume_24h_usd": 522922.28,
+        "liquidity_usd": 126164.95,
+        "end_date": "2027-01-01T05:00:00Z",
+        "polymarket_url": "https://polymarket.com/event/will-bitcoin-dip-to-40000-by-december-31-2026-593-522-842-874-931-776-991-167-531-959"
+      },
+      {
+        "slug": "nfl-dal-sea-2026-12-08",
+        "question": "Cowboys vs. Seahawks",
+        "outcomes": [
+          "Cowboys",
+          "Seahawks"
+        ],
+        "yes_prob_pct": 30.5,
+        "no_prob_pct": 69.5,
+        "volume_24h_usd": 487093.44,
+        "liquidity_usd": 3590441.29,
+        "end_date": "2026-12-08T01:15:00Z",
+        "polymarket_url": "https://polymarket.com/event/nfl-dal-sea-2026-12-08"
+      },
+      {
+        "slug": "dota2-huliga-legion1-2026-12-07-game1",
+        "question": "Dota 2: HULIGANI vs LEGION - Game 1 Winner",
+        "outcomes": [
+          "HULIGANI",
+          "LEGION"
+        ],
+        "yes_prob_pct": 0.05,
+        "no_prob_pct": 99.95,
+        "volume_24h_usd": 378526.22,
+        "liquidity_usd": 261091.69,
+        "end_date": "2026-12-08T00:00:00Z",
+        "polymarket_url": "https://polymarket.com/event/dota2-huliga-legion1-2026-12-07-game1"
+      },
+      {
+        "slug": "another-fed-rate-hike-in-2026",
+        "question": "Another Fed rate hike in 2026?",
+        "outcomes": [
+          "Yes",
+          "No"
+        ],
+        "yes_prob_pct": 98.45,
+        "no_prob_pct": 1.55,
+        "volume_24h_usd": 360800.98,
+        "liquidity_usd": 507403.53,
+        "end_date": "2026-12-10T04:59:00Z",
+        "polymarket_url": "https://polymarket.com/event/another-fed-rate-hike-in-2026"
+      },
+      {
+        "slug": "will-satoshi-move-any-bitcoin-in-2026",
+        "question": "Will Satoshi move any Bitcoin in 2026?",
+        "outcomes": [
+          "Yes",
+          "No"
+        ],
+        "yes_prob_pct": 4.15,
+        "no_prob_pct": 95.85,
+        "volume_24h_usd": 345628.33,
+        "liquidity_usd": 252643.96,
+        "end_date": "2027-01-01T04:59:00Z",
+        "polymarket_url": "https://polymarket.com/event/will-satoshi-move-any-bitcoin-in-2026"
+      }
+    ],
+    "source_sha256": "deae49aaac38fe87909a88608b9156b789ef0fb9815689d749920073554b8a85"
+  },
+  "aave_feed": {
+    "ok": true,
+    "checked_at_utc": "2026-12-07T22:32:31Z",
+    "protocol": "Aave V3 Base Mainnet",
+    "pool_address": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+    "asset_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "wallet": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
+    "onchain_wallet_usdc": 0.0,
+    "tracked_float_usd": 0.0,
+    "liquidity_rate_ray": "31734213249253637696748767",
+    "supply_apr_pct": 3.1734,
+    "supply_apy_pct": 3.2242,
+    "projected_daily_float_yield_usd": 0.0,
+    "ready_calldata": {
+      "step1_approve_to": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "step1_approve_data": "0x095ea7b3000000000000000000000000a238dd80c259a72e81d7e4664a9801593f98d1c500000000000000000000000000000000000000000000000000000000000f4240",
+      "step2_supply_to": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+      "step2_supply_data": "0x617ba037000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda0291300000000000000000000000000000000000000000000000000000000000f42400000000000000000000000003a12566500467fa34987bb54791e450680aa4d7b0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "rpc_receipts": [
+      "6ad873de2eb57b9fa73758d663c2219793f0ff6c6dc9e80297a93f3073209da4",
+      "29e9e2984794042a7b032aaced108b942d1809d049bfe9e0e2be92749d7bbe17"
+    ]
+  },
+  "hook_blueprints": [
+    {
+      "species_slug": "ai-glow-remix",
+      "b2b_flag": false,
+      "hook_3s": "POV: Turn any flat selfie into cinematic 4K Tokyo Glow in 3 seconds — inspired by live US App Store impulse leader 'TikTok Pro - Events'",
+      "bazaar_ad_signal": "OpenCut: The open-source CapCut alternative",
+      "live_proof_anchor": "Apple US Top Free #1: TikTok Pro - Events",
+      "conversion_trigger": "Instant browser Canvas preview + draggable Before/After slider -> $9 4K Pack"
+    },
+    {
+      "species_slug": "pulse-arena-pool",
+      "b2b_flag": false,
+      "hook_3s": "Live market heat: 'Will there be no change in Fed interest rates after the December 2026 meeting?' — check live crowd odds & Base USDC pool payout in 1 tap",
+      "bazaar_ad_signal": null,
+      "live_proof_anchor": "Polymarket 24h Vol: $2,109,478",
+      "conversion_trigger": "Interactive YES/NO pool payout calculator -> $9 Daily Pass or Base USDC entry"
+    },
+    {
+      "species_slug": "yield-card-arb",
+      "b2b_flag": false,
+      "hook_3s": "Your bank pays 0.01% while Base Aave V3 USDC pays 3.2242% APY and AZTEC perp funding hits -1092.2% APR",
+      "bazaar_ad_signal": null,
+      "live_proof_anchor": "Base Aave V3 USDC APY: 3.2242% | AZTEC Funding: -1092.2% APR",
+      "conversion_trigger": "Personal dollar-waste calculator + live referral switcher -> $9 Switching Kit"
+    },
+    {
+      "species_slug": "sub-bleed-killer",
+      "b2b_flag": false,
+      "hook_3s": "Drop your bank CSV in your browser (0 server upload) — see hidden annual subscription bleed in 3 seconds",
+      "bazaar_ad_signal": "OpenCut: The open-source CapCut alternative",
+      "live_proof_anchor": "Client-side recurring charge scanner + FTC ROSCA / CFPB Reg E / EU 2011/83/EU letters",
+      "conversion_trigger": "Exact annual waste figure revealed free -> $9 instant statutory refund demand letters"
+    },
+    {
+      "species_slug": "twist-drama-unlock",
+      "b2b_flag": false,
+      "hook_3s": "3 lethal choices, 60 seconds to the twist — play Chapters 1-3 free before choosing who betrays the heir",
+      "bazaar_ad_signal": "OpenCut: The open-source CapCut alternative",
+      "live_proof_anchor": "Consumer entertainment impulse paired with US Top Free 'TikTok Pro - Events'",
+      "conversion_trigger": "Chapter 3 cliffhanger lock -> $9 Full Season (Chapters 4-8 + Custom Ending)"
+    },
+    {
+      "species_slug": "whale-copy-radar",
+      "b2b_flag": false,
+      "hook_3s": "Whale '0x87f9...e2cf' just printed $23,516,507 in 7 days on Hyperliquid — inspect their live open positions right now",
+      "bazaar_ad_signal": null,
+      "live_proof_anchor": "Hyperliquid Leaderboard #1: 0x87f9...e2cf",
+      "conversion_trigger": "Live searchable/sortable whale table + position preview -> $19/mo Live Alerts"
+    }
+  ]
+}

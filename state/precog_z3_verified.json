@@ -1,0 +1,2823 @@
+{
+  "schema_version": "engine2-z3-precog/2.0",
+  "generated_at_utc": "2026-12-07T22:32:43Z",
+  "elapsed_sec": 133.29,
+  "solver_environment": {
+    "has_z3": true,
+    "z3_version": "5.3.3",
+    "symbolic_variables": [
+      "assets",
+      "liabilities",
+      "equity",
+      "hidden_balance_plug",
+      "discretionary_accrual",
+      "total_debt",
+      "covenant_excess_debt",
+      "solvency_equity_deficit",
+      "ar_excess",
+      "violated_axioms_count"
+    ],
+    "axiom_thresholds": {
+      "balance_sheet_gap_pct_max": 0.5,
+      "sloan_accrual_ratio_max": 0.08,
+      "debt_to_equity_max": 3.0,
+      "ar_excess_pct_of_ar_max": 15.0,
+      "ar_excess_pct_of_assets_max": 3.0
+    }
+  },
+  "summary": {
+    "sec_universe_tickers_indexed": 10341,
+    "sec_ciks_requested": 58,
+    "sec_ciks_verified": 57,
+    "z3_anomalous_issuers_count": 19,
+    "form4_issuers_cross_checked": 10,
+    "ptab_disclosures_count": 19,
+    "ptab_sec_cross_matches": [
+      "SRPT",
+      "RGNX",
+      "NTIP"
+    ],
+    "clinical_phase3_terminated_count": 15,
+    "clinical_industry_phase3_count": 8,
+    "openfda_recalls_count": 15,
+    "polymarket_markets_checked": 60,
+    "polymarket_dislocations_count": 0,
+    "hyperliquid_perp_markets": 235,
+    "hyperliquid_extreme_funding_count": 33,
+    "rfc3161_tsa_verified_count": 8
+  },
+  "verified_anomalies": [
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "SBUX",
+      "cik": 829224,
+      "entity_name": "Starbucks Corporation",
+      "anchor_end": "2026-09-27",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 28389900000,
+      "liabilities_usd": 36051700000,
+      "equity_usd": -7669100000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.08671,
+      "discretionary_accrual_usd": -2461700000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": 36284200000.0,
+      "solvency_equity_deficit_usd": 7669100000.0,
+      "ar_excess_usd": -124949185.68,
+      "ar_excess_pct_assets": -0.4401,
+      "anomalies": [
+        "Z3_UNSAT_NEGATIVE_EQUITY_INSOLVENCY:$-7,669,100,000",
+        "FORM4_INSIDER_SELLING:$1,733,124"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -2461700000.0,
+          "accrual_to_assets": -0.08671
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "unsat",
+          "total_debt_usd": 13276900000,
+          "equity_usd": -7669100000,
+          "debt_to_equity": null,
+          "covenant_excess_debt_usd": 36284200000.0,
+          "solvency_equity_deficit_usd": 7669100000.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": -124949185.68,
+          "ar_excess_pct_of_assets": -0.4401
+        }
+      },
+      "dislocation_score": 45.615,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000829224.json",
+      "source_sha256": "0deec882c9ad1727f308f0279acd19cbfa52669bb724fdcd1ce75d970d67015e",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun equity () Real)\n(declare-fun total_debt () Real)\n(assert\n (= (- 7669100000.0) equity))\n(assert\n (= 13276900000.0 total_debt))\n(assert\n (> equity 0.0))\n(assert\n (let ((?x125 (* 3.0 equity)))\n(<= total_debt ?x125)))\n(check-sat)\n",
+      "commitment_sha256": "32a991331dafa8bb93f6898820cdc021078116fd25ab88b2c0f8e7ae78ea5c27",
+      "form4_insider": {
+        "filings_parsed": 4,
+        "total_insider_shares_sold": 16589.68,
+        "total_insider_sales_usd": 1733123.55,
+        "latest_form4_date": "2026-11-23",
+        "top_filings": [
+          {
+            "owner_name": "Smith Cathy R",
+            "officer_title": "evp, cfo",
+            "filing_date": "2026-11-23",
+            "accession_number": "0000829224-26-000195",
+            "shares_sold": 1952.58,
+            "shares_bought": 0.0,
+            "sales_usd": 203985.82,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/829224/000082922426000195/form4.xml",
+            "source_sha256": "5b6c0728be8a65c8a21a932c88a2895dce008dbc69b8388efc0825a376bec5ad"
+          },
+          {
+            "owner_name": "Niccol Brian R",
+            "officer_title": "chairman and ceo",
+            "filing_date": "2026-11-23",
+            "accession_number": "0000829224-26-000193",
+            "shares_sold": 12125.78,
+            "shares_bought": 0.0,
+            "sales_usd": 1266780.34,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/829224/000082922426000193/form4.xml",
+            "source_sha256": "859be0d99f31c384918f85111ecb75cee9642d2b187a0696524c96232c4eaafd"
+          },
+          {
+            "owner_name": "KELLY SARA",
+            "officer_title": "evp, chief partner officer",
+            "filing_date": "2026-11-23",
+            "accession_number": "0000829224-26-000189",
+            "shares_sold": 1046.71,
+            "shares_bought": 0.0,
+            "sales_usd": 109349.79,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/829224/000082922426000189/form4.xml",
+            "source_sha256": "2613450e164bade2efb29d38744b903c783f12ca6a1a8a57353cec7181a320ef"
+          }
+        ]
+      },
+      "tsa_receipt": {
+        "tsa_ok": true,
+        "provider": "digicert.com",
+        "endpoint": "http://timestamp.digicert.com",
+        "stamped_at_utc": "2026-12-07T22:32:15Z",
+        "tsr_sha256": "c08a9f368ae034bb929106cf45cee5147fd4c3720819e8ead26c4dbce2440fdd",
+        "tsr_bytes": 5996,
+        "tsr_b64_prefix": "MIIXaDADAgEAMIIXXwYJKoZIhvcNAQcCoIIXUDCCF0wCAQMxDzANBglghkgBZQMEAgEFADB4BgsqhkiG9w0BCRABBKBpBGcwZQIBAQYJYIZIAYb9bAcBMDEwDQYJYIZI",
+        "payload_sha256": "32a991331dafa8bb93f6898820cdc021078116fd25ab88b2c0f8e7ae78ea5c27"
+      }
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "HCA",
+      "cik": 860730,
+      "entity_name": "HCA Healthcare, Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 63452000000,
+      "liabilities_usd": null,
+      "equity_usd": -8077000000,
+      "bs_gap_pct": null,
+      "min_hidden_plug_usd": null,
+      "accrual_ratio": -0.061653,
+      "discretionary_accrual_usd": -3912000000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": 74724000000.0,
+      "solvency_equity_deficit_usd": 8077000000.0,
+      "ar_excess_usd": 504445219.03,
+      "ar_excess_pct_assets": 0.795,
+      "anomalies": [
+        "Z3_UNSAT_NEGATIVE_EQUITY_INSOLVENCY:$-8,077,000,000",
+        "FORM4_INSIDER_SELLING:$5,037,764"
+      ],
+      "axiom_proofs": {
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -3912000000.0,
+          "accrual_to_assets": -0.061653
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "unsat",
+          "total_debt_usd": 50493000000,
+          "equity_usd": -8077000000,
+          "debt_to_equity": null,
+          "covenant_excess_debt_usd": 74724000000.0,
+          "solvency_equity_deficit_usd": 8077000000.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": 504445219.03,
+          "ar_excess_pct_of_assets": 0.795
+        }
+      },
+      "dislocation_score": 45.059,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000860730.json",
+      "source_sha256": "5895f10c36e6da57e73c5a7354bcb97449c46b6de882a1106b2abd4907e53274",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun equity () Real)\n(declare-fun total_debt () Real)\n(assert\n (= (- 8077000000.0) equity))\n(assert\n (= 50493000000.0 total_debt))\n(assert\n (> equity 0.0))\n(assert\n (let ((?x136 (* 3.0 equity)))\n(<= total_debt ?x136)))\n(check-sat)\n",
+      "commitment_sha256": "525b4e89911bc9e8070123019cdcc93249b127dfd428d232e1e9c266a9d2b678",
+      "form4_insider": {
+        "filings_parsed": 4,
+        "total_insider_shares_sold": 10101.0,
+        "total_insider_sales_usd": 5037764.34,
+        "latest_form4_date": "2026-11-17",
+        "top_filings": [
+          {
+            "owner_name": "Schlosser Michael J",
+            "officer_title": "EVP and Chief Clinical Officer",
+            "filing_date": "2026-11-17",
+            "accession_number": "0001193125-26-465759",
+            "shares_sold": 0.0,
+            "shares_bought": 0.0,
+            "sales_usd": null,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/860730/000119312526465759/ownership.xml",
+            "source_sha256": "264921078bda8d07dd29bfc97da5c0cf99dd94c35f841f5549dcd7cd2c5337cd"
+          },
+          {
+            "owner_name": "Rossitto Erica",
+            "officer_title": "SVP & Chief Nurse Executive",
+            "filing_date": "2026-11-10",
+            "accession_number": "0001193125-26-455721",
+            "shares_sold": 10101.0,
+            "shares_bought": 0.0,
+            "sales_usd": 5037764.34,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/860730/000119312526455721/ownership.xml",
+            "source_sha256": "8cc3805ae7ad27852990014b5068bdab70feeafbd874cd3d51cbc8358ede2888"
+          },
+          {
+            "owner_name": "Elcan Patricia F",
+            "officer_title": "Insider",
+            "filing_date": "2026-11-06",
+            "accession_number": "0001140361-26-042526",
+            "shares_sold": 0.0,
+            "shares_bought": 0.0,
+            "sales_usd": null,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/860730/000114036126042526/form4.xml",
+            "source_sha256": "8d4b1ca58612b04a4a65ee37699ba693802d51a3f88e5ab770a670c03b1362f4"
+          }
+        ]
+      },
+      "tsa_receipt": {
+        "tsa_ok": true,
+        "provider": "digicert.com",
+        "endpoint": "http://timestamp.digicert.com",
+        "stamped_at_utc": "2026-12-07T22:32:19Z",
+        "tsr_sha256": "264fa1876099411a557f362cdd69cbe272fc007291dedb76e6d1c03923a057c0",
+        "tsr_bytes": 5996,
+        "tsr_b64_prefix": "MIIXaDADAgEAMIIXXwYJKoZIhvcNAQcCoIIXUDCCF0wCAQMxDzANBglghkgBZQMEAgEFADB4BgsqhkiG9w0BCRABBKBpBGcwZQIBAQYJYIZIAYb9bAcBMDEwDQYJYIZI",
+        "payload_sha256": "525b4e89911bc9e8070123019cdcc93249b127dfd428d232e1e9c266a9d2b678"
+      }
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "LCID",
+      "cik": 1811210,
+      "entity_name": "Lucid Group, Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 7810791000,
+      "liabilities_usd": 6749623000,
+      "equity_usd": -2095000000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": 0.034117,
+      "discretionary_accrual_usd": 266479000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": 10733898000.0,
+      "solvency_equity_deficit_usd": 2095000000.0,
+      "ar_excess_usd": 19216630.24,
+      "ar_excess_pct_assets": 0.246,
+      "anomalies": [
+        "Z3_UNSAT_NEGATIVE_EQUITY_INSOLVENCY:$-2,095,000,000",
+        "FORM4_INSIDER_SELLING:$2,740"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": 266479000.0,
+          "accrual_to_assets": 0.034117
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "unsat",
+          "total_debt_usd": 4448898000,
+          "equity_usd": -2095000000,
+          "debt_to_equity": null,
+          "covenant_excess_debt_usd": 10733898000.0,
+          "solvency_equity_deficit_usd": 2095000000.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": 19216630.24,
+          "ar_excess_pct_of_assets": 0.246
+        }
+      },
+      "dislocation_score": 43.094,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001811210.json",
+      "source_sha256": "4df8f12274b2691853df969b406d4d78ebef94dea793ef9f5b4937d34a2e6f5f",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun equity () Real)\n(declare-fun total_debt () Real)\n(assert\n (= (- 2095000000.0) equity))\n(assert\n (= 4448898000.0 total_debt))\n(assert\n (> equity 0.0))\n(assert\n (let ((?x144 (* 3.0 equity)))\n(<= total_debt ?x144)))\n(check-sat)\n",
+      "commitment_sha256": "ee582e7d2bcbb188fdc65b65cb39ff54b4e58d16f17410571ba63db1685e0078",
+      "form4_insider": {
+        "filings_parsed": 4,
+        "total_insider_shares_sold": 1000.0,
+        "total_insider_sales_usd": 2740.0,
+        "latest_form4_date": "2026-12-03",
+        "top_filings": [
+          {
+            "owner_name": "Winitzer Ori",
+            "officer_title": "Insider",
+            "filing_date": "2026-12-03",
+            "accession_number": "0001628280-26-077075",
+            "shares_sold": 1000.0,
+            "shares_bought": 0.0,
+            "sales_usd": 2740.0,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1811210/000162828026077075/wk-form4_1796331918.xml",
+            "source_sha256": "2ce57fb2e01d85076c82b78009f8ef97c45b265a18d060fd9d7cda9cf92394c9"
+          },
+          {
+            "owner_name": "Laverty Neil James",
+            "officer_title": "Chief Accounting Officer",
+            "filing_date": "2026-11-13",
+            "accession_number": "0001628280-26-073829",
+            "shares_sold": 0.0,
+            "shares_bought": 0.0,
+            "sales_usd": null,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1811210/000162828026073829/wk-form4_1794604207.xml",
+            "source_sha256": "98decd1bffdc272412793eab5ded46fdc1f6f8ed24e559592e8b8ece898a54bf"
+          },
+          {
+            "owner_name": "DE BOCK ALEXANDER",
+            "officer_title": "Chief Financial Officer",
+            "filing_date": "2026-11-09",
+            "accession_number": "0001628280-26-072314",
+            "shares_sold": 0.0,
+            "shares_bought": 0.0,
+            "sales_usd": null,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1811210/000162828026072314/wk-form4_1794261760.xml",
+            "source_sha256": "19218570b6e7d6a899ecb08322ba9e199883f7d55c0972e33d8a4090d809c343"
+          }
+        ]
+      },
+      "tsa_receipt": {
+        "tsa_ok": true,
+        "provider": "digicert.com",
+        "endpoint": "http://timestamp.digicert.com",
+        "stamped_at_utc": "2026-12-07T22:32:23Z",
+        "tsr_sha256": "cf148b0f780ddb9c86f49aafe37cb5ab66326a05eb6703abdc99b83568c5be03",
+        "tsr_bytes": 5996,
+        "tsr_b64_prefix": "MIIXaDADAgEAMIIXXwYJKoZIhvcNAQcCoIIXUDCCF0wCAQMxDzANBglghkgBZQMEAgEFADB4BgsqhkiG9w0BCRABBKBpBGcwZQIBAQYJYIZIAYb9bAcBMDEwDQYJYIZI",
+        "payload_sha256": "ee582e7d2bcbb188fdc65b65cb39ff54b4e58d16f17410571ba63db1685e0078"
+      }
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "AAL",
+      "cik": 6201,
+      "entity_name": "American Airlines Group Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 65018000000,
+      "liabilities_usd": null,
+      "equity_usd": -4224000000,
+      "bs_gap_pct": null,
+      "min_hidden_plug_usd": null,
+      "accrual_ratio": -0.078763,
+      "discretionary_accrual_usd": -5121000000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": 41647000000.0,
+      "solvency_equity_deficit_usd": 4224000000.0,
+      "ar_excess_usd": -416821971.75,
+      "ar_excess_pct_assets": -0.6411,
+      "anomalies": [
+        "Z3_UNSAT_NEGATIVE_EQUITY_INSOLVENCY:$-4,224,000,000",
+        "FORM4_INSIDER_SELLING:$6,287,526"
+      ],
+      "axiom_proofs": {
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -5121000000.0,
+          "accrual_to_assets": -0.078763
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "unsat",
+          "total_debt_usd": 28975000000,
+          "equity_usd": -4224000000,
+          "debt_to_equity": null,
+          "covenant_excess_debt_usd": 41647000000.0,
+          "solvency_equity_deficit_usd": 4224000000.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": -416821971.75,
+          "ar_excess_pct_of_assets": -0.6411
+        }
+      },
+      "dislocation_score": 41.213,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000006201.json",
+      "source_sha256": "57ab99cb72b28b57c1ae035a687bc1bf9c3cedcf872d599409534047904fa0a7",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun equity () Real)\n(declare-fun total_debt () Real)\n(assert\n (= (- 4224000000.0) equity))\n(assert\n (= 28975000000.0 total_debt))\n(assert\n (> equity 0.0))\n(assert\n (let ((?x54 (* 3.0 equity)))\n(<= total_debt ?x54)))\n(check-sat)\n",
+      "commitment_sha256": "aafeef44b29ad4fd2cc9b591e834b1041db373681310cedb2bcb95f9e976c2c6",
+      "form4_insider": {
+        "filings_parsed": 4,
+        "total_insider_shares_sold": 474434.0,
+        "total_insider_sales_usd": 6287526.14,
+        "latest_form4_date": "2026-11-05",
+        "top_filings": [
+          {
+            "owner_name": "Pieper Nathaniel",
+            "officer_title": "EVP, Chief Commercial Officer",
+            "filing_date": "2026-11-05",
+            "accession_number": "0002094262-26-000004",
+            "shares_sold": 1475.0,
+            "shares_bought": 0.0,
+            "sales_usd": 18909.5,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/6201/000209426226000004/f4_a1eus00000aybdtmal-live.xml",
+            "source_sha256": "e37f3cf4360ceecd88f01cc08a04773d40dd244b1e113b762b681c7000326874"
+          },
+          {
+            "owner_name": "Isom Robert D Jr",
+            "officer_title": "CEO and President",
+            "filing_date": "2026-09-21",
+            "accession_number": "0001300047-26-000006",
+            "shares_sold": 335199.0,
+            "shares_bought": 0.0,
+            "sales_usd": 4344179.04,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/6201/000130004726000006/f4_a1eus00000a0il3maj-live.xml",
+            "source_sha256": "67d4e6b875bc3c2966dc335a9082880bb01f4da729824797bebf64b449d3348a"
+          },
+          {
+            "owner_name": "Johnson Stephen L",
+            "officer_title": "Vice Chair",
+            "filing_date": "2026-09-21",
+            "accession_number": "0001458560-26-000006",
+            "shares_sold": 77760.0,
+            "shares_bought": 0.0,
+            "sales_usd": 1007769.6,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/6201/000145856026000006/f4_a1eus00000a0efemab-live.xml",
+            "source_sha256": "b6068cf0080355d18491decb02d2a7ef2599b70f07cbdc75ec3cba9378dc0c60"
+          }
+        ]
+      },
+      "tsa_receipt": {
+        "tsa_ok": true,
+        "provider": "digicert.com",
+        "endpoint": "http://timestamp.digicert.com",
+        "stamped_at_utc": "2026-12-07T22:32:27Z",
+        "tsr_sha256": "1c0b9f57a1601e9055db6bd42533a523242d96073d13bb77cf0fb84afbae76a5",
+        "tsr_bytes": 5996,
+        "tsr_b64_prefix": "MIIXaDADAgEAMIIXXwYJKoZIhvcNAQcCoIIXUDCCF0wCAQMxDzANBglghkgBZQMEAgEFADB4BgsqhkiG9w0BCRABBKBpBGcwZQIBAQYJYIZIAYb9bAcBMDEwDQYJYIZI",
+        "payload_sha256": "aafeef44b29ad4fd2cc9b591e834b1041db373681310cedb2bcb95f9e976c2c6"
+      }
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "CHTR",
+      "cik": 1091667,
+      "entity_name": "Charter Communications, Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 178465000000,
+      "liabilities_usd": null,
+      "equity_usd": 10983000000,
+      "bs_gap_pct": null,
+      "min_hidden_plug_usd": null,
+      "accrual_ratio": -0.06835,
+      "discretionary_accrual_usd": -12198000000.0,
+      "debt_to_equity": 9.7471,
+      "covenant_excess_debt_usd": 74103000000.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": 721798217.28,
+      "ar_excess_pct_assets": 0.4044,
+      "anomalies": [
+        "Z3_UNSAT_DEBT_COVENANT_BREACH:9.75x",
+        "FORM4_INSIDER_SELLING:$471,737"
+      ],
+      "axiom_proofs": {
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -12198000000.0,
+          "accrual_to_assets": -0.06835
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "unsat",
+          "total_debt_usd": 107052000000,
+          "equity_usd": 10983000000,
+          "debt_to_equity": 9.7471,
+          "covenant_excess_debt_usd": 74103000000.0,
+          "solvency_equity_deficit_usd": 0.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": 721798217.28,
+          "ar_excess_pct_of_assets": 0.4044
+        }
+      },
+      "dislocation_score": 36.508,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001091667.json",
+      "source_sha256": "d1f58b3bb3351166a6c1876517d75cdf7e89f9b8a028d482ab628280883e5a36",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun equity () Real)\n(declare-fun total_debt () Real)\n(assert\n (= 10983000000.0 equity))\n(assert\n (= 107052000000.0 total_debt))\n(assert\n (> equity 0.0))\n(assert\n (let ((?x73 (* 3.0 equity)))\n(<= total_debt ?x73)))\n(check-sat)\n",
+      "commitment_sha256": "c90497bc4470b922a54834efda0d08fc9ada4ce8c7ee2902c8c5627623041922",
+      "form4_insider": {
+        "filings_parsed": 4,
+        "total_insider_shares_sold": 3749.0,
+        "total_insider_sales_usd": 471736.51,
+        "latest_form4_date": "2026-12-02",
+        "top_filings": [
+          {
+            "owner_name": "Ramos Mauricio",
+            "officer_title": "Insider",
+            "filing_date": "2026-12-02",
+            "accession_number": "0001340406-26-000007",
+            "shares_sold": 1000.0,
+            "shares_bought": 0.0,
+            "sales_usd": 149780.5,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1091667/000134040626000007/wk-form4_1796246270.xml",
+            "source_sha256": "fa3d08490e09161ef41e23e18f3b9f014ef044f6e20dfb147e6c55b9eeed2dd8"
+          },
+          {
+            "owner_name": "Haughton Jamal H",
+            "officer_title": "EVP/Gen Counsel/Corp Secretary",
+            "filing_date": "2026-11-10",
+            "accession_number": "0001898203-26-000012",
+            "shares_sold": 2749.0,
+            "shares_bought": 0.0,
+            "sales_usd": 321956.01,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1091667/000189820326000012/wk-form4_1794344843.xml",
+            "source_sha256": "340c3c887088ec3c04e3c198400e3e9c3c279dfb2a0fd41859630f8f6b8ca7ac"
+          },
+          {
+            "owner_name": "Howard Kevin D",
+            "officer_title": "EVP/INTERIM CFO/CAO/Controller",
+            "filing_date": "2026-10-28",
+            "accession_number": "0001359115-26-000013",
+            "shares_sold": 0.0,
+            "shares_bought": 0.0,
+            "sales_usd": null,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1091667/000135911526000013/wk-form4_1793218688.xml",
+            "source_sha256": "dc273b684e076c7f2a71dbc9b2d2d5324675167a67af3038f1215784e901678f"
+          }
+        ]
+      },
+      "tsa_receipt": {
+        "tsa_ok": true,
+        "provider": "digicert.com",
+        "endpoint": "http://timestamp.digicert.com",
+        "stamped_at_utc": "2026-12-07T22:32:31Z",
+        "tsr_sha256": "990f941bb85624df8d9057f1b02777f6a3f3b8e0a5450658baac420898848ba5",
+        "tsr_bytes": 5996,
+        "tsr_b64_prefix": "MIIXaDADAgEAMIIXXwYJKoZIhvcNAQcCoIIXUDCCF0wCAQMxDzANBglghkgBZQMEAgEFADB4BgsqhkiG9w0BCRABBKBpBGcwZQIBAQYJYIZIAYb9bAcBMDEwDQYJYIZI",
+        "payload_sha256": "c90497bc4470b922a54834efda0d08fc9ada4ce8c7ee2902c8c5627623041922"
+      }
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "BA",
+      "cik": 12927,
+      "entity_name": "THE BOEING COMPANY",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 170739000000,
+      "liabilities_usd": 164177000000,
+      "equity_usd": 6547000000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.019006,
+      "discretionary_accrual_usd": -3245000000.0,
+      "debt_to_equity": 7.6638,
+      "covenant_excess_debt_usd": 30534000000.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": 479318095.09,
+      "ar_excess_pct_assets": 0.2807,
+      "anomalies": [
+        "Z3_UNSAT_DEBT_COVENANT_BREACH:7.66x",
+        "FORM4_INSIDER_SELLING:$241,232"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -3245000000.0,
+          "accrual_to_assets": -0.019006
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "unsat",
+          "total_debt_usd": 50175000000,
+          "equity_usd": 6547000000,
+          "debt_to_equity": 7.6638,
+          "covenant_excess_debt_usd": 30534000000.0,
+          "solvency_equity_deficit_usd": 0.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": 479318095.09,
+          "ar_excess_pct_of_assets": 0.2807
+        }
+      },
+      "dislocation_score": 33.584,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000012927.json",
+      "source_sha256": "794d5fb4c83e163b258afbc6828a6d9ce6657f3dae28d5fce0c29623619a957d",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun equity () Real)\n(declare-fun total_debt () Real)\n(assert\n (= 6547000000.0 equity))\n(assert\n (= 50175000000.0 total_debt))\n(assert\n (> equity 0.0))\n(assert\n (let ((?x100 (* 3.0 equity)))\n(<= total_debt ?x100)))\n(check-sat)\n",
+      "commitment_sha256": "884b721b0d64850e742c864b7e9a6a8ad8cb6481405604a3cf6bffd113b0e2d7",
+      "form4_insider": {
+        "filings_parsed": 4,
+        "total_insider_shares_sold": 1407.55,
+        "total_insider_sales_usd": 241232.44,
+        "latest_form4_date": "2026-12-03",
+        "top_filings": [
+          {
+            "owner_name": "Ruhmann Donald W.",
+            "officer_title": "Chief Aerospace Safety Officer",
+            "filing_date": "2026-12-03",
+            "accession_number": "0001225208-26-009443",
+            "shares_sold": 257.88,
+            "shares_bought": 0.0,
+            "sales_usd": 44196.76,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/12927/000122520826009443/doc4.xml",
+            "source_sha256": "256c4bf68b9f57d7442499476d7ce0eb3d113ad6116f3a557400dcfab7d208b3"
+          },
+          {
+            "owner_name": "Raymond David Christopher",
+            "officer_title": "EVP, Pres. & CEO, BGS",
+            "filing_date": "2026-12-03",
+            "accession_number": "0001225208-26-009442",
+            "shares_sold": 563.64,
+            "shares_bought": 0.0,
+            "sales_usd": 96598.76,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/12927/000122520826009442/doc4.xml",
+            "source_sha256": "a2d9b4316a8758ea854356acaae1e1e8c1dffec53b7e157f7f4b37beda53054d"
+          },
+          {
+            "owner_name": "Pope Stephanie F",
+            "officer_title": "EVP, Pres. & CEO, BCA",
+            "filing_date": "2026-12-03",
+            "accession_number": "0001225208-26-009441",
+            "shares_sold": 315.42,
+            "shares_bought": 0.0,
+            "sales_usd": 54057.91,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/12927/000122520826009441/doc4.xml",
+            "source_sha256": "b6bea7bf8affe4c94cfb1a86bb8635611eb50651c28c3d76ac5378a8822f0f50"
+          }
+        ]
+      },
+      "tsa_receipt": {
+        "tsa_ok": true,
+        "provider": "digicert.com",
+        "endpoint": "http://timestamp.digicert.com",
+        "stamped_at_utc": "2026-12-07T22:32:35Z",
+        "tsr_sha256": "a60fa736ff7b2dc14a00726151145bc86ba7f303a39a765624ea6d01ce2e8109",
+        "tsr_bytes": 5996,
+        "tsr_b64_prefix": "MIIXaDADAgEAMIIXXwYJKoZIhvcNAQcCoIIXUDCCF0wCAQMxDzANBglghkgBZQMEAgEFADB4BgsqhkiG9w0BCRABBKBpBGcwZQIBAQYJYIZIAYb9bAcBMDEwDQYJYIZI",
+        "payload_sha256": "884b721b0d64850e742c864b7e9a6a8ad8cb6481405604a3cf6bffd113b0e2d7"
+      }
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "DELL",
+      "cik": 1571996,
+      "entity_name": "Dell Technologies Inc.",
+      "anchor_end": "2026-07-31",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 127393000000,
+      "liabilities_usd": 128820000000,
+      "equity_usd": -1427000000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": 0.00993,
+      "discretionary_accrual_usd": 1265000000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": 38747000000.0,
+      "solvency_equity_deficit_usd": 1427000000.0,
+      "ar_excess_usd": -2748623377.36,
+      "ar_excess_pct_assets": -2.1576,
+      "anomalies": [
+        "Z3_UNSAT_NEGATIVE_EQUITY_INSOLVENCY:$-1,427,000,000",
+        "FORM4_INSIDER_SELLING:$2,732,670"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": 1265000000.0,
+          "accrual_to_assets": 0.00993
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "unsat",
+          "total_debt_usd": 34466000000,
+          "equity_usd": -1427000000,
+          "debt_to_equity": null,
+          "covenant_excess_debt_usd": 38747000000.0,
+          "solvency_equity_deficit_usd": 1427000000.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": -2748623377.36,
+          "ar_excess_pct_of_assets": -2.1576
+        }
+      },
+      "dislocation_score": 32.678,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001571996.json",
+      "source_sha256": "6e91eb4af5e3e0bd3885e0d93f3590846e6f78a14c6403138d171f762fe9160d",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun equity () Real)\n(declare-fun total_debt () Real)\n(assert\n (= (- 1427000000.0) equity))\n(assert\n (= 34466000000.0 total_debt))\n(assert\n (> equity 0.0))\n(assert\n (let ((?x66 (* 3.0 equity)))\n(<= total_debt ?x66)))\n(check-sat)\n",
+      "commitment_sha256": "6ecfaf2f825f2356f809c3a1822f124d416fb6f56bc1b106ecebce40b935eb32",
+      "form4_insider": {
+        "filings_parsed": 4,
+        "total_insider_shares_sold": 7138.0,
+        "total_insider_sales_usd": 2732669.54,
+        "latest_form4_date": "2026-11-25",
+        "top_filings": [
+          {
+            "owner_name": "Kennedy David Alan",
+            "officer_title": "Chief Financial Officer",
+            "filing_date": "2026-11-25",
+            "accession_number": "0002086800-26-000012",
+            "shares_sold": 3094.0,
+            "shares_bought": 0.0,
+            "sales_usd": 1036211.54,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1571996/000208680026000012/wk-form4_1795615999.xml",
+            "source_sha256": "023fbccb9e4ea2fcfd88f2e0f4ba43b33622660e0c544f8a085ba86e2be93698"
+          },
+          {
+            "owner_name": "Radakovich Lynn Vojvodich",
+            "officer_title": "Insider",
+            "filing_date": "2026-11-25",
+            "accession_number": "0001662205-26-000025",
+            "shares_sold": 2022.0,
+            "shares_bought": 0.0,
+            "sales_usd": 766338.0,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1571996/000166220526000025/wk-form4_1795609639.xml",
+            "source_sha256": "9636b02e29a85f06e2b410de280d3c891069aa3bba7026524ad3c6e3bf506f23"
+          },
+          {
+            "owner_name": "Radakovich Lynn Vojvodich",
+            "officer_title": "Insider",
+            "filing_date": "2026-10-26",
+            "accession_number": "0001662205-26-000021",
+            "shares_sold": 2022.0,
+            "shares_bought": 0.0,
+            "sales_usd": 930120.0,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1571996/000166220526000021/wk-form4_1793045263.xml",
+            "source_sha256": "8066e5da563c7688e1e26c7c4674ceb4499a12bc82c334283e7167ae93d607fa"
+          }
+        ]
+      },
+      "tsa_receipt": {
+        "tsa_ok": true,
+        "provider": "digicert.com",
+        "endpoint": "http://timestamp.digicert.com",
+        "stamped_at_utc": "2026-12-07T22:32:39Z",
+        "tsr_sha256": "23a6cd5d754ff3106a9c1201697bb6ea890cc585c26eefb29595480748d93a40",
+        "tsr_bytes": 5995,
+        "tsr_b64_prefix": "MIIXZzADAgEAMIIXXgYJKoZIhvcNAQcCoIIXTzCCF0sCAQMxDzANBglghkgBZQMEAgEFADB3BgsqhkiG9w0BCRABBKBoBGYwZAIBAQYJYIZIAYb9bAcBMDEwDQYJYIZI",
+        "payload_sha256": "6ecfaf2f825f2356f809c3a1822f124d416fb6f56bc1b106ecebce40b935eb32"
+      }
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "MCD",
+      "cik": 63908,
+      "entity_name": "MCDONALDS CORP",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 60657000000,
+      "liabilities_usd": null,
+      "equity_usd": -343000000,
+      "bs_gap_pct": null,
+      "min_hidden_plug_usd": null,
+      "accrual_ratio": -0.02346,
+      "discretionary_accrual_usd": -1423000000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": 40849000000.0,
+      "solvency_equity_deficit_usd": 343000000.0,
+      "ar_excess_usd": null,
+      "ar_excess_pct_assets": null,
+      "anomalies": [
+        "Z3_UNSAT_NEGATIVE_EQUITY_INSOLVENCY:$-343,000,000",
+        "FORM4_INSIDER_SELLING:$417,180"
+      ],
+      "axiom_proofs": {
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -1423000000.0,
+          "accrual_to_assets": -0.02346
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "unsat",
+          "total_debt_usd": 39820000000,
+          "equity_usd": -343000000,
+          "debt_to_equity": null,
+          "covenant_excess_debt_usd": 40849000000.0,
+          "solvency_equity_deficit_usd": 343000000.0
+        }
+      },
+      "dislocation_score": 29.971,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000063908.json",
+      "source_sha256": "426688e51562a0bf08a4ede782fbaa7ff97eed5c18477bcffab165b3d5743359",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun equity () Real)\n(declare-fun total_debt () Real)\n(assert\n (= (- 343000000.0) equity))\n(assert\n (= 39820000000.0 total_debt))\n(assert\n (> equity 0.0))\n(assert\n (let ((?x128 (* 3.0 equity)))\n(<= total_debt ?x128)))\n(check-sat)\n",
+      "commitment_sha256": "0499993e32da3b6f290e965483473cf70f38b148c442e2915f6ac3930a179caa",
+      "form4_insider": {
+        "filings_parsed": 4,
+        "total_insider_shares_sold": 1500.0,
+        "total_insider_sales_usd": 417180.0,
+        "latest_form4_date": "2026-11-16",
+        "top_filings": [
+          {
+            "owner_name": "Banner Jonathan",
+            "officer_title": "EVP - Chief Impact Officer",
+            "filing_date": "2026-11-16",
+            "accession_number": "0001943551-26-000007",
+            "shares_sold": 750.0,
+            "shares_bought": 0.0,
+            "sales_usd": 207930.0,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/63908/000194355126000007/form4.xml",
+            "source_sha256": "3040023b304e7de137d715d7664cd8101e92a75796fde3e483df72cf9ad03521"
+          },
+          {
+            "owner_name": "Banner Jonathan",
+            "officer_title": "EVP - Chief Impact Officer",
+            "filing_date": "2026-11-12",
+            "accession_number": "0001943551-26-000005",
+            "shares_sold": 750.0,
+            "shares_bought": 0.0,
+            "sales_usd": 209250.0,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/63908/000194355126000005/form4.xml",
+            "source_sha256": "de67aa89c7293d715b0e8884ece7799bb11e42345e93d8b2f3f0435e65605feb"
+          },
+          {
+            "owner_name": "Dean Lloyd H",
+            "officer_title": "Insider",
+            "filing_date": "2026-10-02",
+            "accession_number": "0001332215-26-000004",
+            "shares_sold": 0.0,
+            "shares_bought": 0.0,
+            "sales_usd": null,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/63908/000133221526000004/form4.xml",
+            "source_sha256": "330066aa8238e6cedea9b024c398015392e4b9d41038ca19d1f24accdafa706d"
+          }
+        ]
+      },
+      "tsa_receipt": {
+        "tsa_ok": true,
+        "provider": "digicert.com",
+        "endpoint": "http://timestamp.digicert.com",
+        "stamped_at_utc": "2026-12-07T22:32:43Z",
+        "tsr_sha256": "f123f1b31e2976adc384ce249333d1542da88561670354426d2abc7fa18410d6",
+        "tsr_bytes": 5995,
+        "tsr_b64_prefix": "MIIXZzADAgEAMIIXXgYJKoZIhvcNAQcCoIIXTzCCF0sCAQMxDzANBglghkgBZQMEAgEFADB3BgsqhkiG9w0BCRABBKBoBGYwZAIBAQYJYIZIAYb9bAcBMDEwDQYJYIZI",
+        "payload_sha256": "0499993e32da3b6f290e965483473cf70f38b148c442e2915f6ac3930a179caa"
+      }
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "SMCI",
+      "cik": 1375365,
+      "entity_name": "Super Micro Computer, Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 35727127000,
+      "liabilities_usd": 19658333000,
+      "equity_usd": 16068632000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": 0.05677,
+      "discretionary_accrual_usd": 2028226000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": null,
+      "solvency_equity_deficit_usd": null,
+      "ar_excess_usd": 6865166720.26,
+      "ar_excess_pct_assets": 19.2156,
+      "anomalies": [
+        "Z3_UNSAT_RECEIVABLES_BLOAT:19.22%_assets",
+        "FORM4_INSIDER_SELLING:$239,541"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": 2028226000.0,
+          "accrual_to_assets": 0.05677
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "unsat",
+          "ar_excess_usd": 6865166720.26,
+          "ar_excess_pct_of_assets": 19.2156
+        }
+      },
+      "dislocation_score": 29.841,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001375365.json",
+      "source_sha256": "604122b3f2f7cf4e7d1d0e1a8f0721d2127220622ac965226354af16ac593c7a",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun assets () Real)\n(declare-fun ar_curr () Real)\n(declare-fun ar_prev () Real)\n(declare-fun rev_curr () Real)\n(declare-fun rev_prev () Real)\n(declare-fun ar_excess () Real)\n(assert\n (= 35727127000.0 assets))\n(assert\n (= 9685158000.0 ar_curr))\n(assert\n (= 2525039000.0 ar_prev))\n(assert\n (= 2484929000.0 rev_curr))\n(assert\n (= 2225022000.0 rev_prev))\n(assert\n (= (* ar_excess rev_prev) (- (* ar_curr rev_prev) (* ar_prev rev_curr))))\n(assert\n (or (<= ar_excess (* (/ 3.0 20.0) ar_curr)) (<= ar_excess (* (/ 3.0 100.0) assets))))\n(check-sat)\n",
+      "commitment_sha256": "f4028607349048f1010148d838f84f725d277ebf1ed86aadb0c57ac4ff300ab1",
+      "form4_insider": {
+        "filings_parsed": 4,
+        "total_insider_shares_sold": 9923.0,
+        "total_insider_sales_usd": 239541.22,
+        "latest_form4_date": "2026-11-19",
+        "top_filings": [
+          {
+            "owner_name": "Cheung Kenneth",
+            "officer_title": "SVP,  Chief Accounting Officer",
+            "filing_date": "2026-11-19",
+            "accession_number": "0001492126-26-000018",
+            "shares_sold": 1527.0,
+            "shares_bought": 0.0,
+            "sales_usd": 36861.78,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1375365/000149212626000018/wk-form4_1795124470.xml",
+            "source_sha256": "b65fcf70eed8c973ed5337e18245c4cbe7871876ee4697c1554e91c81b6d1f11"
+          },
+          {
+            "owner_name": "Thauberger Matthew",
+            "officer_title": "Chief Revenue Officer",
+            "filing_date": "2026-11-19",
+            "accession_number": "0002148161-26-000017",
+            "shares_sold": 2544.0,
+            "shares_bought": 0.0,
+            "sales_usd": 61412.16,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1375365/000214816126000017/wk-form4_1795124424.xml",
+            "source_sha256": "e8f4bb032b4bcb3487b411071d506deba52d178c65cc3dee94433804251d4e92"
+          },
+          {
+            "owner_name": "Xiao Jin",
+            "officer_title": "Sr. Corporate VP, Engineering",
+            "filing_date": "2026-11-19",
+            "accession_number": "0002104631-26-000023",
+            "shares_sold": 2290.0,
+            "shares_bought": 0.0,
+            "sales_usd": 55280.6,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1375365/000210463126000023/wk-form4_1795124371.xml",
+            "source_sha256": "74a4ec722ccbafdce99f6f7323d9d9d013cd1cda331ce5132b5e106c5808f326"
+          }
+        ]
+      }
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "AMC",
+      "cik": 1411579,
+      "entity_name": "AMC ENTERTAINMENT HOLDINGS, INC.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 8005000000,
+      "liabilities_usd": 9348100000,
+      "equity_usd": -1343100000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.037814,
+      "discretionary_accrual_usd": -302700000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": 7776700000.0,
+      "solvency_equity_deficit_usd": 1343100000.0,
+      "ar_excess_usd": null,
+      "ar_excess_pct_assets": null,
+      "anomalies": [
+        "Z3_UNSAT_NEGATIVE_EQUITY_INSOLVENCY:$-1,343,100,000"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -302700000.0,
+          "accrual_to_assets": -0.037814
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "unsat",
+          "total_debt_usd": 3747400000,
+          "equity_usd": -1343100000,
+          "debt_to_equity": null,
+          "covenant_excess_debt_usd": 7776700000.0,
+          "solvency_equity_deficit_usd": 1343100000.0
+        }
+      },
+      "dislocation_score": 40.0,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001411579.json",
+      "source_sha256": "27be2ebfbc0a6de4154d1b194706a76ca6fb3a36804e7d33d15a45f7cf165953",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun equity () Real)\n(declare-fun total_debt () Real)\n(assert\n (= (- 1343100000.0) equity))\n(assert\n (= 3747400000.0 total_debt))\n(assert\n (> equity 0.0))\n(assert\n (let ((?x113 (* 3.0 equity)))\n(<= total_debt ?x113)))\n(check-sat)\n",
+      "commitment_sha256": "897d8d93ff116fcfd0c83a6b5ec67c32b6c3708aaf85d77da73c9c60c400e3f6",
+      "form4_insider": {
+        "filings_parsed": 4,
+        "total_insider_shares_sold": null,
+        "total_insider_sales_usd": null,
+        "latest_form4_date": "2026-09-28",
+        "top_filings": [
+          {
+            "owner_name": "ARON ADAM M",
+            "officer_title": "CHAIRMAN, CEO & PRESIDENT",
+            "filing_date": "2026-09-28",
+            "accession_number": "0001411579-26-000068",
+            "shares_sold": 0.0,
+            "shares_bought": 0.0,
+            "sales_usd": null,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1411579/000141157926000068/primary_doc.xml",
+            "source_sha256": "823aa2f16ebc695342e656ca39dddb53b54caad6ec50729ebd4ec78eaaa947e0"
+          },
+          {
+            "owner_name": "Goodman Sean D.",
+            "officer_title": "EVP INT'L OPS, CFO & TREASURER",
+            "filing_date": "2026-09-28",
+            "accession_number": "0001411579-26-000067",
+            "shares_sold": 0.0,
+            "shares_bought": 0.0,
+            "sales_usd": null,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1411579/000141157926000067/primary_doc.xml",
+            "source_sha256": "dac9cab59107eb06c8df5ee4f3f3c4e6b6f3f9302206be88a3f87a5234455eb0"
+          },
+          {
+            "owner_name": "ELLIS DANIEL E",
+            "officer_title": "EVP CHIEF OP,DEV &MARK OFFICER",
+            "filing_date": "2026-09-28",
+            "accession_number": "0001411579-26-000066",
+            "shares_sold": 0.0,
+            "shares_bought": 0.0,
+            "sales_usd": null,
+            "filing_url": "https://www.sec.gov/Archives/edgar/data/1411579/000141157926000066/primary_doc.xml",
+            "source_sha256": "66853052b3f9ef4828916ce16e6b3acc90d4ee4a6e82375ecd1770135ea80763"
+          }
+        ]
+      }
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "CLSK",
+      "cik": 827876,
+      "entity_name": "CLEANSPARK, INC.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 5249898000,
+      "liabilities_usd": 4463943000,
+      "equity_usd": 785955000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.0988,
+      "discretionary_accrual_usd": -518692000.0,
+      "debt_to_equity": 5.0752,
+      "covenant_excess_debt_usd": 1631004000.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": null,
+      "ar_excess_pct_assets": null,
+      "anomalies": [
+        "Z3_UNSAT_DEBT_COVENANT_BREACH:5.08x"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -518692000.0,
+          "accrual_to_assets": -0.0988
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "unsat",
+          "total_debt_usd": 3988869000,
+          "equity_usd": 785955000,
+          "debt_to_equity": 5.0752,
+          "covenant_excess_debt_usd": 1631004000.0,
+          "solvency_equity_deficit_usd": 0.0
+        }
+      },
+      "dislocation_score": 23.549,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000827876.json",
+      "source_sha256": "f01f194944cd9c454716d10abdc3ac75b947acaaefb313ac3d0a9ce56d78398d",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun equity () Real)\n(declare-fun total_debt () Real)\n(assert\n (= 785955000.0 equity))\n(assert\n (= 3988869000.0 total_debt))\n(assert\n (> equity 0.0))\n(assert\n (let ((?x32 (* 3.0 equity)))\n(<= total_debt ?x32)))\n(check-sat)\n",
+      "commitment_sha256": "c50df248243cbda3b0569bc3303d06a8ab31911e4e1fa6f51a7a88c999e74fed"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "RUN",
+      "cik": 1469367,
+      "entity_name": "Sunrun Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 23970687000,
+      "liabilities_usd": 18559130000,
+      "equity_usd": 3692139000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": 0.012942,
+      "discretionary_accrual_usd": 310218000.0,
+      "debt_to_equity": 4.136,
+      "covenant_excess_debt_usd": 4194342000.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": 46054726.75,
+      "ar_excess_pct_assets": 0.1921,
+      "anomalies": [
+        "Z3_UNSAT_DEBT_COVENANT_BREACH:4.14x"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": 310218000.0,
+          "accrual_to_assets": 0.012942
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "unsat",
+          "total_debt_usd": 15270759000,
+          "equity_usd": 3692139000,
+          "debt_to_equity": 4.136,
+          "covenant_excess_debt_usd": 4194342000.0,
+          "solvency_equity_deficit_usd": 0.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": 46054726.75,
+          "ar_excess_pct_of_assets": 0.1921
+        }
+      },
+      "dislocation_score": 20.451,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001469367.json",
+      "source_sha256": "e916d4ae94d2876a888e716b67284c5784b257abb6f7197257574955b00a6204",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun equity () Real)\n(declare-fun total_debt () Real)\n(assert\n (= 3692139000.0 equity))\n(assert\n (= 15270759000.0 total_debt))\n(assert\n (> equity 0.0))\n(assert\n (let ((?x49 (* 3.0 equity)))\n(<= total_debt ?x49)))\n(check-sat)\n",
+      "commitment_sha256": "0d8aa611889c6bf89be3197fa113e8aa8272a0e8db38f86ba14f78f58be769cc"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "MRNA",
+      "cik": 1682852,
+      "entity_name": "Moderna, Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 13468000000,
+      "liabilities_usd": 6631000000,
+      "equity_usd": 6837000000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": 0.055836,
+      "discretionary_accrual_usd": 752000000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": null,
+      "solvency_equity_deficit_usd": null,
+      "ar_excess_usd": 1153641146.56,
+      "ar_excess_pct_assets": 8.5658,
+      "anomalies": [
+        "Z3_UNSAT_RECEIVABLES_BLOAT:8.57%_assets"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": 752000000.0,
+          "accrual_to_assets": 0.055836
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "unsat",
+          "ar_excess_usd": 1153641146.56,
+          "ar_excess_pct_of_assets": 8.5658
+        }
+      },
+      "dislocation_score": 19.48,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001682852.json",
+      "source_sha256": "bd7e019c7861dc6435c40fd42f45394902666dbc1532f2d71437bbc6620d4888",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun assets () Real)\n(declare-fun ar_curr () Real)\n(declare-fun ar_prev () Real)\n(declare-fun rev_curr () Real)\n(declare-fun rev_prev () Real)\n(declare-fun ar_excess () Real)\n(assert\n (= 13468000000.0 assets))\n(assert\n (= 1367000000.0 ar_curr))\n(assert\n (= 1046000000.0 ar_prev))\n(assert\n (= 2206000000.0 rev_curr))\n(assert\n (= 10815000000.0 rev_prev))\n(assert\n (= (* ar_excess rev_prev) (- (* ar_curr rev_prev) (* ar_prev rev_curr))))\n(assert\n (or (<= ar_excess (* (/ 3.0 20.0) ar_curr)) (<= ar_excess (* (/ 3.0 100.0) assets))))\n(check-sat)\n",
+      "commitment_sha256": "f9511fbb3ac1accf7f16898ab412093e13f4c7712939d0ded80664a53480fb03"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "SOFI",
+      "cik": 1818874,
+      "entity_name": "SoFi Technologies, Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 67766776000,
+      "liabilities_usd": 56471639000,
+      "equity_usd": 11295137000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": 0.144347,
+      "discretionary_accrual_usd": 9781904000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": null,
+      "solvency_equity_deficit_usd": null,
+      "ar_excess_usd": null,
+      "ar_excess_pct_assets": null,
+      "anomalies": [
+        "Z3_UNSAT_ACCRUAL_DIVERGENCE:0.1443"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "unsat",
+          "discretionary_accrual_usd": 9781904000.0,
+          "accrual_to_assets": 0.144347
+        }
+      },
+      "dislocation_score": 11.582,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001818874.json",
+      "source_sha256": "c39755526bcbfba1412bc51540521e992ad766c782f3915c68690b5bb4c51b55",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun assets () Real)\n(declare-fun net_income () Real)\n(declare-fun operating_cash_flow () Real)\n(declare-fun discretionary_accrual () Real)\n(assert\n (= 67766776000.0 assets))\n(assert\n (= 564312000.0 net_income))\n(assert\n (= (- 9217592000.0) operating_cash_flow))\n(assert\n (= net_income (+ operating_cash_flow discretionary_accrual)))\n(assert\n (let ((?x52 (* (/ 2.0 25.0) assets)))\n(<= discretionary_accrual ?x52)))\n(check-sat)\n",
+      "commitment_sha256": "d528499f827391897c97a223577fd46b134d43dcb177866f621a57b0b4e7bb66"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "NVDA",
+      "cik": 1045810,
+      "entity_name": "NVIDIA CORP",
+      "anchor_end": "2026-07-26",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 320272000000,
+      "liabilities_usd": 91288000000,
+      "equity_usd": 228984000000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": 0.1361,
+      "discretionary_accrual_usd": 43589000000.0,
+      "debt_to_equity": 0.1457,
+      "covenant_excess_debt_usd": 0.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": 8598438400.97,
+      "ar_excess_pct_assets": 2.6847,
+      "anomalies": [
+        "Z3_UNSAT_ACCRUAL_DIVERGENCE:0.1361"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "unsat",
+          "discretionary_accrual_usd": 43589000000.0,
+          "accrual_to_assets": 0.1361
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "sat",
+          "total_debt_usd": 33366000000,
+          "equity_usd": 228984000000,
+          "debt_to_equity": 0.1457,
+          "covenant_excess_debt_usd": 0.0,
+          "solvency_equity_deficit_usd": 0.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": 8598438400.97,
+          "ar_excess_pct_of_assets": 2.6847
+        }
+      },
+      "dislocation_score": 10.098,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json",
+      "source_sha256": "19ef503a5770f5660964b3c3aea6937579d9b359da344afe6a9adf59c63d26ff",
+      "smtlib2_proof": "; benchmark generated from python API\n(set-info :status unknown)\n(declare-fun assets () Real)\n(declare-fun net_income () Real)\n(declare-fun operating_cash_flow () Real)\n(declare-fun discretionary_accrual () Real)\n(assert\n (= 320272000000.0 assets))\n(assert\n (= 118010000000.0 net_income))\n(assert\n (= 74421000000.0 operating_cash_flow))\n(assert\n (= net_income (+ operating_cash_flow discretionary_accrual)))\n(assert\n (let ((?x127 (* (/ 2.0 25.0) assets)))\n(<= discretionary_accrual ?x127)))\n(check-sat)\n",
+      "commitment_sha256": "938dbba3e9ff677655bb51f1f7c149160bb7f15b9ca2410aeaa4935dd838ba20"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "UPST",
+      "cik": 1647639,
+      "entity_name": "Upstart Holdings, Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 1,
+      "assets_usd": 3339042000,
+      "liabilities_usd": 2451622000,
+      "equity_usd": 887420000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": 0.100673,
+      "discretionary_accrual_usd": 336152000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": null,
+      "solvency_equity_deficit_usd": null,
+      "ar_excess_usd": null,
+      "ar_excess_pct_assets": null,
+      "anomalies": [
+        "Z3_UNSAT_ACCRUAL_DIVERGENCE:0.1007"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "unsat",
+          "discretionary_accrual_usd": 336152000.0,
+          "accrual_to_assets": 0.100673
+        }
+      },
+      "dislocation_score": 3.721,
+      "direction": "SHORT_OTM_PUT",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001647639.json",
+      "source_sha256": "e4e01d3fb853897238a7c5b516565784ae7c4e0ea55ca5aef3ca5cd7dc69dd2f",
+      "smtlib2_proof": null,
+      "commitment_sha256": "e615c3ecc05b9975d7cdaaac086d2c6901f140fd1f5bd951ce47c44fca9d058f"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "SRPT",
+      "cik": 873303,
+      "entity_name": "SAREPTA THERAPEUTICS, INC.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 3166066000,
+      "liabilities_usd": 1637213000,
+      "equity_usd": 1528853000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": 0.076832,
+      "discretionary_accrual_usd": 243255000.0,
+      "debt_to_equity": 0.6641,
+      "covenant_excess_debt_usd": 0.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": 27975722.5,
+      "ar_excess_pct_assets": 0.8836,
+      "anomalies": [
+        "PTAB_IPR_FILING_ACTIVE_2026"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": 243255000.0,
+          "accrual_to_assets": 0.076832
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "sat",
+          "total_debt_usd": 1015335000,
+          "equity_usd": 1528853000,
+          "debt_to_equity": 0.6641,
+          "covenant_excess_debt_usd": 0.0,
+          "solvency_equity_deficit_usd": 0.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": 27975722.5,
+          "ar_excess_pct_of_assets": 0.8836
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000873303.json",
+      "source_sha256": "1b5546219edcdc1104f7495bf946559ea1271e59247625ff486bade9a093e9f2",
+      "smtlib2_proof": null,
+      "commitment_sha256": "bab1d281ee792217bc6aad9e73bfcc42646939cfb85ab840d5dac26dc2b1876a",
+      "ptab_ipr_active": true
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "RGNX",
+      "cik": 1590877,
+      "entity_name": "REGENXBIO Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 466040000,
+      "liabilities_usd": 317998000,
+      "equity_usd": 148042000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.017735,
+      "discretionary_accrual_usd": -8265000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": null,
+      "solvency_equity_deficit_usd": null,
+      "ar_excess_usd": -7366661092.31,
+      "ar_excess_pct_assets": -1580.6929,
+      "anomalies": [
+        "PTAB_IPR_FILING_ACTIVE_2026"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -8265000.0,
+          "accrual_to_assets": -0.017735
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": -7366661092.31,
+          "ar_excess_pct_of_assets": -1580.6929
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001590877.json",
+      "source_sha256": "af4c604244ca05c08eecde7b25019f6c285e88e5353b24f939695e910f60bded",
+      "smtlib2_proof": null,
+      "commitment_sha256": "d7f52c13a1db0d4653d22c3ccbe05817db023502e4f8e65581b4dec252becbe6",
+      "ptab_ipr_active": true
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "NTIP",
+      "cik": 1065078,
+      "entity_name": "NETWORK-1 TECHNOLOGIES, INC.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 35791000,
+      "liabilities_usd": 1733000,
+      "equity_usd": 34058000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.055237,
+      "discretionary_accrual_usd": -1977000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": null,
+      "solvency_equity_deficit_usd": null,
+      "ar_excess_usd": null,
+      "ar_excess_pct_assets": null,
+      "anomalies": [
+        "PTAB_IPR_FILING_ACTIVE_2026"
+      ],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -1977000.0,
+          "accrual_to_assets": -0.055237
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001065078.json",
+      "source_sha256": "db5c1abb92db5b41ec8dda4d7207de522e2a292374a519cd2bc9354b88d3740c",
+      "smtlib2_proof": null,
+      "commitment_sha256": "ee0ceaff170a9b6e07424b8189c8866bfcfdfecd0806882fe3762d127688245d",
+      "ptab_ipr_active": true
+    }
+  ],
+  "clean_controls_sample": [
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "MSTR",
+      "cik": 1050446,
+      "entity_name": "STRATEGY INC",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 77151549000,
+      "liabilities_usd": 8654073000,
+      "equity_usd": 55441226000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.016119,
+      "discretionary_accrual_usd": -1243593000.0,
+      "debt_to_equity": 0.1211,
+      "covenant_excess_debt_usd": 0.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": 12726716.66,
+      "ar_excess_pct_assets": 0.0165,
+      "anomalies": [],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -1243593000.0,
+          "accrual_to_assets": -0.016119
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "sat",
+          "total_debt_usd": 6715414000,
+          "equity_usd": 55441226000,
+          "debt_to_equity": 0.1211,
+          "covenant_excess_debt_usd": 0.0,
+          "solvency_equity_deficit_usd": 0.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": 12726716.66,
+          "ar_excess_pct_of_assets": 0.0165
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001050446.json",
+      "source_sha256": "95319c1afa32d24e5d29e9f376899ab034f2ef63f9d5ca6146f13b61798f5233",
+      "smtlib2_proof": null,
+      "commitment_sha256": "ce3b5ce258a4b55c395166ed1a1daba5762d6f1ee60ac7db5e0e4d060463e20f"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "CVNA",
+      "cik": 1690820,
+      "entity_name": "CARVANA CO.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 15195000000,
+      "liabilities_usd": 9542000000,
+      "equity_usd": 4352000000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.003356,
+      "discretionary_accrual_usd": -51000000.0,
+      "debt_to_equity": 1.1893,
+      "covenant_excess_debt_usd": 0.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": -202487669.0,
+      "ar_excess_pct_assets": -1.3326,
+      "anomalies": [],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -51000000.0,
+          "accrual_to_assets": -0.003356
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "sat",
+          "total_debt_usd": 5176000000,
+          "equity_usd": 4352000000,
+          "debt_to_equity": 1.1893,
+          "covenant_excess_debt_usd": 0.0,
+          "solvency_equity_deficit_usd": 0.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": -202487669.0,
+          "ar_excess_pct_of_assets": -1.3326
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001690820.json",
+      "source_sha256": "5d7a23edc938f08a6cf634b710bcde0aa6a583ef3cf11c4c20c0553e5c068aab",
+      "smtlib2_proof": null,
+      "commitment_sha256": "7e467d12c6a4e82d18c6e57215d78796fb1fc5154963ab17a6db9926b3adde93"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "COIN",
+      "cik": 1679788,
+      "entity_name": "Coinbase Global, Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 27385314000,
+      "liabilities_usd": 13445133000,
+      "equity_usd": 13940181000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.029958,
+      "discretionary_accrual_usd": -820403000.0,
+      "debt_to_equity": 0.4267,
+      "covenant_excess_debt_usd": 0.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": 50366936.12,
+      "ar_excess_pct_assets": 0.1839,
+      "anomalies": [],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -820403000.0,
+          "accrual_to_assets": -0.029958
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "sat",
+          "total_debt_usd": 5947844000,
+          "equity_usd": 13940181000,
+          "debt_to_equity": 0.4267,
+          "covenant_excess_debt_usd": 0.0,
+          "solvency_equity_deficit_usd": 0.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": 50366936.12,
+          "ar_excess_pct_of_assets": 0.1839
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001679788.json",
+      "source_sha256": "0206e8a8e19418d06a025c32266b284709920daf85bfece27f6e83734856a182",
+      "smtlib2_proof": null,
+      "commitment_sha256": "0e958da16c46dd71e8bf054c31fbc0099b08d30d66fba0193c54357d67a9dfec"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "TSLA",
+      "cik": 1318605,
+      "entity_name": "Tesla, Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 157517000000,
+      "liabilities_usd": 67628000000,
+      "equity_usd": 89289000000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.079477,
+      "discretionary_accrual_usd": -12519000000.0,
+      "debt_to_equity": 0.1038,
+      "covenant_excess_debt_usd": 0.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": -655026327.83,
+      "ar_excess_pct_assets": -0.4158,
+      "anomalies": [],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -12519000000.0,
+          "accrual_to_assets": -0.079477
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "sat",
+          "total_debt_usd": 9267000000,
+          "equity_usd": 89289000000,
+          "debt_to_equity": 0.1038,
+          "covenant_excess_debt_usd": 0.0,
+          "solvency_equity_deficit_usd": 0.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": -655026327.83,
+          "ar_excess_pct_of_assets": -0.4158
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001318605.json",
+      "source_sha256": "c951e0ae2402dd8cf8f39319928adccc4196b997941fe40b0d4d6b8060802db1",
+      "smtlib2_proof": null,
+      "commitment_sha256": "1884e0ef03700233081927d11716716e624927be09958ae9b2bd6bef8984fb0b"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "AAPL",
+      "cik": 320193,
+      "entity_name": "Apple Inc.",
+      "anchor_end": "2026-09-26",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 404548000000,
+      "liabilities_usd": 292455000000,
+      "equity_usd": 112093000000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.031942,
+      "discretionary_accrual_usd": -12922000000.0,
+      "debt_to_equity": 0.6969,
+      "covenant_excess_debt_usd": 0.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": -2269410894.54,
+      "ar_excess_pct_assets": -0.561,
+      "anomalies": [],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -12922000000.0,
+          "accrual_to_assets": -0.031942
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "sat",
+          "total_debt_usd": 78114000000,
+          "equity_usd": 112093000000,
+          "debt_to_equity": 0.6969,
+          "covenant_excess_debt_usd": 0.0,
+          "solvency_equity_deficit_usd": 0.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": -2269410894.54,
+          "ar_excess_pct_of_assets": -0.561
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json",
+      "source_sha256": "f085735b4d08fb116ade18d24247ffabe11df8eb52eae6556b165831f15ef1ad",
+      "smtlib2_proof": null,
+      "commitment_sha256": "f01af270590e317a12f21771fce4bb757fc3f69c6e9e4b35b81f92d26abf45a9"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "MSFT",
+      "cik": 789019,
+      "entity_name": "MICROSOFT CORP",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 779403000000,
+      "liabilities_usd": 308894000000,
+      "equity_usd": 470509000000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.02742,
+      "discretionary_accrual_usd": -21371000000.0,
+      "debt_to_equity": 0.0754,
+      "covenant_excess_debt_usd": 0.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": 2225121031.87,
+      "ar_excess_pct_assets": 0.2855,
+      "anomalies": [],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -21371000000.0,
+          "accrual_to_assets": -0.02742
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "sat",
+          "total_debt_usd": 35481000000,
+          "equity_usd": 470509000000,
+          "debt_to_equity": 0.0754,
+          "covenant_excess_debt_usd": 0.0,
+          "solvency_equity_deficit_usd": 0.0
+        },
+        "receivables_revenue_conservation": {
+          "z3_status": "sat",
+          "ar_excess_usd": 2225121031.87,
+          "ar_excess_pct_of_assets": 0.2855
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000789019.json",
+      "source_sha256": "8c1903c041f5c27e86ed15f37debb1f41882b7904bba129ef9edc76478b1e8ea",
+      "smtlib2_proof": null,
+      "commitment_sha256": "25b0785db96610cdd8d45ecd13f6e1025c2f463bb1342490768507d834dafb54"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "UAL",
+      "cik": 100517,
+      "entity_name": "United Airlines Holdings, Inc.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 85120000000,
+      "liabilities_usd": null,
+      "equity_usd": 17754000000,
+      "bs_gap_pct": null,
+      "min_hidden_plug_usd": null,
+      "accrual_ratio": -0.050999,
+      "discretionary_accrual_usd": -4341000000.0,
+      "debt_to_equity": null,
+      "covenant_excess_debt_usd": null,
+      "solvency_equity_deficit_usd": null,
+      "ar_excess_usd": null,
+      "ar_excess_pct_assets": null,
+      "anomalies": [],
+      "axiom_proofs": {
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -4341000000.0,
+          "accrual_to_assets": -0.050999
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000100517.json",
+      "source_sha256": "101840ea02f81817974e0ef31a52eb7ad0f28185ec8057063f9f103b5a9471e0",
+      "smtlib2_proof": null,
+      "commitment_sha256": "5a3701de328dcbcd1dc57c0ffe062f6179c6df510d19a72b0f5094ac2271fbec"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "DAL",
+      "cik": 27904,
+      "entity_name": "DELTA AIR LINES, INC.",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 86048000000,
+      "liabilities_usd": null,
+      "equity_usd": 22513000000,
+      "bs_gap_pct": null,
+      "min_hidden_plug_usd": null,
+      "accrual_ratio": -0.042651,
+      "discretionary_accrual_usd": -3670000000.0,
+      "debt_to_equity": 0.5377,
+      "covenant_excess_debt_usd": 0.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": null,
+      "ar_excess_pct_assets": null,
+      "anomalies": [],
+      "axiom_proofs": {
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -3670000000.0,
+          "accrual_to_assets": -0.042651
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "sat",
+          "total_debt_usd": 12105000000,
+          "equity_usd": 22513000000,
+          "debt_to_equity": 0.5377,
+          "covenant_excess_debt_usd": 0.0,
+          "solvency_equity_deficit_usd": 0.0
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000027904.json",
+      "source_sha256": "08a05d5964c562d66d720308669e646ae9c84b3cacb5b467c59b9db1947e04ba",
+      "smtlib2_proof": null,
+      "commitment_sha256": "eef8d8905c44e9cac8928c40084c879b53a78ad094ada9c3b4e2c436db29602c"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "CCL",
+      "cik": 815097,
+      "entity_name": "Carnival Corp Ltd.",
+      "anchor_end": "2026-08-31",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 50971000000,
+      "liabilities_usd": null,
+      "equity_usd": 14188000000,
+      "bs_gap_pct": null,
+      "min_hidden_plug_usd": null,
+      "accrual_ratio": -0.050774,
+      "discretionary_accrual_usd": -2588000000.0,
+      "debt_to_equity": 1.6854,
+      "covenant_excess_debt_usd": 0.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": null,
+      "ar_excess_pct_assets": null,
+      "anomalies": [],
+      "axiom_proofs": {
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -2588000000.0,
+          "accrual_to_assets": -0.050774
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "sat",
+          "total_debt_usd": 23912000000,
+          "equity_usd": 14188000000,
+          "debt_to_equity": 1.6854,
+          "covenant_excess_debt_usd": 0.0,
+          "solvency_equity_deficit_usd": 0.0
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000815097.json",
+      "source_sha256": "c207466469f69d3af50817c174fb9dc501bb65e4d2f64fdd51f2b3a3b9f3e5c9",
+      "smtlib2_proof": null,
+      "commitment_sha256": "a967bea900a00db6a6f24e262b31e0615a4a7ddb0a9da3d1a5e6143d4ca8aca6"
+    },
+    {
+      "ok": true,
+      "domain": "sec_gaap_z3_smt",
+      "target_id": "RCL",
+      "cik": 884887,
+      "entity_name": "ROYAL CARIBBEAN CRUISES LTD",
+      "anchor_end": "2026-09-30",
+      "solver_backend": "z3_smt_5.3.3",
+      "z3_verified": true,
+      "violated_axioms_count": 0,
+      "assets_usd": 44813000000,
+      "liabilities_usd": 32900000000,
+      "equity_usd": 11713000000,
+      "bs_gap_pct": 0.0,
+      "min_hidden_plug_usd": 0.0,
+      "accrual_ratio": -0.032937,
+      "discretionary_accrual_usd": -1476000000.0,
+      "debt_to_equity": 0.1912,
+      "covenant_excess_debt_usd": 0.0,
+      "solvency_equity_deficit_usd": 0.0,
+      "ar_excess_usd": null,
+      "ar_excess_pct_assets": null,
+      "anomalies": [],
+      "axiom_proofs": {
+        "balance_sheet_conservation": {
+          "z3_status": "sat",
+          "min_hidden_plug_usd": 0.0,
+          "gap_pct_of_assets": 0.0
+        },
+        "sloan_accrual_quality": {
+          "z3_status": "sat",
+          "discretionary_accrual_usd": -1476000000.0,
+          "accrual_to_assets": -0.032937
+        },
+        "debt_covenant_solvency": {
+          "z3_status": "sat",
+          "total_debt_usd": 2239000000,
+          "equity_usd": 11713000000,
+          "debt_to_equity": 0.1912,
+          "covenant_excess_debt_usd": 0.0,
+          "solvency_equity_deficit_usd": 0.0
+        }
+      },
+      "dislocation_score": 0.0,
+      "direction": "NEUTRAL",
+      "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000884887.json",
+      "source_sha256": "deb91409d270b8cb379468e4067bdaf7407618e406237a092fcd36e27ce60720",
+      "smtlib2_proof": null,
+      "commitment_sha256": "64810a4b746b9623d034f516dcee86008223a3153202c753e5e532a6ed71a555"
+    }
+  ],
+  "ptab_proceedings": {
+    "ok": true,
+    "uspto_odp_authenticated": false,
+    "ptab_disclosures_count": 19,
+    "federal_register_notices_count": 5,
+    "proceedings": [
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "SEER",
+        "cik": 1726445,
+        "entity_name": "Seer, Inc.",
+        "form": "8-K",
+        "filing_date": "2026-03-30",
+        "accession_number": "0001193125-26-131802",
+        "relevance_rank": 40.268,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/1726445/000119312526131802/ck0001726445-20260323.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "CIK0001858685",
+        "cik": 1858685,
+        "entity_name": "Biofrontera Inc.",
+        "form": "8-K",
+        "filing_date": "2026-02-26",
+        "accession_number": "0001493152-26-008136",
+        "relevance_rank": 36.946,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/1858685/000149315226008136/ex99-1.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "NTIP",
+        "cik": 1065078,
+        "entity_name": "NETWORK-1 TECHNOLOGIES, INC.",
+        "form": "8-K",
+        "filing_date": "2026-12-03",
+        "accession_number": "0001072613-26-000945",
+        "relevance_rank": 36.166,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/1065078/000107261326000945/exh99-1.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "ABUS",
+        "cik": 1447028,
+        "entity_name": "Arbutus Biopharma Corp",
+        "form": "8-K",
+        "filing_date": "2026-02-20",
+        "accession_number": "0001171843-26-000979",
+        "relevance_rank": 34.394,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/1447028/000117184326000979/exh_991.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "RGNX",
+        "cik": 1590877,
+        "entity_name": "REGENXBIO Inc.",
+        "form": "10-Q",
+        "filing_date": "2026-11-05",
+        "accession_number": "0001193125-26-448581",
+        "relevance_rank": 34.065,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/1590877/000119312526448581/rgnx-ex10_1.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "SRPT",
+        "cik": 873303,
+        "entity_name": "Sarepta Therapeutics, Inc.",
+        "form": "10-Q",
+        "filing_date": "2026-11-05",
+        "accession_number": "0001193125-26-449721",
+        "relevance_rank": 33.996,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/873303/000119312526449721/srpt-ex10_3.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "NTIP",
+        "cik": 1065078,
+        "entity_name": "NETWORK-1 TECHNOLOGIES, INC.",
+        "form": "8-K",
+        "filing_date": "2026-05-12",
+        "accession_number": "0001072613-26-000395",
+        "relevance_rank": 33.613,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/1065078/000107261326000395/exh99-1.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "NTIP",
+        "cik": 1065078,
+        "entity_name": "NETWORK-1 TECHNOLOGIES, INC.",
+        "form": "8-K",
+        "filing_date": "2026-11-09",
+        "accession_number": "0001072613-26-000859",
+        "relevance_rank": 32.973,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/1065078/000107261326000859/exh99-1.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "NTIP",
+        "cik": 1065078,
+        "entity_name": "NETWORK-1 TECHNOLOGIES, INC.",
+        "form": "10-Q",
+        "filing_date": "2026-05-08",
+        "accession_number": "0001072613-26-000387",
+        "relevance_rank": 31.126,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/1065078/000107261326000387/network1_10q-033126.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "NTIP",
+        "cik": 1065078,
+        "entity_name": "NETWORK-1 TECHNOLOGIES, INC.",
+        "form": "10-Q",
+        "filing_date": "2026-11-05",
+        "accession_number": "0001072613-26-000851",
+        "relevance_rank": 30.28,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/1065078/000107261326000851/network1_10q-093026.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "HCMC",
+        "cik": 844856,
+        "entity_name": "Healthier Choices Management Corp.",
+        "form": "10-Q",
+        "filing_date": "2026-05-14",
+        "accession_number": "0001493152-26-022965",
+        "relevance_rank": 29.028,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/844856/000149315226022965/form10-q.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "NEON",
+        "cik": 87050,
+        "entity_name": "Neonode Inc.",
+        "form": "10-Q",
+        "filing_date": "2026-05-13",
+        "accession_number": "0001437749-26-016562",
+        "relevance_rank": 29.013,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/87050/000143774926016562/neon20260331_10q.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "NLST",
+        "cik": 1282631,
+        "entity_name": "NETLIST INC",
+        "form": "10-Q",
+        "filing_date": "2026-11-10",
+        "accession_number": "0001104659-26-125311",
+        "relevance_rank": 27.687,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/1282631/000110465926125311/nlst-ex10d4.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "NEON",
+        "cik": 87050,
+        "entity_name": "Neonode Inc.",
+        "form": "10-Q",
+        "filing_date": "2026-08-12",
+        "accession_number": "0001437749-26-027162",
+        "relevance_rank": 27.215,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/87050/000143774926027162/neon20260630_10q.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      },
+      {
+        "domain": "sec_ptab_ipr",
+        "source": "sec_efts_ptab_2026",
+        "target_id": "FSLR",
+        "cik": 1274494,
+        "entity_name": "FIRST SOLAR, INC.",
+        "form": "10-Q",
+        "filing_date": "2026-04-30",
+        "accession_number": "0001274494-26-000109",
+        "relevance_rank": 26.322,
+        "direction": "EVENT_PTAB_IPR_CATALYST",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/1274494/000127449426000109/fslr-20260331.htm",
+        "source_sha256": "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199"
+      }
+    ],
+    "federal_register_notices": [
+      {
+        "document_number": "2026-07574",
+        "title": "Agency Information Collection Activities; Submission to the Office of Management and Budget for Review and Approval; Comment Request; Patent Trial and Appeal Bo",
+        "publication_date": "2026-04-20",
+        "html_url": "https://www.federalregister.gov/documents/2026/04/20/2026-07574/agency-information-collection-activities-submission-to-the-office-of-management-and-budget-for",
+        "source_sha256": "6ebea3f2f2b6582b5aecb94828fc87f997ae65da738c832840a32e0ab4f2a1ef"
+      },
+      {
+        "document_number": "2025-19357",
+        "title": "Agency Information Collection Activities; Submission to the Office of Management and Budget for Review and Approval; Comment Request; Patent and PTAB Pro Bono P",
+        "publication_date": "2025-10-02",
+        "html_url": "https://www.federalregister.gov/documents/2025/10/02/2025-19357/agency-information-collection-activities-submission-to-the-office-of-management-and-budget-for",
+        "source_sha256": "6ebea3f2f2b6582b5aecb94828fc87f997ae65da738c832840a32e0ab4f2a1ef"
+      },
+      {
+        "document_number": "2025-19580",
+        "title": "Revision to Rules of Practice Before the Patent Trial and Appeal Board",
+        "publication_date": "2025-10-17",
+        "html_url": "https://www.federalregister.gov/documents/2025/10/17/2025-19580/revision-to-rules-of-practice-before-the-patent-trial-and-appeal-board",
+        "source_sha256": "6ebea3f2f2b6582b5aecb94828fc87f997ae65da738c832840a32e0ab4f2a1ef"
+      },
+      {
+        "document_number": "2025-19587",
+        "title": "Patent Trial and Appeal Board Rules of Practice for Briefing Discretionary Denial Issues, and Rules for 325(d) Considerations, Instituting Parallel and Serial P",
+        "publication_date": "2025-10-17",
+        "html_url": "https://www.federalregister.gov/documents/2025/10/17/2025-19587/patent-trial-and-appeal-board-rules-of-practice-for-briefing-discretionary-denial-issues-and-rules",
+        "source_sha256": "6ebea3f2f2b6582b5aecb94828fc87f997ae65da738c832840a32e0ab4f2a1ef"
+      },
+      {
+        "document_number": "2026-11098",
+        "title": "Standards Participation and Representation Kudos (SPARK) Pilot Program",
+        "publication_date": "2026-06-03",
+        "html_url": "https://www.federalregister.gov/documents/2026/06/03/2026-11098/standards-participation-and-representation-kudos-spark-pilot-program",
+        "source_sha256": "6ebea3f2f2b6582b5aecb94828fc87f997ae65da738c832840a32e0ab4f2a1ef"
+      }
+    ],
+    "source_receipts": [
+      "b21b731b176548db12e04d2f440b648f9a74869d46010a00506caa0bcbd5f199",
+      "6ebea3f2f2b6582b5aecb94828fc87f997ae65da738c832840a32e0ab4f2a1ef"
+    ]
+  },
+  "clinical_trials_fda": {
+    "ok": true,
+    "trials_count": 15,
+    "industry_terminated_phase3_count": 8,
+    "recalls_count": 15,
+    "trials": [
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT07517263",
+        "title": "An Open Label Extension (OLE) Study (Following Completion of CTQJ230A12301) to Evaluate Long-term Safety and Tolerability of Pelacarsen (TQJ230)",
+        "status": "TERMINATED",
+        "why_stopped": "Study terminated by sponsor following the outcome of the Lp(a)HORIZON study (NCT04023552), which did not meet its primary endpoint",
+        "last_update_date": "2026-12-04",
+        "enrollment_count": 4309,
+        "sponsor": "Novartis Pharmaceuticals",
+        "sponsor_class": "INDUSTRY",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT07517263",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT05924594",
+        "title": "Phase 3 Efficacy and Safety Laboratory Classroom Study in Pediatrics (6-12) With ADHD Using CTx-1301",
+        "status": "SUSPENDED",
+        "why_stopped": "Continuation of the study is not required for NDA submission via the 505(b)(2) pathway",
+        "last_update_date": "2026-12-04",
+        "enrollment_count": 45,
+        "sponsor": "Cingulate Therapeutics",
+        "sponsor_class": "INDUSTRY",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT05924594",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT06830798",
+        "title": "Double-blind, Randomized, Placebo-controlled, Multicenter Study to Evaluate the Efficacy and Safety of Ravulizumab Administered Intravenously in Adult",
+        "status": "TERMINATED",
+        "why_stopped": "Alexion discontinued ALXN1210-DGF-321 following an IDMC recommendation after a planned interim futility analysis. The trial was unlikely to meet its primary endpoint. The decision was not safety-relat",
+        "last_update_date": "2026-12-03",
+        "enrollment_count": 279,
+        "sponsor": "Alexion Pharmaceuticals, Inc.",
+        "sponsor_class": "INDUSTRY",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT06830798",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT06450886",
+        "title": "Long-term Extension Study of Ulviprubart (ABC008) in Subjects With Inclusion Body Myositis",
+        "status": "TERMINATED",
+        "why_stopped": "Sponsor decision, unrelated to safety",
+        "last_update_date": "2026-12-03",
+        "enrollment_count": 275,
+        "sponsor": "Abcuro, Inc.",
+        "sponsor_class": "INDUSTRY",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT06450886",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT04157985",
+        "title": "Evaluating Length of Treatment With PD-1/PD-L1 Inhibitor in Advanced Solid Tumors",
+        "status": "TERMINATED",
+        "why_stopped": "Poor accrual and funding issues.",
+        "last_update_date": "2026-12-03",
+        "enrollment_count": 161,
+        "sponsor": "Dan Zandberg",
+        "sponsor_class": "OTHER",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT04157985",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT01810913",
+        "title": "Testing Docetaxel-Cetuximab or the Addition of an Immunotherapy Drug, Atezolizumab, to the Usual Chemotherapy and Radiation Therapy in High-Risk Head ",
+        "status": "SUSPENDED",
+        "why_stopped": "Other - Assessing accrual feasibility",
+        "last_update_date": "2026-12-03",
+        "enrollment_count": 613,
+        "sponsor": "National Cancer Institute (NCI)",
+        "sponsor_class": "NIH",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT01810913",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT05426733",
+        "title": "An Open-label Extension Study to Evaluate Long-term Efficacy and Safety of Odevixibat in Children With Biliary Atresia",
+        "status": "TERMINATED",
+        "why_stopped": "Terminated due to BOLD study top-line results",
+        "last_update_date": "2026-12-03",
+        "enrollment_count": 108,
+        "sponsor": "Albireo, an Ipsen Company",
+        "sponsor_class": "INDUSTRY",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT05426733",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT07971145",
+        "title": "Impact of the Immune System on Response to Inactivated Influenza Vaccine (IIV) in Allogeneic Stem Cell Recipients (Flu-Allo Study)",
+        "status": "TERMINATED",
+        "why_stopped": "Two phase III trials of influenza vaccination in allo-HCT patients have been reported and both demonstrated the superiority of two injections of the high-dose influenza vaccine in comparison with two ",
+        "last_update_date": "2026-12-02",
+        "enrollment_count": 20,
+        "sponsor": "University of Liege",
+        "sponsor_class": "OTHER",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT07971145",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT05191706",
+        "title": "Evaluate the Safety of DEXYCU for the Treatment of Inflammation Following Ocular Surgery for Childhood Cataract",
+        "status": "TERMINATED",
+        "why_stopped": "EyePoint has submitted withdrawal of the NDA to the FDA for reasons unrelated to safety or efficacy",
+        "last_update_date": "2026-12-02",
+        "enrollment_count": 17,
+        "sponsor": "EyePoint Pharmaceuticals, Inc.",
+        "sponsor_class": "INDUSTRY",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT05191706",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT04109950",
+        "title": "A Clinical Study to Evaluate the Long-term Safety and Tolerability of an Investigational Drug in People With Schizophrenia",
+        "status": "TERMINATED",
+        "why_stopped": "Study terminated early, main goals achieved",
+        "last_update_date": "2026-12-02",
+        "enrollment_count": 463,
+        "sponsor": "Otsuka Pharmaceutical Development & Commercialization, Inc.",
+        "sponsor_class": "INDUSTRY",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT04109950",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT03933631",
+        "title": "Pilocarpine Use After Kahook Goniotomy",
+        "status": "SUSPENDED",
+        "why_stopped": "IRB approval lapsed 10/22/2026. All ongoing study activities have ceased. Primary Completion/Study Completion Dates uncertain pending duration of suspension. PI plans to submit continuing review repor",
+        "last_update_date": "2026-12-02",
+        "enrollment_count": 142,
+        "sponsor": "Montefiore Medical Center",
+        "sponsor_class": "OTHER",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT03933631",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT04951323",
+        "title": "Impact of the Immune System on Response to Anti-Coronavirus Disease 19 (COVID-19) Vaccine in Allogeneic Stem Cell Recipients (Covid Vaccin Allo)",
+        "status": "TERMINATED",
+        "why_stopped": "The study was closed since we are unable to recruit additional allogeneic hematopoietic stem cell transplant recipients naïve for both COVID-19 infection and anti-SARS-Cov-2 vaccine.",
+        "last_update_date": "2026-12-02",
+        "enrollment_count": 48,
+        "sponsor": "University of Liege",
+        "sponsor_class": "OTHER",
+        "direction": "EVENT_PHASE3_TERMINATION",
+        "source_url": "https://clinicaltrials.gov/study/NCT04951323",
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+      }
+    ],
+    "recalls": [
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "D-0184-2027",
+        "firm": "Advanced Cosmetic Research Laboratories, Inc.",
+        "classification": "Class II",
+        "reason": "CGMP Deviations",
+        "report_date": "20261125",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      },
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "D-0193-2027",
+        "firm": "Teva Pharmaceuticals USA, Inc",
+        "classification": "Class II",
+        "reason": "Product Mix-up: 50mg Dasatinib tablets found in two bottles of Dasatinib 100mg tablets.",
+        "report_date": "20261125",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      },
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "D-0183-2027",
+        "firm": "Unichem Pharmaceuticals USA Inc.",
+        "classification": "Class II",
+        "reason": "Presence of Foreign Substance",
+        "report_date": "20261125",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      },
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "D-0187-2027",
+        "firm": "SUN PHARMACEUTICAL INDUSTRIES INC",
+        "classification": "Class II",
+        "reason": "Failed Dissolution Specifications: (OOS) results was observed for dissolution Test during the analysis performed at the 12month Stability",
+        "report_date": "20261125",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      },
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "",
+        "firm": "LEESAR, INC",
+        "classification": "Not Yet Classified",
+        "reason": "Lack of Assurance of Steriliry: FDA inspection",
+        "report_date": "20261125",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      },
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "D-0186-2027",
+        "firm": "SUN PHARMACEUTICAL INDUSTRIES INC",
+        "classification": "Class II",
+        "reason": "Failed Dissolution Specifications: (OOS) results was observed for dissolution Test during the analysis performed at the 12month Stability",
+        "report_date": "20261125",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      },
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "D-0190-2027",
+        "firm": "American Regent, Inc.",
+        "classification": "Class II",
+        "reason": "Presence of Particulate Matter: presence of cellulose fiber",
+        "report_date": "20261125",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      },
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "D-0188-2027",
+        "firm": "KM PHARMACEUTICAL CO., LTD.",
+        "classification": "Class II",
+        "reason": "cGMP Deviations.",
+        "report_date": "20261125",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      },
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "D-0191-2027",
+        "firm": "B BRAUN MEDICAL INC",
+        "classification": "Class II",
+        "reason": "Lack of Assurance of Sterility",
+        "report_date": "20261125",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      },
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "D-0176-2027",
+        "firm": "ORL Labs LLC",
+        "classification": "Class II",
+        "reason": "Cross-contamination: The firm was notified by the FDA of sampling results which found the presence of progesterone, estradiol, or dehydroepiandrosterone (DHEA)",
+        "report_date": "20261118",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      },
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "D-0177-2027",
+        "firm": "ORL Labs LLC",
+        "classification": "Class II",
+        "reason": "Cross-contamination: The firm was notified by the FDA of sampling results which found the presence of progesterone, estradiol, or dehydroepiandrosterone (DHEA)",
+        "report_date": "20261118",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      },
+      {
+        "domain": "openfda_enforcement",
+        "target_id": "D-0180-2027",
+        "firm": "ORL Labs LLC",
+        "classification": "Class II",
+        "reason": "Cross-contamination: The firm was notified by the FDA of sampling results which found the presence of progesterone, estradiol, or dehydroepiandrosterone (DHEA)",
+        "report_date": "20261118",
+        "source_url": "https://api.fda.gov/drug/enforcement.json?limit=15&sort=report_date:desc",
+        "source_sha256": "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+      }
+    ],
+    "source_receipts": [
+      "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828",
+      "8c97b4eda394f076b0db9ff61b790a20c337f20cf1ec1021e549cd534c6486a7"
+    ]
+  },
+  "polymarket_polytope": {
+    "ok": true,
+    "markets_checked": 60,
+    "dislocations_found": 0,
+    "dislocations": [],
+    "source_sha256": "9a36a818fa286b8d55e5ecb71582e19a9d0f3da5a867bfc7232d7edc4aa00aaf"
+  },
+  "hyperliquid_dislocations": {
+    "ok": true,
+    "perp_markets_count": 235,
+    "total_open_interest_usd": 5782880033.24,
+    "extreme_funding_count": 33,
+    "extremes": [
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "AZTEC",
+        "asset_index": 228,
+        "mark_px": 0.00924,
+        "funding_1h_pct": -0.12457,
+        "funding_apr_pct": -1091.24,
+        "open_interest_usd": 1771209.72,
+        "day_notional_vol": 5628191.59,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "RESOLV",
+        "asset_index": 198,
+        "mark_px": 0.009896,
+        "funding_1h_pct": 0.0525,
+        "funding_apr_pct": 459.94,
+        "open_interest_usd": 1817195.85,
+        "day_notional_vol": 192155.11,
+        "direction": "SHORT_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "MEME",
+        "asset_index": 75,
+        "mark_px": 0.000386,
+        "funding_1h_pct": -0.03852,
+        "funding_apr_pct": -337.46,
+        "open_interest_usd": 1363864.68,
+        "day_notional_vol": 545274.32,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "WLFI",
+        "asset_index": 204,
+        "mark_px": 0.0072,
+        "funding_1h_pct": -0.02106,
+        "funding_apr_pct": -184.48,
+        "open_interest_usd": 5297551.34,
+        "day_notional_vol": 3195377.22,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "SAGA",
+        "asset_index": 125,
+        "mark_px": 0.01167,
+        "funding_1h_pct": 0.02072,
+        "funding_apr_pct": 181.5,
+        "open_interest_usd": 2193752.68,
+        "day_notional_vol": 5159.51,
+        "direction": "SHORT_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "INIT",
+        "asset_index": 193,
+        "mark_px": 0.11645,
+        "funding_1h_pct": -0.01935,
+        "funding_apr_pct": -169.49,
+        "open_interest_usd": 552181.45,
+        "day_notional_vol": 483835.74,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "APE",
+        "asset_index": 8,
+        "mark_px": 0.03872,
+        "funding_1h_pct": -0.01922,
+        "funding_apr_pct": -168.37,
+        "open_interest_usd": 782650.14,
+        "day_notional_vol": 756111.23,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "BIGTIME",
+        "asset_index": 59,
+        "mark_px": 0.004198,
+        "funding_1h_pct": -0.01727,
+        "funding_apr_pct": -151.28,
+        "open_interest_usd": 358442.85,
+        "day_notional_vol": 292373.89,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "RUNE",
+        "asset_index": 41,
+        "mark_px": 0.45084,
+        "funding_1h_pct": -0.01653,
+        "funding_apr_pct": -144.81,
+        "open_interest_usd": 2131959.96,
+        "day_notional_vol": 694011.6,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "kLUNC",
+        "asset_index": 91,
+        "mark_px": 0.039367,
+        "funding_1h_pct": -0.01575,
+        "funding_apr_pct": -137.94,
+        "open_interest_usd": 510283.08,
+        "day_notional_vol": 266139.85,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "ACE",
+        "asset_index": 96,
+        "mark_px": 0.073,
+        "funding_1h_pct": -0.01163,
+        "funding_apr_pct": -101.89,
+        "open_interest_usd": 231498.54,
+        "day_notional_vol": 346395.72,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "kBONK",
+        "asset_index": 85,
+        "mark_px": 0.001943,
+        "funding_1h_pct": -0.01106,
+        "funding_apr_pct": -96.93,
+        "open_interest_usd": 1741611.61,
+        "day_notional_vol": 621587.76,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "STABLE",
+        "asset_index": 221,
+        "mark_px": 0.016419,
+        "funding_1h_pct": -0.00932,
+        "funding_apr_pct": -81.62,
+        "open_interest_usd": 570623.2,
+        "day_notional_vol": 336155.37,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "CHIP",
+        "asset_index": 229,
+        "mark_px": 0.02043,
+        "funding_1h_pct": -0.00872,
+        "funding_apr_pct": -76.43,
+        "open_interest_usd": 1609499.38,
+        "day_notional_vol": 401488.11,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "VIRTUAL",
+        "asset_index": 162,
+        "mark_px": 0.26672,
+        "funding_1h_pct": -0.00834,
+        "funding_apr_pct": -73.04,
+        "open_interest_usd": 1329615.95,
+        "day_notional_vol": 351646.41,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_url": "https://api.hyperliquid.xyz/info",
+        "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+      }
+    ],
+    "source_sha256": "042cebaf5230260bc7f9bdb75e82d234468686d38206fc09eee7fa491dde66ec"
+  },
+  "bazaar_form4_probe": null,
+  "sec_fetch_errors": [
+    "NCLH:HTTP Error 404: Not Found"
+  ]
+}
