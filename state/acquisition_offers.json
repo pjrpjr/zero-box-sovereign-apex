@@ -1,8 +1,8 @@
 {
   "ok": true,
-  "scanned_at_utc": "2026-12-07T21:53:13Z",
+  "scanned_at_utc": "2026-12-07T22:07:55Z",
   "candidates_count": 15,
-  "total_preapproved_credit_usd": 256609,
+  "total_preapproved_credit_usd": 256611,
   "bank_royalty_schedule": {
     "hosted_royalty_pct": 30,
     "funded_royalty_pct": 50,
@@ -30,7 +30,7 @@
       "html_url": "https://github.com/github/github-mcp-server",
       "description": "GitHub's official MCP Server",
       "stars": 35054,
-      "forks": 5500,
+      "forks": 5501,
       "language": "Go",
       "license": "MIT",
       "monetization_gap_score": 87,
@@ -105,7 +105,7 @@
       "html_url": "https://github.com/punkpeye/awesome-mcp-servers",
       "description": "A collection of MCP servers.",
       "stars": 98919,
-      "forks": 21960,
+      "forks": 21962,
       "language": "Python",
       "license": "MIT",
       "monetization_gap_score": 77,
@@ -120,7 +120,7 @@
       "html_url": "https://github.com/koala73/worldmonitor",
       "description": "Open-source real-time global intelligence dashboard, REST API, and MCP server — live geopolitics, conflicts, shipping chokepoints, markets, and country risk.",
       "stars": 91597,
-      "forks": 14256,
+      "forks": 14257,
       "language": "TypeScript",
       "license": "AGPL-3.0",
       "monetization_gap_score": 77,
@@ -134,7 +134,7 @@
       "slug": "headroomlabs-ai__headroom",
       "html_url": "https://github.com/headroomlabs-ai/headroom",
       "description": "Compress tool outputs, logs, files, and RAG chunks before they reach the LLM. 20% fewer tokens for coding agents, 60-95% fewer tokens for JSON, same answers. Library, proxy, MCP se",
-      "stars": 81682,
+      "stars": 81683,
       "forks": 6448,
       "language": "Python",
       "license": "Apache-2.0",
@@ -195,13 +195,13 @@
       "html_url": "https://github.com/PrefectHQ/fastmcp",
       "description": "🚀 The fast, Pythonic way to build MCP servers and clients.",
       "stars": 28892,
-      "forks": 2703,
+      "forks": 2704,
       "language": "Python",
       "license": "Apache-2.0",
       "monetization_gap_score": 77,
-      "preapproved_advance_usd": 22834,
+      "preapproved_advance_usd": 22835,
       "fork_velocity_ratio": 0.0936,
-      "credit_per_star_usd": 0.7903,
+      "credit_per_star_usd": 0.7904,
       "claim_path": "bank/index.html#offer-prefecthq__fastmcp"
     },
     {
@@ -210,11 +210,11 @@
       "html_url": "https://github.com/activepieces/activepieces",
       "description": "AI Agents & MCPs & AI Workflow Automation • (~400 MCP servers for AI agents) • AI Automation / AI Agent with MCPs • AI Workflows & AI Agents • MCPs for AI Agents",
       "stars": 25942,
-      "forks": 4614,
+      "forks": 4615,
       "language": "TypeScript",
       "license": "NOASSERTION",
       "monetization_gap_score": 77,
-      "preapproved_advance_usd": 23783,
+      "preapproved_advance_usd": 23784,
       "fork_velocity_ratio": 0.1779,
       "credit_per_star_usd": 0.9168,
       "claim_path": "bank/index.html#offer-activepieces__activepieces"
@@ -236,7 +236,7 @@
     }
   ],
   "source_receipts": [
-    "c0d9d2e157e3818f2dbca8720a74f8786983741129ee24c88bf9ee5526da2510",
+    "e9d2ec2c6beb1c0e958b33091b46036ace896fedf09639ac23c4382516e4b69d",
     "f6d0916e23945561e574ff682ae525a4e209315d137eaf9bf7a15896ef434369"
   ]
 }

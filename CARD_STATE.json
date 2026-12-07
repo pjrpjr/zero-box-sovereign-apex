@@ -7,7 +7,7 @@
   "morphology": "free-evolution: 4-engine-zero-box-sovereign-apex",
   "repo_url": "https://github.com/pjrpjr/zero-box-sovereign-apex",
   "portal_url": "https://pjrpjr.github.io/zero-box-sovereign-apex/",
-  "hunting_loop_ref": "systemd://racknerd/zero-box-sovereign-apex.service (127.0.0.1:18908) + https://pjrpjr.github.io/zero-box-sovereign-apex/",
+  "hunting_loop_ref": "https://zerobox.fastmesh.dev (MCP: https://zerobox.fastmesh.dev/mcp) + systemd://racknerd/zero-box-sovereign-apex.service + https://pjrpjr.github.io/zero-box-sovereign-apex/",
   "limb_contract": "AMBITION_CONTRACT.json (ambition-contract/2.0)",
   "bazaar_pr": "https://github.com/pjrpjr/causal-bazaar-cards/pull/28",
   "byproduct_bazaar_ids": [

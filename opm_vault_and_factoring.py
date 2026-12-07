@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from net_pipe import fetch_json_with_receipt
+from net_pipe import decode_json_array_prefix, fetch_url_with_receipt
 
 HYPERLIQUID_VAULTS_URL = "https://stats-data.hyperliquid.xyz/Mainnet/vaults"
 
@@ -30,8 +30,8 @@ HYPERLIQUID_VAULTS_URL = "https://stats-data.hyperliquid.xyz/Mainnet/vaults"
 def fetch_hyperliquid_vault_benchmarks(limit: int = 8) -> Dict[str, Any]:
     """Query live Hyperliquid Mainnet Vault stats over US-direct pipe for OPM benchmarking."""
     try:
-        rec = fetch_json_with_receipt(HYPERLIQUID_VAULTS_URL, timeout_s=25, max_bytes=20_000_000)
-        rows = rec["json"] if isinstance(rec["json"], list) else []
+        rec = fetch_url_with_receipt(HYPERLIQUID_VAULTS_URL, timeout_s=20, max_bytes=1_500_000)
+        rows = decode_json_array_prefix(rec["raw_bytes"], start_marker="[")
         parsed: List[Dict[str, Any]] = []
         total_tvl = 0.0
         for item in rows:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """24x7 Cloud Hunting Daemon & Streamable HTTP `/mcp` Server (`apex_sovereign_daemon.py`).
 
-Runs offloaded on US RackNerd (`127.0.0.1:18908`, 0 MB local Mac RAM) uniting
+Runs offloaded on US RackNerd -> https://zerobox.fastmesh.dev (`127.0.0.1:18938` upstream, 0 MB local Mac RAM) uniting
 all 4 Sovereign Apex engines under one deterministic control & execution loop.
 Pure Python 3.12+ stdlib.
 """
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import gc
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -17,6 +18,7 @@ import sys
 import threading
 from typing import Any, Dict
 from urllib.parse import urlsplit
+import urllib.request
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
@@ -53,6 +55,11 @@ from sovereign_yield_float import query_live_base_aave_float_yield
 from tiktok_viral_desire_miner import mine_viral_desire_pack
 
 DEFAULT_SNAPSHOT_PATH = ROOT / "state" / "apex_snapshot.json"
+PUBLIC_GATEWAY_REGISTER_URL = os.environ.get(
+    "FASTMESH_ROUTES_REGISTER_URL",
+    "http://127.0.0.1:8700/v1/routes/register",
+)
+PUBLIC_SUBDOMAIN = os.environ.get("APEX_PUBLIC_SUBDOMAIN", "zerobox.fastmesh.dev")
 
 
 def _utc_now() -> str:
@@ -78,6 +85,7 @@ def run_single_apex_cycle(
     # Engine 2: Global Pre-Cognition + Asymmetric Order Staging
     precog = run_planetary_precog_sweep(sec_limit=sec_limit, db_path=capsules_db, stamp_top_tsa=include_stamp_tsa)
     staged_orders = stage_pending_live_orders(precog.get("top_signals") or [], out_path=pending_orders_path)
+    gc.collect()
 
     # Engine 3: Pure C-End Viral Miner + 6-Species Registration & ROAS Audit
     viral_pack = mine_viral_desire_pack()
@@ -85,6 +93,7 @@ def run_single_apex_cycle(
     slugs = [sp["slug"] for sp in C_END_SPECIES_CATALOG]
     ensure_species_registered(slugs, db_path=roas_db)
     roas_summary = [evaluate_species_roas(s, db_path=roas_db) for s in slugs]
+    gc.collect()
 
     # Engine 4: Reverse Funded Acquisition + Central Bank + Live Base Aave V3 Float
     offers = scan_unmonetized_high_star_agents(per_query=10)
@@ -94,10 +103,12 @@ def run_single_apex_cycle(
         aave_float = query_live_base_aave_float_yield(pooled_float_usd=pooled_float)
     except Exception as exc:
         aave_float = {"ok": False, "error": str(exc), "supply_apy_pct": 0.0, "onchain_wallet_usdc": 0.0}
+    gc.collect()
 
     # Engine 1: OPM Vault Benchmarks + Receivables Factoring + 80/20 Free-Energy Rebalance
     vaults = fetch_hyperliquid_vault_benchmarks(limit=6)
     factoring = default_factoring_pipeline_snapshot()
+    gc.collect()
 
     treasury_usd = float(aave_float.get("onchain_wallet_usdc") or 0.0) + float(bank_float.get("treasury_royalties_usd") or 0.0)
     species_rev_usd = sum(float(r.get("revenue_usd") or 0.0) for r in roas_summary)
@@ -382,14 +393,54 @@ def make_handler(state_dir: Path):
     return ApexHandler
 
 
+def register_public_route(
+    port: int,
+    *,
+    slug: str = "zerobox",
+    public_subdomain: str = PUBLIC_SUBDOMAIN,
+    gateway_url: str = PUBLIC_GATEWAY_REGISTER_URL,
+) -> Dict[str, Any]:
+    """Register live public FastMesh reverse-proxy route via /v1/routes/register."""
+    payload = {
+        "slug": slug,
+        "loop_id": "zero_box_sovereign_apex",
+        "organism_id": "unconstrained-100m-daily-sovereign",
+        "upstream_host": "127.0.0.1",
+        "upstream_port": int(port),
+        "health_path": "/health",
+        "webhook_path": "/webhooks/creem",
+        "enabled": True,
+        "public_subdomain": public_subdomain,
+        "entrypoint": "apex_sovereign_daemon.py",
+    }
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    admin_tok = os.environ.get("GATEWAY_ADMIN_TOKEN", "").strip()
+    if admin_tok:
+        headers["X-Admin-Token"] = admin_tok
+    req = urllib.request.Request(
+        gateway_url,
+        data=json.dumps(payload).encode("utf-8"),
+        method="POST",
+        headers=headers,
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=8) as resp:
+            raw = resp.read(65_536).decode("utf-8", errors="replace")
+            return json.loads(raw) if raw.strip() else {"ok": True, "status": int(resp.status)}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Zero-Box Sovereign Apex 24x7 Daemon")
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=18908)
+    ap.add_argument("--port", type=int, default=18938)
     ap.add_argument("--interval-sec", type=int, default=1800)
     ap.add_argument("--state-dir", default=str(ROOT / "state"))
     ap.add_argument("--sec-limit", type=int, default=5)
     ap.add_argument("--once", action="store_true")
+    ap.add_argument("--no-public-register", action="store_true")
     args = ap.parse_args()
 
     state_dir = Path(args.state_dir)
@@ -428,6 +479,12 @@ def main() -> None:
     t = threading.Thread(target=_loop, daemon=True)
     t.start()
     srv = ThreadingHTTPServer((args.host, args.port), make_handler(state_dir))
+    if not args.no_public_register:
+        reg = register_public_route(args.port)
+        if not reg.get("ok"):
+            err_p = state_dir / "daemon_errors.log"
+            with err_p.open("a", encoding="utf-8") as ef:
+                ef.write(f"[{_utc_now()}] public_route_register_failed: {reg}\n")
     try:
         srv.serve_forever()
     finally:

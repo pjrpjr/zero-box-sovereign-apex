@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from apex_sovereign_daemon import make_handler
+from apex_sovereign_daemon import make_handler, register_public_route
 from asymmetric_derivatives_router import (
     evaluate_flash_arb_kkt,
     format_occ_option_symbol,
@@ -209,6 +209,38 @@ class TestZeroBoxSovereignApex(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
                 th.join(timeout=2)
+
+            seen: list[dict[str, object]] = []
+
+            class _RegHandler(http.server.BaseHTTPRequestHandler):
+                def log_message(self, fmt, *args):
+                    return
+
+                def do_POST(self):
+                    n = int(self.headers.get("Content-Length") or "0")
+                    seen.append(json.loads(self.rfile.read(n).decode("utf-8")))
+                    body = json.dumps({"ok": True, "route": {"slug": "zerobox"}}).encode("utf-8")
+                    self.send_response(201)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+
+            reg_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _RegHandler)
+            reg_th = threading.Thread(target=reg_srv.serve_forever, daemon=True)
+            reg_th.start()
+            try:
+                res = register_public_route(
+                    18938,
+                    gateway_url=f"http://127.0.0.1:{reg_srv.server_address[1]}/v1/routes/register",
+                )
+                self.assertTrue(res["ok"])
+                self.assertEqual(seen[0]["upstream_port"], 18938)
+                self.assertEqual(seen[0]["public_subdomain"], "zerobox.fastmesh.dev")
+            finally:
+                reg_srv.shutdown()
+                reg_srv.server_close()
+                reg_th.join(timeout=2)
 
 
 if __name__ == "__main__":

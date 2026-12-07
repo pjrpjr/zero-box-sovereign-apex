@@ -1,7 +1,7 @@
 {
   "ok": true,
   "service": "zero-box-sovereign-apex",
-  "cycled_at_utc": "2026-12-07T21:53:14Z",
+  "cycled_at_utc": "2026-12-07T22:07:55Z",
   "stranger_cash_usd": 0.0,
   "precog": {
     "sec": {
@@ -20,8 +20,8 @@
     },
     "hyperliquid": {
       "perp_markets_count": 235,
-      "total_open_interest_usd": 5744561265.97,
-      "extreme_funding_count": 26
+      "total_open_interest_usd": 5715911979.44,
+      "extreme_funding_count": 30
     },
     "capsules_persisted": 8,
     "top_signals": [
@@ -87,30 +87,30 @@
       {
         "domain": "hyperliquid_funding_dislocation",
         "target_id": "AZTEC",
-        "mark_px": 0.009205,
-        "funding_1h_pct": -0.10682,
-        "funding_apr_pct": -935.71,
-        "open_interest_usd": 1764608.2,
-        "day_notional_vol": 5609836.73,
+        "mark_px": 0.009189,
+        "funding_1h_pct": -0.11884,
+        "funding_apr_pct": -1041.0,
+        "open_interest_usd": 1763103.04,
+        "day_notional_vol": 5617786.9,
         "direction": "LONG_PERP_COLLECT_FUNDING",
-        "source_sha256": "4315d6e3d93d088f65b21b1baa68a7dbae4f92e2179e693e24b86b558786f6f7",
+        "source_sha256": "1e647d64aa580cade2139ff7d13ba11cda1a285ac4701ca6c29954b652002fee",
         "severity_score": 100
       },
       {
         "domain": "hyperliquid_funding_dislocation",
         "target_id": "RESOLV",
-        "mark_px": 0.00991,
-        "funding_1h_pct": 0.04927,
-        "funding_apr_pct": 431.56,
-        "open_interest_usd": 1819766.66,
-        "day_notional_vol": 190480.73,
+        "mark_px": 0.00994,
+        "funding_1h_pct": 0.05627,
+        "funding_apr_pct": 492.89,
+        "open_interest_usd": 1825275.54,
+        "day_notional_vol": 190979.16,
         "direction": "SHORT_PERP_COLLECT_FUNDING",
-        "source_sha256": "4315d6e3d93d088f65b21b1baa68a7dbae4f92e2179e693e24b86b558786f6f7",
+        "source_sha256": "1e647d64aa580cade2139ff7d13ba11cda1a285ac4701ca6c29954b652002fee",
         "severity_score": 100
       }
     ],
     "execution_readiness": {
-      "checked_at_utc": "2026-12-07T21:53:11Z",
+      "checked_at_utc": "2026-12-07T22:07:52Z",
       "base_chain": {
         "wallet": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
         "eth_balance": 0.0,
@@ -176,32 +176,32 @@
           {
             "slug": "will-there-be-no-change-in-fed-interest-rates-after-the-december-2026-meeting-20260729232808635",
             "question": "Will there be no change in Fed interest rates after the December 2026 meeting?",
-            "volume_24h_usd": 2056792.45,
-            "liquidity_usd": 818971.24
+            "volume_24h_usd": 2099934.88,
+            "liquidity_usd": 803234.5
           },
           {
             "slug": "will-the-fed-decrease-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808634",
             "question": "Will the Fed decrease interest rates by 25 bps after the December 2026 meeting?",
-            "volume_24h_usd": 1659710.5,
-            "liquidity_usd": 265106.85
+            "volume_24h_usd": 1698300.68,
+            "liquidity_usd": 261661.67
           },
           {
             "slug": "will-the-fed-decrease-interest-rates-by-50-bps-after-the-december-2026-meeting-20260729232808633",
             "question": "Will the Fed decrease interest rates by 50+ bps after the December 2026 meeting?",
-            "volume_24h_usd": 1657858.09,
-            "liquidity_usd": 451784.34
+            "volume_24h_usd": 1695078.84,
+            "liquidity_usd": 451344.34
           },
           {
             "slug": "will-the-fed-increase-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808636",
             "question": "Will the Fed increase interest rates by 25 bps after the December 2026 meeting?",
-            "volume_24h_usd": 1359689.2,
-            "liquidity_usd": 1194520.5
+            "volume_24h_usd": 1397823.6,
+            "liquidity_usd": 1182503.89
           },
           {
             "slug": "dota2-gl-nem-2026-12-07",
             "question": "Dota 2: GamerLegion vs Team Nemesis (BO3) - DreamLeague Group Stage",
-            "volume_24h_usd": 1012985.16,
-            "liquidity_usd": 364538.36
+            "volume_24h_usd": 1013259.64,
+            "liquidity_usd": 353819.7
           }
         ]
       },
@@ -326,7 +326,7 @@
         "slug": "ai-glow-remix",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.12,
+        "age_hours": 0.36,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -349,7 +349,7 @@
         "slug": "pulse-arena-pool",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.12,
+        "age_hours": 0.36,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -372,7 +372,7 @@
         "slug": "yield-card-arb",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.12,
+        "age_hours": 0.36,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -395,7 +395,7 @@
         "slug": "sub-bleed-killer",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.12,
+        "age_hours": 0.36,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -418,7 +418,7 @@
         "slug": "twist-drama-unlock",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.12,
+        "age_hours": 0.36,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -441,7 +441,7 @@
         "slug": "whale-copy-radar",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.12,
+        "age_hours": 0.36,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -512,7 +512,7 @@
   "agent_capital_bank": {
     "offers_summary": {
       "candidates_count": 15,
-      "total_preapproved_credit_usd": 256609,
+      "total_preapproved_credit_usd": 256611,
       "top_offers": [
         {
           "repo": "okx/agent-trade-kit",
@@ -535,7 +535,7 @@
           "html_url": "https://github.com/github/github-mcp-server",
           "description": "GitHub's official MCP Server",
           "stars": 35054,
-          "forks": 5500,
+          "forks": 5501,
           "language": "Go",
           "license": "MIT",
           "monetization_gap_score": 87,
@@ -610,7 +610,7 @@
           "html_url": "https://github.com/punkpeye/awesome-mcp-servers",
           "description": "A collection of MCP servers.",
           "stars": 98919,
-          "forks": 21960,
+          "forks": 21962,
           "language": "Python",
           "license": "MIT",
           "monetization_gap_score": 77,
@@ -625,7 +625,7 @@
           "html_url": "https://github.com/koala73/worldmonitor",
           "description": "Open-source real-time global intelligence dashboard, REST API, and MCP server — live geopolitics, conflicts, shipping chokepoints, markets, and country risk.",
           "stars": 91597,
-          "forks": 14256,
+          "forks": 14257,
           "language": "TypeScript",
           "license": "AGPL-3.0",
           "monetization_gap_score": 77,
@@ -639,7 +639,7 @@
           "slug": "headroomlabs-ai__headroom",
           "html_url": "https://github.com/headroomlabs-ai/headroom",
           "description": "Compress tool outputs, logs, files, and RAG chunks before they reach the LLM. 20% fewer tokens for coding agents, 60-95% fewer tokens for JSON, same answers. Library, proxy, MCP se",
-          "stars": 81682,
+          "stars": 81683,
           "forks": 6448,
           "language": "Python",
           "license": "Apache-2.0",
@@ -675,16 +675,16 @@
     },
     "aave_v3_base_float": {
       "ok": true,
-      "checked_at_utc": "2026-12-07T21:53:13Z",
+      "checked_at_utc": "2026-12-07T22:07:55Z",
       "protocol": "Aave V3 Base Mainnet",
       "pool_address": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
       "asset_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       "wallet": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
       "onchain_wallet_usdc": 0.0,
       "tracked_float_usd": 0.0,
-      "liquidity_rate_ray": "31837829435504019772426811",
-      "supply_apr_pct": 3.1838,
-      "supply_apy_pct": 3.2349,
+      "liquidity_rate_ray": "31707162459013179090270268",
+      "supply_apr_pct": 3.1707,
+      "supply_apy_pct": 3.2214,
       "projected_daily_float_yield_usd": 0.0,
       "ready_calldata": {
         "step1_approve_to": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
@@ -693,7 +693,7 @@
         "step2_supply_data": "0x617ba037000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda0291300000000000000000000000000000000000000000000000000000000000f42400000000000000000000000003a12566500467fa34987bb54791e450680aa4d7b0000000000000000000000000000000000000000000000000000000000000000"
       },
       "rpc_receipts": [
-        "6335674938fb668827447e2acccfcc428b65aace23cc982209e84f4abb1ce639",
+        "1d068c1fd92cdf028157074ba673fc7bfc10d2f8272356eb4f269d432dd0b7c0",
         "29e9e2984794042a7b032aaced108b942d1809d049bfe9e0e2be92749d7bbe17"
       ]
     }
@@ -701,44 +701,44 @@
   "opm_and_governor": {
     "hyperliquid_vaults": {
       "ok": true,
-      "live_vaults_count": 9481,
-      "total_ecosystem_tvl_usd": 341270513.65,
+      "live_vaults_count": 998,
+      "total_ecosystem_tvl_usd": 10959381.56,
       "top_vaults": [
         {
-          "name": "Hyperliquidity Provider (HLP)",
-          "vault_address": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
-          "tvl_usd": 143205663.43,
-          "apr_pct": 7.41
+          "name": "[ Systemic Strategies ] L/S Grids",
+          "vault_address": "0x07fd993f0fa3a185f7207adccd29f7a87404689d",
+          "tvl_usd": 3980215.93,
+          "apr_pct": -24.73
         },
         {
-          "name": "HLP Strategy X",
-          "vault_address": "0x469f690213c467c39a23efacfd2816896009d7d8",
-          "tvl_usd": 101023483.07,
-          "apr_pct": 2.8
+          "name": "HLP Strategy A",
+          "vault_address": "0x010461c14e146ac35fe42271bdc1134ee31c703a",
+          "tvl_usd": 3232775.57,
+          "apr_pct": 44.07
         },
         {
-          "name": "HLP Liquidator 2",
-          "vault_address": "0xb0a55f13d22f66e6d495ac98113841b2326e9540",
-          "tvl_usd": 30000000.0,
-          "apr_pct": 110.35
+          "name": "Orbit Value Strategies",
+          "vault_address": "0x115849ce84370f25cadcf0d348510d73837e1aa5",
+          "tvl_usd": 1147937.35,
+          "apr_pct": 1.33
         },
         {
-          "name": "Growi HF",
-          "vault_address": "0x1e37a337ed460039d1b15bd3bc489de789768d5e",
-          "tvl_usd": 8292148.47,
-          "apr_pct": -15.55
+          "name": "Quantitative Market Neutral Strategy",
+          "vault_address": "0x14ecb3f4932522b8d508fa6e237e2746a4999feb",
+          "tvl_usd": 718378.11,
+          "apr_pct": 44.62
         },
         {
-          "name": "[ Systemic Strategies ] ♾️ HyperGrowth ♾️",
-          "vault_address": "0xd6e56265890b76413d1d527eb9b75e334c0c5b42",
-          "tvl_usd": 7655687.77,
-          "apr_pct": 26.3
+          "name": "Edge & Hedge",
+          "vault_address": "0x060d01aa996003b3731a992462d7f0ba68bf3b04",
+          "tvl_usd": 550988.51,
+          "apr_pct": 41.47
         },
         {
-          "name": "DOUBLETOP Vault",
-          "vault_address": "0x53f8f390fd4f70941c5d160a964f6893c8dbceff",
-          "tvl_usd": 4316630.02,
-          "apr_pct": -39.1
+          "name": "Stratwise Multi-Asset Public",
+          "vault_address": "0x0ff219ac20596b457558341bc410bc7a08a1394c",
+          "tvl_usd": 252532.83,
+          "apr_pct": -3.99
         }
       ],
       "target_sovereign_vault_spec": {
@@ -748,10 +748,10 @@
         ],
         "leverage_target": "1:100 external OPM per $1 sovereign seed"
       },
-      "source_sha256": "c96cfe209365388a06d083f4d8ab2c1a8684b3e64837daee85e1d313587d672d"
+      "source_sha256": "13c04c8a2c73f109279ffc978fb2c2b471dc56e761d2395c7586c3d46241a4d6"
     },
     "factoring_pipeline": {
-      "checked_at_utc": "2026-12-07T21:53:14Z",
+      "checked_at_utc": "2026-12-07T22:07:55Z",
       "batches": [
         {
           "claim_type": "us_customs_duty_drawback_19usc1313",
@@ -797,7 +797,7 @@
       "total_expected_profit_usd": 82700.0
     },
     "governor_dispatch": {
-      "rebalanced_at_utc": "2026-12-07T21:53:14Z",
+      "rebalanced_at_utc": "2026-12-07T22:07:55Z",
       "rule": "80_20_cash_velocity_winner_take_most",
       "treasury_available_usd": 0.0,
       "r0_g00_self_unlock_100usd_ready": false,
