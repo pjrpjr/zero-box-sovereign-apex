@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+state/*.sqlite3
+state/*.sqlite3-wal
+state/*.sqlite3-shm
+state/*.log
+.env
+*.env
+*.key
+.isolated_*

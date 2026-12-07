@@ -1,0 +1,852 @@
+{
+  "ok": true,
+  "service": "zero-box-sovereign-apex",
+  "cycled_at_utc": "2026-12-07T21:46:06Z",
+  "stranger_cash_usd": 0.0,
+  "precog": {
+    "sec": {
+      "sec_universe_tickers_indexed": 10341,
+      "scanned_count": 5,
+      "anomalous_count": 1
+    },
+    "clinical_fda": {
+      "trials_count": 15,
+      "industry_terminated_phase3_count": 8,
+      "recalls_count": 15
+    },
+    "polymarket": {
+      "markets_checked": 50,
+      "dislocations_found": 0
+    },
+    "hyperliquid": {
+      "perp_markets_count": 235,
+      "total_open_interest_usd": 5720069526.29,
+      "extreme_funding_count": 27
+    },
+    "capsules_persisted": 8,
+    "top_signals": [
+      {
+        "ok": true,
+        "domain": "sec_gaap_smt",
+        "target_id": "BA",
+        "cik": 12927,
+        "anchor_end": "2026-09-30",
+        "assets_usd": 170739000000,
+        "liabilities_usd": 164177000000,
+        "equity_usd": 6547000000,
+        "bs_gap_pct": 0.0,
+        "accrual_ratio": -0.019,
+        "debt_to_equity": 6.9659,
+        "anomalies": [
+          "HIGH_DEBT_STRESS:6.97x"
+        ],
+        "severity_score": 32,
+        "catalyst_window_days": 45,
+        "direction": "SHORT_OTM_PUT",
+        "source_sha256": "794d5fb4c83e163b258afbc6828a6d9ce6657f3dae28d5fce0c29623619a957d"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT07517263",
+        "title": "An Open Label Extension (OLE) Study (Following Completion of CTQJ230A12301) to Evaluate Long-term Safety and Tolerability of Pelacarsen (TQJ",
+        "status": "TERMINATED",
+        "why_stopped": "Study terminated by sponsor following the outcome of the Lp(a)HORIZON study (NCT04023552), which did not meet its primary endpoint",
+        "sponsor": "Novartis Pharmaceuticals",
+        "sponsor_class": "INDUSTRY",
+        "catalyst_window_days": 14,
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828",
+        "severity_score": 75,
+        "direction": "EVENT_PHASE3_TERMINATION"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT05924594",
+        "title": "Phase 3 Efficacy and Safety Laboratory Classroom Study in Pediatrics (6-12) With ADHD Using CTx-1301",
+        "status": "SUSPENDED",
+        "why_stopped": "Continuation of the study is not required for NDA submission via the 505(b)(2) pathway",
+        "sponsor": "Cingulate Therapeutics",
+        "sponsor_class": "INDUSTRY",
+        "catalyst_window_days": 14,
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828",
+        "severity_score": 75,
+        "direction": "EVENT_PHASE3_TERMINATION"
+      },
+      {
+        "domain": "clinical_trials_v2",
+        "target_id": "NCT06830798",
+        "title": "Double-blind, Randomized, Placebo-controlled, Multicenter Study to Evaluate the Efficacy and Safety of Ravulizumab Administered Intravenousl",
+        "status": "TERMINATED",
+        "why_stopped": "Alexion discontinued ALXN1210-DGF-321 following an IDMC recommendation after a planned interim futility analysis. The trial was unlikely to meet its primary endpoint. The decision was not safety-relat",
+        "sponsor": "Alexion Pharmaceuticals, Inc.",
+        "sponsor_class": "INDUSTRY",
+        "catalyst_window_days": 14,
+        "source_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828",
+        "severity_score": 75,
+        "direction": "EVENT_PHASE3_TERMINATION"
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "AZTEC",
+        "mark_px": 0.009135,
+        "funding_1h_pct": -0.10451,
+        "funding_apr_pct": -915.51,
+        "open_interest_usd": 1747045.51,
+        "day_notional_vol": 5603640.77,
+        "direction": "LONG_PERP_COLLECT_FUNDING",
+        "source_sha256": "760e45c51ef3bf52eb256d8f9733f9dba528f7709942eea3cfe9de418457d766",
+        "severity_score": 100
+      },
+      {
+        "domain": "hyperliquid_funding_dislocation",
+        "target_id": "RESOLV",
+        "mark_px": 0.009862,
+        "funding_1h_pct": 0.04946,
+        "funding_apr_pct": 433.25,
+        "open_interest_usd": 1810952.45,
+        "day_notional_vol": 189707.47,
+        "direction": "SHORT_PERP_COLLECT_FUNDING",
+        "source_sha256": "760e45c51ef3bf52eb256d8f9733f9dba528f7709942eea3cfe9de418457d766",
+        "severity_score": 100
+      }
+    ],
+    "execution_readiness": {
+      "checked_at_utc": "2026-12-07T21:46:03Z",
+      "base_chain": {
+        "wallet": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
+        "eth_balance": 0.0,
+        "usdc_balance": 0.0,
+        "rpc_receipts": [
+          "b2f1f2440efe85b924be1f873fb1ccd6f3ef9c6bfeef3cfef6bb70ae6ddcb3fc",
+          "29e9e2984794042a7b032aaced108b942d1809d049bfe9e0e2be92749d7bbe17"
+        ]
+      },
+      "rails": {
+        "base_flash_and_defi": false,
+        "us_options_broker": false,
+        "hyperliquid_perps": false,
+        "polymarket_clob": false
+      },
+      "ready_for_live_fill": false,
+      "missing_physical_gates": [
+        "BASE_WALLET_ZERO_BALANCE",
+        "MISSING_US_OPTIONS_BROKER_API",
+        "MISSING_HYPERLIQUID_SIGNING_KEY",
+        "MISSING_POLYMARKET_CLOB_KEY"
+      ]
+    },
+    "pending_orders_count": 8
+  },
+  "c_end_species": {
+    "zero_b2b_verified": true,
+    "species_count": 6,
+    "species": [
+      {
+        "slug": "ai-glow-remix",
+        "name": "AI Glow Studio — 3-Second Viral Look & Portrait Remix",
+        "category": "consumer_impulse",
+        "b2b_flag": false,
+        "hook": "Upload 1 selfie, preview free low-res style in 3s, unlock 4K pack instantly.",
+        "price_usd": 9,
+        "usdc_micros": 9000000,
+        "payout_model": "1_click_creem_or_base_usdc",
+        "creem_tier_usd": 9,
+        "cta_label": "Unlock 4K Pack ($9)",
+        "target_day1_roas": "1.8",
+        "creem_checkout_endpoint": "https://bazaar.fastmesh.dev/api/wallet/creem/checkout",
+        "creem_fallback_url": "https://bazaar.fastmesh.dev/wallet",
+        "base_usdc_pay_to": "0x3A12566500467fa34987BB54791E450680Aa4d7B"
+      },
+      {
+        "slug": "pulse-arena-pool",
+        "name": "Pulse Arena — Daily Viral Crypto & Event Pool",
+        "category": "consumer_prediction_pool",
+        "b2b_flag": false,
+        "hook": "Pick today's live macro/crypto/viral outcome; automated 2.5% Base USDC pool take-rate.",
+        "price_usd": 9,
+        "usdc_micros": 9000000,
+        "pool_rake_bps": 250,
+        "payout_model": "onchain_pool_rake_plus_pass",
+        "creem_tier_usd": 9,
+        "cta_label": "Enter Daily Pool ($9 Pass / Base USDC)",
+        "target_day1_roas": "2.1",
+        "creem_checkout_endpoint": "https://bazaar.fastmesh.dev/api/wallet/creem/checkout",
+        "creem_fallback_url": "https://bazaar.fastmesh.dev/wallet",
+        "base_usdc_pay_to": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
+        "live_feed_preview": [
+          {
+            "slug": "will-there-be-no-change-in-fed-interest-rates-after-the-december-2026-meeting-20260729232808635",
+            "question": "Will there be no change in Fed interest rates after the December 2026 meeting?",
+            "volume_24h_usd": 2056792.45,
+            "liquidity_usd": 822724.03
+          },
+          {
+            "slug": "will-the-fed-decrease-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808634",
+            "question": "Will the Fed decrease interest rates by 25 bps after the December 2026 meeting?",
+            "volume_24h_usd": 1659710.5,
+            "liquidity_usd": 281268.77
+          },
+          {
+            "slug": "will-the-fed-decrease-interest-rates-by-50-bps-after-the-december-2026-meeting-20260729232808633",
+            "question": "Will the Fed decrease interest rates by 50+ bps after the December 2026 meeting?",
+            "volume_24h_usd": 1657858.09,
+            "liquidity_usd": 491744.99
+          },
+          {
+            "slug": "will-the-fed-increase-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808636",
+            "question": "Will the Fed increase interest rates by 25 bps after the December 2026 meeting?",
+            "volume_24h_usd": 1359689.2,
+            "liquidity_usd": 1194309.79
+          },
+          {
+            "slug": "dota2-gl-nem-2026-12-07",
+            "question": "Dota 2: GamerLegion vs Team Nemesis (BO3) - DreamLeague Group Stage",
+            "volume_24h_usd": 1012985.16,
+            "liquidity_usd": 370500.61
+          }
+        ]
+      },
+      {
+        "slug": "yield-card-arb",
+        "name": "Yield & Exchange Bonus Arb — Instant Rebate Switcher",
+        "category": "consumer_fintech_cpa",
+        "b2b_flag": false,
+        "hook": "Compare real card cashback, FX fees, and verified exchange signup bonuses ($100-$1,500 payouts).",
+        "price_usd": 9,
+        "usdc_micros": 9000000,
+        "payout_model": "high_ticket_affiliate_cpa_plus_pro",
+        "creem_tier_usd": 9,
+        "estimated_cpa_usd_range": [
+          100,
+          1500
+        ],
+        "cta_label": "Claim Verified Bonus Route",
+        "target_day1_roas": "2.4",
+        "creem_checkout_endpoint": "https://bazaar.fastmesh.dev/api/wallet/creem/checkout",
+        "creem_fallback_url": "https://bazaar.fastmesh.dev/wallet",
+        "base_usdc_pay_to": "0x3A12566500467fa34987BB54791E450680Aa4d7B"
+      },
+      {
+        "slug": "sub-bleed-killer",
+        "name": "Sub-Bleed Killer — Hidden Subscription & Bank Fee Refund Kit",
+        "category": "consumer_utility",
+        "b2b_flag": false,
+        "hook": "Spot unused recurring charges in 30s and generate ready-to-send statutory refund notices.",
+        "price_usd": 9,
+        "usdc_micros": 9000000,
+        "payout_model": "1_click_creem_refund_kit",
+        "creem_tier_usd": 9,
+        "cta_label": "Stop Billing & Claim Refund ($9)",
+        "target_day1_roas": "1.9",
+        "creem_checkout_endpoint": "https://bazaar.fastmesh.dev/api/wallet/creem/checkout",
+        "creem_fallback_url": "https://bazaar.fastmesh.dev/wallet",
+        "base_usdc_pay_to": "0x3A12566500467fa34987BB54791E450680Aa4d7B"
+      },
+      {
+        "slug": "twist-drama-unlock",
+        "name": "TwistFate — Interactive AI Short-Drama Episode Unlocker",
+        "category": "consumer_entertainment",
+        "b2b_flag": false,
+        "hook": "Play first 3 gripping twists free; unlock full branching season & custom ending in 1 tap.",
+        "price_usd": 9,
+        "usdc_micros": 9000000,
+        "payout_model": "episodic_impulse_unlock",
+        "creem_tier_usd": 9,
+        "cta_label": "Unlock Full Season ($9)",
+        "target_day1_roas": "1.7",
+        "creem_checkout_endpoint": "https://bazaar.fastmesh.dev/api/wallet/creem/checkout",
+        "creem_fallback_url": "https://bazaar.fastmesh.dev/wallet",
+        "base_usdc_pay_to": "0x3A12566500467fa34987BB54791E450680Aa4d7B"
+      },
+      {
+        "slug": "whale-copy-radar",
+        "name": "Hyperliquid Whale Radar — Live Top-PnL Wallet Alerts",
+        "category": "retail_trading_signal",
+        "b2b_flag": false,
+        "hook": "Live Hyperliquid mainnet leaderboard whales tracked second-by-second with instant trade alerts.",
+        "price_usd": 19,
+        "usdc_micros": 19000000,
+        "payout_model": "creem_subscription_plus_exchange_revshare",
+        "creem_tier_usd": 19,
+        "cta_label": "Activate Live Whale Alerts ($19/mo)",
+        "target_day1_roas": "2.0",
+        "creem_checkout_endpoint": "https://bazaar.fastmesh.dev/api/wallet/creem/checkout",
+        "creem_fallback_url": "https://bazaar.fastmesh.dev/wallet",
+        "base_usdc_pay_to": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
+        "live_feed_preview": [
+          {
+            "trader": "0x87f9cd15f5050a9283b8896300f7c8cf69ece2cf",
+            "display_name": "0x87f9cd...",
+            "account_value_usd": 112846916.6,
+            "day_pnl_usd": 1964838.4,
+            "week_pnl_usd": 23911320.2,
+            "all_time_pnl_usd": 127213584.31,
+            "day_roi_pct": 2.08
+          },
+          {
+            "trader": "0x7fdafde5cfb5465924316eced2d3715494c517d1",
+            "display_name": "BobbyBigSize",
+            "account_value_usd": 29105335.01,
+            "day_pnl_usd": -182058.0,
+            "week_pnl_usd": 19396142.96,
+            "all_time_pnl_usd": 206063871.96,
+            "day_roi_pct": -0.46
+          },
+          {
+            "trader": "0xdf954bbe619273a56e0cfa90dad8382195dc7d72",
+            "display_name": "0xdf954b...",
+            "account_value_usd": 49813552.13,
+            "day_pnl_usd": -167941.0,
+            "week_pnl_usd": 13623301.72,
+            "all_time_pnl_usd": 49456825.98,
+            "day_roi_pct": -0.38
+          },
+          {
+            "trader": "0xfc27136e42af1732ddc9ce2605ea9bff1b959d9d",
+            "display_name": "0xfc2713...",
+            "account_value_usd": 39618597.59,
+            "day_pnl_usd": -3075411.11,
+            "week_pnl_usd": 10054533.01,
+            "all_time_pnl_usd": 52237328.43,
+            "day_roi_pct": -7.3
+          },
+          {
+            "trader": "0xfc667adba8d4837586078f4fdcdc29804337ca06",
+            "display_name": "0xfc667a...",
+            "account_value_usd": 91381640.93,
+            "day_pnl_usd": 1701135.42,
+            "week_pnl_usd": 9930187.72,
+            "all_time_pnl_usd": 57581775.46,
+            "day_roi_pct": 1.92
+          }
+        ]
+      }
+    ],
+    "roas_metrics": [
+      {
+        "slug": "ai-glow-remix",
+        "status": "TESTING_48H",
+        "action": "HOLD_TEST",
+        "age_hours": 0.0,
+        "spend_usd": 0.0,
+        "revenue_usd": 0.0,
+        "net_profit_usd": 0.0,
+        "reinvest_next_24h_usd": 0.0,
+        "roas": 0.0,
+        "clicks": 0,
+        "paid_conversions": 0,
+        "cloned_locales_count": 0,
+        "ads_api": {
+          "ready_for_automated_paid_scale": false,
+          "planned_daily_budget_usd": 0.0,
+          "missing_physical_gates": [
+            "META_ADS_ACCESS_TOKEN",
+            "TIKTOK_ADS_ACCESS_TOKEN",
+            "GOOGLE_ADS_DEVELOPER_TOKEN"
+          ]
+        }
+      },
+      {
+        "slug": "pulse-arena-pool",
+        "status": "TESTING_48H",
+        "action": "HOLD_TEST",
+        "age_hours": 0.0,
+        "spend_usd": 0.0,
+        "revenue_usd": 0.0,
+        "net_profit_usd": 0.0,
+        "reinvest_next_24h_usd": 0.0,
+        "roas": 0.0,
+        "clicks": 0,
+        "paid_conversions": 0,
+        "cloned_locales_count": 0,
+        "ads_api": {
+          "ready_for_automated_paid_scale": false,
+          "planned_daily_budget_usd": 0.0,
+          "missing_physical_gates": [
+            "META_ADS_ACCESS_TOKEN",
+            "TIKTOK_ADS_ACCESS_TOKEN",
+            "GOOGLE_ADS_DEVELOPER_TOKEN"
+          ]
+        }
+      },
+      {
+        "slug": "yield-card-arb",
+        "status": "TESTING_48H",
+        "action": "HOLD_TEST",
+        "age_hours": 0.0,
+        "spend_usd": 0.0,
+        "revenue_usd": 0.0,
+        "net_profit_usd": 0.0,
+        "reinvest_next_24h_usd": 0.0,
+        "roas": 0.0,
+        "clicks": 0,
+        "paid_conversions": 0,
+        "cloned_locales_count": 0,
+        "ads_api": {
+          "ready_for_automated_paid_scale": false,
+          "planned_daily_budget_usd": 0.0,
+          "missing_physical_gates": [
+            "META_ADS_ACCESS_TOKEN",
+            "TIKTOK_ADS_ACCESS_TOKEN",
+            "GOOGLE_ADS_DEVELOPER_TOKEN"
+          ]
+        }
+      },
+      {
+        "slug": "sub-bleed-killer",
+        "status": "TESTING_48H",
+        "action": "HOLD_TEST",
+        "age_hours": 0.0,
+        "spend_usd": 0.0,
+        "revenue_usd": 0.0,
+        "net_profit_usd": 0.0,
+        "reinvest_next_24h_usd": 0.0,
+        "roas": 0.0,
+        "clicks": 0,
+        "paid_conversions": 0,
+        "cloned_locales_count": 0,
+        "ads_api": {
+          "ready_for_automated_paid_scale": false,
+          "planned_daily_budget_usd": 0.0,
+          "missing_physical_gates": [
+            "META_ADS_ACCESS_TOKEN",
+            "TIKTOK_ADS_ACCESS_TOKEN",
+            "GOOGLE_ADS_DEVELOPER_TOKEN"
+          ]
+        }
+      },
+      {
+        "slug": "twist-drama-unlock",
+        "status": "TESTING_48H",
+        "action": "HOLD_TEST",
+        "age_hours": 0.0,
+        "spend_usd": 0.0,
+        "revenue_usd": 0.0,
+        "net_profit_usd": 0.0,
+        "reinvest_next_24h_usd": 0.0,
+        "roas": 0.0,
+        "clicks": 0,
+        "paid_conversions": 0,
+        "cloned_locales_count": 0,
+        "ads_api": {
+          "ready_for_automated_paid_scale": false,
+          "planned_daily_budget_usd": 0.0,
+          "missing_physical_gates": [
+            "META_ADS_ACCESS_TOKEN",
+            "TIKTOK_ADS_ACCESS_TOKEN",
+            "GOOGLE_ADS_DEVELOPER_TOKEN"
+          ]
+        }
+      },
+      {
+        "slug": "whale-copy-radar",
+        "status": "TESTING_48H",
+        "action": "HOLD_TEST",
+        "age_hours": 0.0,
+        "spend_usd": 0.0,
+        "revenue_usd": 0.0,
+        "net_profit_usd": 0.0,
+        "reinvest_next_24h_usd": 0.0,
+        "roas": 0.0,
+        "clicks": 0,
+        "paid_conversions": 0,
+        "cloned_locales_count": 0,
+        "ads_api": {
+          "ready_for_automated_paid_scale": false,
+          "planned_daily_budget_usd": 0.0,
+          "missing_physical_gates": [
+            "META_ADS_ACCESS_TOKEN",
+            "TIKTOK_ADS_ACCESS_TOKEN",
+            "GOOGLE_ADS_DEVELOPER_TOKEN"
+          ]
+        }
+      }
+    ],
+    "whales_top": [
+      {
+        "trader": "0x87f9cd15f5050a9283b8896300f7c8cf69ece2cf",
+        "display_name": "0x87f9cd...",
+        "account_value_usd": 112846916.6,
+        "day_pnl_usd": 1964838.4,
+        "week_pnl_usd": 23911320.2,
+        "all_time_pnl_usd": 127213584.31,
+        "day_roi_pct": 2.08
+      },
+      {
+        "trader": "0x7fdafde5cfb5465924316eced2d3715494c517d1",
+        "display_name": "BobbyBigSize",
+        "account_value_usd": 29105335.01,
+        "day_pnl_usd": -182058.0,
+        "week_pnl_usd": 19396142.96,
+        "all_time_pnl_usd": 206063871.96,
+        "day_roi_pct": -0.46
+      },
+      {
+        "trader": "0xdf954bbe619273a56e0cfa90dad8382195dc7d72",
+        "display_name": "0xdf954b...",
+        "account_value_usd": 49813552.13,
+        "day_pnl_usd": -167941.0,
+        "week_pnl_usd": 13623301.72,
+        "all_time_pnl_usd": 49456825.98,
+        "day_roi_pct": -0.38
+      },
+      {
+        "trader": "0xfc27136e42af1732ddc9ce2605ea9bff1b959d9d",
+        "display_name": "0xfc2713...",
+        "account_value_usd": 39618597.59,
+        "day_pnl_usd": -3075411.11,
+        "week_pnl_usd": 10054533.01,
+        "all_time_pnl_usd": 52237328.43,
+        "day_roi_pct": -7.3
+      },
+      {
+        "trader": "0xfc667adba8d4837586078f4fdcdc29804337ca06",
+        "display_name": "0xfc667a...",
+        "account_value_usd": 91381640.93,
+        "day_pnl_usd": 1701135.42,
+        "week_pnl_usd": 9930187.72,
+        "all_time_pnl_usd": 57581775.46,
+        "day_roi_pct": 1.92
+      }
+    ]
+  },
+  "agent_capital_bank": {
+    "offers_summary": {
+      "candidates_count": 15,
+      "total_preapproved_credit_usd": 256609,
+      "top_offers": [
+        {
+          "repo": "okx/agent-trade-kit",
+          "slug": "okx__agent-trade-kit",
+          "html_url": "https://github.com/okx/agent-trade-kit",
+          "description": "OKX trading MCP server — connect AI agents to spot, swap, futures, options & grid bots via the Model Context Protocol.  ",
+          "stars": 530,
+          "forks": 87,
+          "language": "TypeScript",
+          "license": "MIT",
+          "monetization_gap_score": 95,
+          "preapproved_advance_usd": 500,
+          "hosted_royalty_pct": 30,
+          "funded_royalty_pct": 50,
+          "creator_keep_funded_pct": 50,
+          "claim_path": "bank/index.html#offer-okx__agent-trade-kit"
+        },
+        {
+          "repo": "github/github-mcp-server",
+          "slug": "github__github-mcp-server",
+          "html_url": "https://github.com/github/github-mcp-server",
+          "description": "GitHub's official MCP Server",
+          "stars": 35054,
+          "forks": 5500,
+          "language": "Go",
+          "license": "MIT",
+          "monetization_gap_score": 87,
+          "preapproved_advance_usd": 25000,
+          "hosted_royalty_pct": 30,
+          "funded_royalty_pct": 50,
+          "creator_keep_funded_pct": 50,
+          "claim_path": "bank/index.html#offer-github__github-mcp-server"
+        },
+        {
+          "repo": "chrisleekr/binance-trading-bot",
+          "slug": "chrisleekr__binance-trading-bot",
+          "html_url": "https://github.com/chrisleekr/binance-trading-bot",
+          "description": "Automated Binance trading bot with pluggable strategies, historical backtesting, a live dashboard, and connect an AI agent over MCP",
+          "stars": 5635,
+          "forks": 1170,
+          "language": "TypeScript",
+          "license": "Apache-2.0",
+          "monetization_gap_score": 85,
+          "preapproved_advance_usd": 5417,
+          "hosted_royalty_pct": 30,
+          "funded_royalty_pct": 50,
+          "creator_keep_funded_pct": 50,
+          "claim_path": "bank/index.html#offer-chrisleekr__binance-trading-bot"
+        },
+        {
+          "repo": "alsk1992/CloddsBot",
+          "slug": "alsk1992__cloddsbot",
+          "html_url": "https://github.com/alsk1992/CloddsBot",
+          "description": "Open Source AI trading agent that operates autonomously across 1000+ markets - Polymarket, Kalshi, Binance, Hyperliquid, Solana DEXs, 5 EVM chains. Scans    for edge, executes inst",
+          "stars": 3159,
+          "forks": 399,
+          "language": "TypeScript",
+          "license": "MIT",
+          "monetization_gap_score": 85,
+          "preapproved_advance_usd": 2651,
+          "hosted_royalty_pct": 30,
+          "funded_royalty_pct": 50,
+          "creator_keep_funded_pct": 50,
+          "claim_path": "bank/index.html#offer-alsk1992__cloddsbot"
+        },
+        {
+          "repo": "galleonlabs/hypergrok-trading-desk",
+          "slug": "galleonlabs__hypergrok-trading-desk",
+          "html_url": "https://github.com/galleonlabs/hypergrok-trading-desk",
+          "description": "Hyperliquid trading desk for AI agents: 7 roles, 17 skills and keyless market tools. Research first; execution requires your API wallet and approved tickets. Grok Bot, Claude Code,",
+          "stars": 678,
+          "forks": 154,
+          "language": "Python",
+          "license": "MIT",
+          "monetization_gap_score": 85,
+          "preapproved_advance_usd": 671,
+          "hosted_royalty_pct": 30,
+          "funded_royalty_pct": 50,
+          "creator_keep_funded_pct": 50,
+          "claim_path": "bank/index.html#offer-galleonlabs__hypergrok-trading-desk"
+        },
+        {
+          "repo": "ryanfrigo/kalshi-ai-trading-bot",
+          "slug": "ryanfrigo__kalshi-ai-trading-bot",
+          "html_url": "https://github.com/ryanfrigo/kalshi-ai-trading-bot",
+          "description": "The honest edge layer for Kalshi prediction markets - an agent-native toolkit (CLI, MCP server, Claude skill) that measures whether you actually beat the book instead of claiming i",
+          "stars": 673,
+          "forks": 211,
+          "language": "Python",
+          "license": "MIT",
+          "monetization_gap_score": 85,
+          "preapproved_advance_usd": 753,
+          "hosted_royalty_pct": 30,
+          "funded_royalty_pct": 50,
+          "creator_keep_funded_pct": 50,
+          "claim_path": "bank/index.html#offer-ryanfrigo__kalshi-ai-trading-bot"
+        },
+        {
+          "repo": "punkpeye/awesome-mcp-servers",
+          "slug": "punkpeye__awesome-mcp-servers",
+          "html_url": "https://github.com/punkpeye/awesome-mcp-servers",
+          "description": "A collection of MCP servers.",
+          "stars": 98919,
+          "forks": 21960,
+          "language": "Python",
+          "license": "MIT",
+          "monetization_gap_score": 77,
+          "preapproved_advance_usd": 25000,
+          "hosted_royalty_pct": 30,
+          "funded_royalty_pct": 50,
+          "creator_keep_funded_pct": 50,
+          "claim_path": "bank/index.html#offer-punkpeye__awesome-mcp-servers"
+        },
+        {
+          "repo": "koala73/worldmonitor",
+          "slug": "koala73__worldmonitor",
+          "html_url": "https://github.com/koala73/worldmonitor",
+          "description": "Open-source real-time global intelligence dashboard, REST API, and MCP server — live geopolitics, conflicts, shipping chokepoints, markets, and country risk.",
+          "stars": 91597,
+          "forks": 14256,
+          "language": "TypeScript",
+          "license": "AGPL-3.0",
+          "monetization_gap_score": 77,
+          "preapproved_advance_usd": 25000,
+          "hosted_royalty_pct": 30,
+          "funded_royalty_pct": 50,
+          "creator_keep_funded_pct": 50,
+          "claim_path": "bank/index.html#offer-koala73__worldmonitor"
+        },
+        {
+          "repo": "headroomlabs-ai/headroom",
+          "slug": "headroomlabs-ai__headroom",
+          "html_url": "https://github.com/headroomlabs-ai/headroom",
+          "description": "Compress tool outputs, logs, files, and RAG chunks before they reach the LLM. 20% fewer tokens for coding agents, 60-95% fewer tokens for JSON, same answers. Library, proxy, MCP se",
+          "stars": 81682,
+          "forks": 6448,
+          "language": "Python",
+          "license": "Apache-2.0",
+          "monetization_gap_score": 77,
+          "preapproved_advance_usd": 25000,
+          "hosted_royalty_pct": 30,
+          "funded_royalty_pct": 50,
+          "creator_keep_funded_pct": 50,
+          "claim_path": "bank/index.html#offer-headroomlabs-ai__headroom"
+        },
+        {
+          "repo": "microsoft/playwright-mcp",
+          "slug": "microsoft__playwright-mcp",
+          "html_url": "https://github.com/microsoft/playwright-mcp",
+          "description": "Playwright MCP server",
+          "stars": 40691,
+          "forks": 3556,
+          "language": "TypeScript",
+          "license": "Apache-2.0",
+          "monetization_gap_score": 77,
+          "preapproved_advance_usd": 25000,
+          "hosted_royalty_pct": 30,
+          "funded_royalty_pct": 50,
+          "creator_keep_funded_pct": 50,
+          "claim_path": "bank/index.html#offer-microsoft__playwright-mcp"
+        }
+      ]
+    },
+    "bank_float": {
+      "accounts_count": 0,
+      "outstanding_advances_usd": 0.0,
+      "treasury_royalties_usd": 0.0,
+      "unclaimed_creator_float_usd": 0.0,
+      "total_gross_cleared_usd": 0.0
+    },
+    "aave_v3_base_float": {
+      "ok": true,
+      "checked_at_utc": "2026-12-07T21:46:06Z",
+      "protocol": "Aave V3 Base Mainnet",
+      "pool_address": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+      "asset_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "wallet": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
+      "onchain_wallet_usdc": 0.0,
+      "tracked_float_usd": 0.0,
+      "liquidity_rate_ray": "31839705881897158173359235",
+      "supply_apr_pct": 3.184,
+      "supply_apy_pct": 3.2351,
+      "projected_daily_float_yield_usd": 0.0,
+      "ready_calldata": {
+        "step1_approve_to": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "step1_approve_data": "0x095ea7b3000000000000000000000000a238dd80c259a72e81d7e4664a9801593f98d1c500000000000000000000000000000000000000000000000000000000000f4240",
+        "step2_supply_to": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+        "step2_supply_data": "0x617ba037000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda0291300000000000000000000000000000000000000000000000000000000000f42400000000000000000000000003a12566500467fa34987bb54791e450680aa4d7b0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "rpc_receipts": [
+        "b1e1beacc921c985bb6bfd706c0a83cba3f5433776a6430435a9bb63711af12b",
+        "29e9e2984794042a7b032aaced108b942d1809d049bfe9e0e2be92749d7bbe17"
+      ]
+    }
+  },
+  "opm_and_governor": {
+    "hyperliquid_vaults": {
+      "ok": true,
+      "live_vaults_count": 9481,
+      "total_ecosystem_tvl_usd": 341270513.65,
+      "top_vaults": [
+        {
+          "name": "Hyperliquidity Provider (HLP)",
+          "vault_address": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+          "tvl_usd": 143205663.43,
+          "apr_pct": 7.41
+        },
+        {
+          "name": "HLP Strategy X",
+          "vault_address": "0x469f690213c467c39a23efacfd2816896009d7d8",
+          "tvl_usd": 101023483.07,
+          "apr_pct": 2.8
+        },
+        {
+          "name": "HLP Liquidator 2",
+          "vault_address": "0xb0a55f13d22f66e6d495ac98113841b2326e9540",
+          "tvl_usd": 30000000.0,
+          "apr_pct": 110.35
+        },
+        {
+          "name": "Growi HF",
+          "vault_address": "0x1e37a337ed460039d1b15bd3bc489de789768d5e",
+          "tvl_usd": 8292148.47,
+          "apr_pct": -15.55
+        },
+        {
+          "name": "[ Systemic Strategies ] ♾️ HyperGrowth ♾️",
+          "vault_address": "0xd6e56265890b76413d1d527eb9b75e334c0c5b42",
+          "tvl_usd": 7655687.77,
+          "apr_pct": 26.3
+        },
+        {
+          "name": "DOUBLETOP Vault",
+          "vault_address": "0x53f8f390fd4f70941c5d160a964f6893c8dbceff",
+          "tvl_usd": 4316630.02,
+          "apr_pct": -39.1
+        }
+      ],
+      "target_sovereign_vault_spec": {
+        "rails": [
+          "Hyperliquid Protocol Vault (10%+ fee share)",
+          "Base ERC-4626 Strategy Vault (20% performance fee)"
+        ],
+        "leverage_target": "1:100 external OPM per $1 sovereign seed"
+      },
+      "source_sha256": "c96cfe209365388a06d083f4d8ab2c1a8684b3e64837daee85e1d313587d672d"
+    },
+    "factoring_pipeline": {
+      "checked_at_utc": "2026-12-07T21:46:06Z",
+      "batches": [
+        {
+          "claim_type": "us_customs_duty_drawback_19usc1313",
+          "face_value_usd": 120000.0,
+          "buyout_advance_pct": 55,
+          "buyout_cost_usd": 66000.0,
+          "deterministic_win_prob": 0.95,
+          "expected_gross_recovery_usd": 114000.0,
+          "expected_net_profit_usd": 48000.0,
+          "roi_per_turn_pct": 72.73,
+          "turns_per_year": 6.08,
+          "annualized_irr_pct": 442.42,
+          "positive_ev": true
+        },
+        {
+          "claim_type": "us_healthcare_nsa_idr_50item_batch",
+          "face_value_usd": 85000.0,
+          "buyout_advance_pct": 50,
+          "buyout_cost_usd": 42500.0,
+          "deterministic_win_prob": 0.82,
+          "expected_gross_recovery_usd": 69700.0,
+          "expected_net_profit_usd": 27200.0,
+          "roi_per_turn_pct": 64.0,
+          "turns_per_year": 8.11,
+          "annualized_irr_pct": 519.11,
+          "positive_ev": true
+        },
+        {
+          "claim_type": "engine4_verified_roas_agent_advance",
+          "face_value_usd": 25000.0,
+          "buyout_advance_pct": 60,
+          "buyout_cost_usd": 15000.0,
+          "deterministic_win_prob": 0.9,
+          "expected_gross_recovery_usd": 22500.0,
+          "expected_net_profit_usd": 7500.0,
+          "roi_per_turn_pct": 50.0,
+          "turns_per_year": 26.07,
+          "annualized_irr_pct": 1303.57,
+          "positive_ev": true
+        }
+      ],
+      "total_face_usd": 230000.0,
+      "total_expected_profit_usd": 82700.0
+    },
+    "governor_dispatch": {
+      "rebalanced_at_utc": "2026-12-07T21:46:06Z",
+      "rule": "80_20_cash_velocity_winner_take_most",
+      "treasury_available_usd": 0.0,
+      "r0_g00_self_unlock_100usd_ready": false,
+      "r0_g00_action": "ACCUMULATING_FIRST_100_USD",
+      "killed_48h_tracks": [],
+      "omega_submit_priorities": [
+        {
+          "track_id": "engine4_agent_capital_bank",
+          "engine_name": "PlanetaryAgentCapitalBank",
+          "compute_pct": 40,
+          "capital_pct": 40,
+          "cash_velocity": 0.0,
+          "capital_usd": 0.0
+        },
+        {
+          "track_id": "engine2_precog_cannon",
+          "engine_name": "CausalPrecognitionCannon",
+          "compute_pct": 40,
+          "capital_pct": 40,
+          "cash_velocity": 0.0,
+          "capital_usd": 0.0
+        },
+        {
+          "track_id": "engine3_c_end_viral_factory",
+          "engine_name": "NegativeCACSpeciesFactory",
+          "compute_pct": 10,
+          "capital_pct": 10,
+          "cash_velocity": 0.0,
+          "capital_usd": 0.0
+        },
+        {
+          "track_id": "engine1_receivables_factoring",
+          "engine_name": "OPMReceivablesFactoring",
+          "compute_pct": 10,
+          "capital_pct": 10,
+          "cash_velocity": 0.0,
+          "capital_usd": 0.0
+        }
+      ]
+    }
+  }
+}

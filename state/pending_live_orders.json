@@ -1,0 +1,161 @@
+{
+  "staged_at_utc": "2026-12-07T21:46:34Z",
+  "readiness": {
+    "checked_at_utc": "2026-12-07T21:46:34Z",
+    "base_chain": {
+      "wallet": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
+      "eth_balance": 0.0,
+      "usdc_balance": 0.0,
+      "rpc_receipts": [
+        "b2f1f2440efe85b924be1f873fb1ccd6f3ef9c6bfeef3cfef6bb70ae6ddcb3fc",
+        "29e9e2984794042a7b032aaced108b942d1809d049bfe9e0e2be92749d7bbe17"
+      ]
+    },
+    "rails": {
+      "base_flash_and_defi": false,
+      "us_options_broker": false,
+      "hyperliquid_perps": false,
+      "polymarket_clob": false
+    },
+    "ready_for_live_fill": false,
+    "missing_physical_gates": [
+      "BASE_WALLET_ZERO_BALANCE",
+      "MISSING_US_OPTIONS_BROKER_API",
+      "MISSING_HYPERLIQUID_SIGNING_KEY",
+      "MISSING_POLYMARKET_CLOB_KEY"
+    ]
+  },
+  "pending_orders_count": 8,
+  "orders": [
+    {
+      "venue": "alpaca_or_tradier_us_options",
+      "order_type": "limit_buy_to_open",
+      "occ_symbol": "NVDA270122P00025000",
+      "side": "buy",
+      "time_in_force": "day",
+      "target_convexity": "20x-50x OTM Put",
+      "sizing": {
+        "kelly_fraction": "0.050000",
+        "stake_usd": "50.00",
+        "max_loss_usd": "50.00",
+        "target_payoff_usd": "1250.00",
+        "convexity_multiple": "25.00x"
+      },
+      "signal_commitment_sha256": "19ef503a5770f5660964b3c3aea6937579d9b359da344afe6a9adf59c63d26ff"
+    },
+    {
+      "venue": "alpaca_or_tradier_us_options",
+      "order_type": "limit_buy_to_open",
+      "occ_symbol": "BA270122P00025000",
+      "side": "buy",
+      "time_in_force": "day",
+      "target_convexity": "20x-50x OTM Put",
+      "sizing": {
+        "kelly_fraction": "0.050000",
+        "stake_usd": "50.00",
+        "max_loss_usd": "50.00",
+        "target_payoff_usd": "1250.00",
+        "convexity_multiple": "25.00x"
+      },
+      "signal_commitment_sha256": "794d5fb4c83e163b258afbc6828a6d9ce6657f3dae28d5fce0c29623619a957d"
+    },
+    {
+      "venue": "alpaca_or_tradier_us_options",
+      "order_type": "limit_buy_to_open",
+      "occ_symbol": "AMC270122P00025000",
+      "side": "buy",
+      "time_in_force": "day",
+      "target_convexity": "20x-50x OTM Put",
+      "sizing": {
+        "kelly_fraction": "0.050000",
+        "stake_usd": "50.00",
+        "max_loss_usd": "50.00",
+        "target_payoff_usd": "1250.00",
+        "convexity_multiple": "25.00x"
+      },
+      "signal_commitment_sha256": "27be2ebfbc0a6de4154d1b194706a76ca6fb3a36804e7d33d15a45f7cf165953"
+    },
+    {
+      "venue": "alpaca_or_tradier_us_options",
+      "order_type": "limit_buy_to_open",
+      "occ_symbol": "IBB261225P00025000",
+      "side": "buy",
+      "time_in_force": "day",
+      "target_convexity": "20x-50x OTM Put",
+      "sizing": {
+        "kelly_fraction": "0.050000",
+        "stake_usd": "50.00",
+        "max_loss_usd": "50.00",
+        "target_payoff_usd": "1250.00",
+        "convexity_multiple": "25.00x"
+      },
+      "signal_commitment_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+    },
+    {
+      "venue": "alpaca_or_tradier_us_options",
+      "order_type": "limit_buy_to_open",
+      "occ_symbol": "IBB261225P00025000",
+      "side": "buy",
+      "time_in_force": "day",
+      "target_convexity": "20x-50x OTM Put",
+      "sizing": {
+        "kelly_fraction": "0.050000",
+        "stake_usd": "50.00",
+        "max_loss_usd": "50.00",
+        "target_payoff_usd": "1250.00",
+        "convexity_multiple": "25.00x"
+      },
+      "signal_commitment_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+    },
+    {
+      "venue": "alpaca_or_tradier_us_options",
+      "order_type": "limit_buy_to_open",
+      "occ_symbol": "IBB261225P00025000",
+      "side": "buy",
+      "time_in_force": "day",
+      "target_convexity": "20x-50x OTM Put",
+      "sizing": {
+        "kelly_fraction": "0.050000",
+        "stake_usd": "50.00",
+        "max_loss_usd": "50.00",
+        "target_payoff_usd": "1250.00",
+        "convexity_multiple": "25.00x"
+      },
+      "signal_commitment_sha256": "39dd0c54e4abea607547d815c49f08690a0b8088c4ca0a166c6b7f5ec479c828"
+    },
+    {
+      "venue": "hyperliquid_mainnet",
+      "endpoint": "https://api.hyperliquid.xyz/exchange",
+      "coin": "AZTEC",
+      "is_buy": true,
+      "limit_px": 0.009112,
+      "reduce_only": false,
+      "isolated_leverage": 3,
+      "sizing": {
+        "kelly_fraction": "0.050000",
+        "stake_usd": "50.00",
+        "max_loss_usd": "50.00",
+        "target_payoff_usd": "200.00",
+        "convexity_multiple": "4.00x"
+      },
+      "signal_commitment_sha256": "c952bcd71eb9a28807995196d09fc04639ff3130c9752e1e83b3927f33711120"
+    },
+    {
+      "venue": "hyperliquid_mainnet",
+      "endpoint": "https://api.hyperliquid.xyz/exchange",
+      "coin": "RESOLV",
+      "is_buy": false,
+      "limit_px": 0.009844,
+      "reduce_only": false,
+      "isolated_leverage": 3,
+      "sizing": {
+        "kelly_fraction": "0.050000",
+        "stake_usd": "50.00",
+        "max_loss_usd": "50.00",
+        "target_payoff_usd": "200.00",
+        "convexity_multiple": "4.00x"
+      },
+      "signal_commitment_sha256": "c952bcd71eb9a28807995196d09fc04639ff3130c9752e1e83b3927f33711120"
+    }
+  ]
+}

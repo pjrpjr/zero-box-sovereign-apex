@@ -1,0 +1,42 @@
+{
+  "rebalanced_at_utc": "2026-12-07T21:46:06Z",
+  "rule": "80_20_cash_velocity_winner_take_most",
+  "treasury_available_usd": 0.0,
+  "r0_g00_self_unlock_100usd_ready": false,
+  "r0_g00_action": "ACCUMULATING_FIRST_100_USD",
+  "killed_48h_tracks": [],
+  "omega_submit_priorities": [
+    {
+      "track_id": "engine4_agent_capital_bank",
+      "engine_name": "PlanetaryAgentCapitalBank",
+      "compute_pct": 40,
+      "capital_pct": 40,
+      "cash_velocity": 0.0,
+      "capital_usd": 0.0
+    },
+    {
+      "track_id": "engine2_precog_cannon",
+      "engine_name": "CausalPrecognitionCannon",
+      "compute_pct": 40,
+      "capital_pct": 40,
+      "cash_velocity": 0.0,
+      "capital_usd": 0.0
+    },
+    {
+      "track_id": "engine3_c_end_viral_factory",
+      "engine_name": "NegativeCACSpeciesFactory",
+      "compute_pct": 10,
+      "capital_pct": 10,
+      "cash_velocity": 0.0,
+      "capital_usd": 0.0
+    },
+    {
+      "track_id": "engine1_receivables_factoring",
+      "engine_name": "OPMReceivablesFactoring",
+      "compute_pct": 10,
+      "capital_pct": 10,
+      "cash_velocity": 0.0,
+      "capital_usd": 0.0
+    }
+  ]
+}

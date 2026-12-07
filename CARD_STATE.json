@@ -1,0 +1,14 @@
+{
+  "schema_version": "sovereign-card-state/2.0.0",
+  "card_id": "unconstrained-100m-daily-sovereign",
+  "scale": "civilization",
+  "layer": "L2_sovereign_organism",
+  "tier": "curated",
+  "morphology": "4-engine-free-energy-governor+precog-cannon+c-end-6species-factory+agent-capital-bank",
+  "repo_url": "https://github.com/pjrpjr/zero-box-sovereign-apex",
+  "portal_url": "https://pjrpjr.github.io/zero-box-sovereign-apex/",
+  "hunting_loop_ref": "systemd://racknerd/zero-box-sovereign-apex (127.0.0.1:18908)",
+  "s2_tech_badge": "S2_TECH_PASS",
+  "s3_cash_badge": "S3_UNVERIFIED_0_USD",
+  "stranger_cash_usd": 0.0
+}

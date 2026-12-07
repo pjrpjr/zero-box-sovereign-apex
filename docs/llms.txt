@@ -1,0 +1,6 @@
+# Zero-Box Sovereign Apex
+> Four-engine capital allocator, causal pre-cognition cannon, consumer micro-species factory, and agent royalty bank.
+
+- Portal: https://pjrpjr.github.io/zero-box-sovereign-apex/
+- Capital Bank: https://pjrpjr.github.io/zero-box-sovereign-apex/bank/index.html
+- Settlement Rail: https://bazaar.fastmesh.dev/x402/info (Base Mainnet USDC eip155:8453)
