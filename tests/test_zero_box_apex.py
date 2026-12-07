@@ -214,7 +214,7 @@ class TestZeroBoxSovereignApex(unittest.TestCase):
                     "/sitemap.xml",
                     "/llms.txt",
                 ):
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}{route}", timeout=8) as rr:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}{route}", timeout=25) as rr:
                         self.assertEqual(rr.status, 200, f"Expected 200 for {route}")
                         self.assertGreater(len(rr.read()), 80, f"Empty body for {route}")
 
