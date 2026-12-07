@@ -1,7 +1,7 @@
 {
-  "staged_at_utc": "2026-12-07T21:46:34Z",
+  "staged_at_utc": "2026-12-07T21:53:13Z",
   "readiness": {
-    "checked_at_utc": "2026-12-07T21:46:34Z",
+    "checked_at_utc": "2026-12-07T21:53:13Z",
     "base_chain": {
       "wallet": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
       "eth_balance": 0.0,
@@ -128,7 +128,7 @@
       "endpoint": "https://api.hyperliquid.xyz/exchange",
       "coin": "AZTEC",
       "is_buy": true,
-      "limit_px": 0.009112,
+      "limit_px": 0.009223,
       "reduce_only": false,
       "isolated_leverage": 3,
       "sizing": {
@@ -138,14 +138,14 @@
         "target_payoff_usd": "200.00",
         "convexity_multiple": "4.00x"
       },
-      "signal_commitment_sha256": "c952bcd71eb9a28807995196d09fc04639ff3130c9752e1e83b3927f33711120"
+      "signal_commitment_sha256": "72e68ae8b770bdff19ab8e682eefac4a3f025039c49b6c463cd34e95b19b2780"
     },
     {
       "venue": "hyperliquid_mainnet",
       "endpoint": "https://api.hyperliquid.xyz/exchange",
       "coin": "RESOLV",
       "is_buy": false,
-      "limit_px": 0.009844,
+      "limit_px": 0.00989,
       "reduce_only": false,
       "isolated_leverage": 3,
       "sizing": {
@@ -155,7 +155,7 @@
         "target_payoff_usd": "200.00",
         "convexity_multiple": "4.00x"
       },
-      "signal_commitment_sha256": "c952bcd71eb9a28807995196d09fc04639ff3130c9752e1e83b3927f33711120"
+      "signal_commitment_sha256": "72e68ae8b770bdff19ab8e682eefac4a3f025039c49b6c463cd34e95b19b2780"
     }
   ]
 }

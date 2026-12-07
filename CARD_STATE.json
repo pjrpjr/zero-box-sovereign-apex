@@ -4,10 +4,35 @@
   "scale": "civilization",
   "layer": "L2_sovereign_organism",
   "tier": "curated",
-  "morphology": "4-engine-free-energy-governor+precog-cannon+c-end-6species-factory+agent-capital-bank",
+  "morphology": "free-evolution: 4-engine-zero-box-sovereign-apex",
   "repo_url": "https://github.com/pjrpjr/zero-box-sovereign-apex",
   "portal_url": "https://pjrpjr.github.io/zero-box-sovereign-apex/",
-  "hunting_loop_ref": "systemd://racknerd/zero-box-sovereign-apex (127.0.0.1:18908)",
+  "hunting_loop_ref": "systemd://racknerd/zero-box-sovereign-apex.service (127.0.0.1:18908) + https://pjrpjr.github.io/zero-box-sovereign-apex/",
+  "limb_contract": "AMBITION_CONTRACT.json (ambition-contract/2.0)",
+  "bazaar_pr": "https://github.com/pjrpjr/causal-bazaar-cards/pull/28",
+  "byproduct_bazaar_ids": [
+    "zero_box_precog_multi_registry_v1",
+    "zero_box_viral_species_hook_miner_v1",
+    "zero_box_agent_royalty_float_bank_v1"
+  ],
+  "byproduct_receipts": {
+    "zero_box_precog_multi_registry_v1": {
+      "price_micros": 250000,
+      "paid_run_id": "r_6367a7e048a5",
+      "fail_closed_run_id": "r_99d340fa1c6d"
+    },
+    "zero_box_viral_species_hook_miner_v1": {
+      "price_micros": 50000,
+      "paid_run_id": "r_aee1bbbd61da",
+      "fail_closed_run_id": "r_aaf3b97aa2ab"
+    },
+    "zero_box_agent_royalty_float_bank_v1": {
+      "price_micros": 150000,
+      "paid_run_id": "r_aebcdd236ab1",
+      "fail_closed_run_id": "r_479f83c2827c"
+    }
+  },
+  "hard_gates": ["G-40", "G-41"],
   "s2_tech_badge": "S2_TECH_PASS",
   "s3_cash_badge": "S3_UNVERIFIED_0_USD",
   "stranger_cash_usd": 0.0

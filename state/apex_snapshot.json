@@ -1,7 +1,7 @@
 {
   "ok": true,
   "service": "zero-box-sovereign-apex",
-  "cycled_at_utc": "2026-12-07T21:46:06Z",
+  "cycled_at_utc": "2026-12-07T21:53:14Z",
   "stranger_cash_usd": 0.0,
   "precog": {
     "sec": {
@@ -20,8 +20,8 @@
     },
     "hyperliquid": {
       "perp_markets_count": 235,
-      "total_open_interest_usd": 5720069526.29,
-      "extreme_funding_count": 27
+      "total_open_interest_usd": 5744561265.97,
+      "extreme_funding_count": 26
     },
     "capsules_persisted": 8,
     "top_signals": [
@@ -87,30 +87,30 @@
       {
         "domain": "hyperliquid_funding_dislocation",
         "target_id": "AZTEC",
-        "mark_px": 0.009135,
-        "funding_1h_pct": -0.10451,
-        "funding_apr_pct": -915.51,
-        "open_interest_usd": 1747045.51,
-        "day_notional_vol": 5603640.77,
+        "mark_px": 0.009205,
+        "funding_1h_pct": -0.10682,
+        "funding_apr_pct": -935.71,
+        "open_interest_usd": 1764608.2,
+        "day_notional_vol": 5609836.73,
         "direction": "LONG_PERP_COLLECT_FUNDING",
-        "source_sha256": "760e45c51ef3bf52eb256d8f9733f9dba528f7709942eea3cfe9de418457d766",
+        "source_sha256": "4315d6e3d93d088f65b21b1baa68a7dbae4f92e2179e693e24b86b558786f6f7",
         "severity_score": 100
       },
       {
         "domain": "hyperliquid_funding_dislocation",
         "target_id": "RESOLV",
-        "mark_px": 0.009862,
-        "funding_1h_pct": 0.04946,
-        "funding_apr_pct": 433.25,
-        "open_interest_usd": 1810952.45,
-        "day_notional_vol": 189707.47,
+        "mark_px": 0.00991,
+        "funding_1h_pct": 0.04927,
+        "funding_apr_pct": 431.56,
+        "open_interest_usd": 1819766.66,
+        "day_notional_vol": 190480.73,
         "direction": "SHORT_PERP_COLLECT_FUNDING",
-        "source_sha256": "760e45c51ef3bf52eb256d8f9733f9dba528f7709942eea3cfe9de418457d766",
+        "source_sha256": "4315d6e3d93d088f65b21b1baa68a7dbae4f92e2179e693e24b86b558786f6f7",
         "severity_score": 100
       }
     ],
     "execution_readiness": {
-      "checked_at_utc": "2026-12-07T21:46:03Z",
+      "checked_at_utc": "2026-12-07T21:53:11Z",
       "base_chain": {
         "wallet": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
         "eth_balance": 0.0,
@@ -177,31 +177,31 @@
             "slug": "will-there-be-no-change-in-fed-interest-rates-after-the-december-2026-meeting-20260729232808635",
             "question": "Will there be no change in Fed interest rates after the December 2026 meeting?",
             "volume_24h_usd": 2056792.45,
-            "liquidity_usd": 822724.03
+            "liquidity_usd": 818971.24
           },
           {
             "slug": "will-the-fed-decrease-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808634",
             "question": "Will the Fed decrease interest rates by 25 bps after the December 2026 meeting?",
             "volume_24h_usd": 1659710.5,
-            "liquidity_usd": 281268.77
+            "liquidity_usd": 265106.85
           },
           {
             "slug": "will-the-fed-decrease-interest-rates-by-50-bps-after-the-december-2026-meeting-20260729232808633",
             "question": "Will the Fed decrease interest rates by 50+ bps after the December 2026 meeting?",
             "volume_24h_usd": 1657858.09,
-            "liquidity_usd": 491744.99
+            "liquidity_usd": 451784.34
           },
           {
             "slug": "will-the-fed-increase-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808636",
             "question": "Will the Fed increase interest rates by 25 bps after the December 2026 meeting?",
             "volume_24h_usd": 1359689.2,
-            "liquidity_usd": 1194309.79
+            "liquidity_usd": 1194520.5
           },
           {
             "slug": "dota2-gl-nem-2026-12-07",
             "question": "Dota 2: GamerLegion vs Team Nemesis (BO3) - DreamLeague Group Stage",
             "volume_24h_usd": 1012985.16,
-            "liquidity_usd": 370500.61
+            "liquidity_usd": 364538.36
           }
         ]
       },
@@ -276,47 +276,47 @@
           {
             "trader": "0x87f9cd15f5050a9283b8896300f7c8cf69ece2cf",
             "display_name": "0x87f9cd...",
-            "account_value_usd": 112846916.6,
-            "day_pnl_usd": 1964838.4,
-            "week_pnl_usd": 23911320.2,
-            "all_time_pnl_usd": 127213584.31,
-            "day_roi_pct": 2.08
+            "account_value_usd": 112833510.78,
+            "day_pnl_usd": 1660365.12,
+            "week_pnl_usd": 23516507.35,
+            "all_time_pnl_usd": 127200178.49,
+            "day_roi_pct": 1.76
           },
           {
             "trader": "0x7fdafde5cfb5465924316eced2d3715494c517d1",
             "display_name": "BobbyBigSize",
-            "account_value_usd": 29105335.01,
-            "day_pnl_usd": -182058.0,
-            "week_pnl_usd": 19396142.96,
-            "all_time_pnl_usd": 206063871.96,
-            "day_roi_pct": -0.46
+            "account_value_usd": 28858340.95,
+            "day_pnl_usd": 398230.21,
+            "week_pnl_usd": 19144132.86,
+            "all_time_pnl_usd": 205816877.9,
+            "day_roi_pct": 1.02
           },
           {
             "trader": "0xdf954bbe619273a56e0cfa90dad8382195dc7d72",
             "display_name": "0xdf954b...",
-            "account_value_usd": 49813552.13,
-            "day_pnl_usd": -167941.0,
-            "week_pnl_usd": 13623301.72,
-            "all_time_pnl_usd": 49456825.98,
-            "day_roi_pct": -0.38
+            "account_value_usd": 50188147.38,
+            "day_pnl_usd": 1035838.91,
+            "week_pnl_usd": 13184036.84,
+            "all_time_pnl_usd": 49818094.63,
+            "day_roi_pct": 2.39
           },
           {
             "trader": "0xfc27136e42af1732ddc9ce2605ea9bff1b959d9d",
             "display_name": "0xfc2713...",
-            "account_value_usd": 39618597.59,
-            "day_pnl_usd": -3075411.11,
-            "week_pnl_usd": 10054533.01,
-            "all_time_pnl_usd": 52237328.43,
-            "day_roi_pct": -7.3
+            "account_value_usd": 39792725.98,
+            "day_pnl_usd": -1787813.3,
+            "week_pnl_usd": 10224153.7,
+            "all_time_pnl_usd": 52411456.82,
+            "day_roi_pct": -4.36
           },
           {
             "trader": "0xfc667adba8d4837586078f4fdcdc29804337ca06",
             "display_name": "0xfc667a...",
-            "account_value_usd": 91381640.93,
-            "day_pnl_usd": 1701135.42,
-            "week_pnl_usd": 9930187.72,
-            "all_time_pnl_usd": 57581775.46,
-            "day_roi_pct": 1.92
+            "account_value_usd": 91147180.09,
+            "day_pnl_usd": 1466900.21,
+            "week_pnl_usd": 9695950.92,
+            "all_time_pnl_usd": 57347314.62,
+            "day_roi_pct": 1.65
           }
         ]
       }
@@ -326,7 +326,7 @@
         "slug": "ai-glow-remix",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.0,
+        "age_hours": 0.12,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -349,7 +349,7 @@
         "slug": "pulse-arena-pool",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.0,
+        "age_hours": 0.12,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -372,7 +372,7 @@
         "slug": "yield-card-arb",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.0,
+        "age_hours": 0.12,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -395,7 +395,7 @@
         "slug": "sub-bleed-killer",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.0,
+        "age_hours": 0.12,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -418,7 +418,7 @@
         "slug": "twist-drama-unlock",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.0,
+        "age_hours": 0.12,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -441,7 +441,7 @@
         "slug": "whale-copy-radar",
         "status": "TESTING_48H",
         "action": "HOLD_TEST",
-        "age_hours": 0.0,
+        "age_hours": 0.12,
         "spend_usd": 0.0,
         "revenue_usd": 0.0,
         "net_profit_usd": 0.0,
@@ -465,47 +465,47 @@
       {
         "trader": "0x87f9cd15f5050a9283b8896300f7c8cf69ece2cf",
         "display_name": "0x87f9cd...",
-        "account_value_usd": 112846916.6,
-        "day_pnl_usd": 1964838.4,
-        "week_pnl_usd": 23911320.2,
-        "all_time_pnl_usd": 127213584.31,
-        "day_roi_pct": 2.08
+        "account_value_usd": 112833510.78,
+        "day_pnl_usd": 1660365.12,
+        "week_pnl_usd": 23516507.35,
+        "all_time_pnl_usd": 127200178.49,
+        "day_roi_pct": 1.76
       },
       {
         "trader": "0x7fdafde5cfb5465924316eced2d3715494c517d1",
         "display_name": "BobbyBigSize",
-        "account_value_usd": 29105335.01,
-        "day_pnl_usd": -182058.0,
-        "week_pnl_usd": 19396142.96,
-        "all_time_pnl_usd": 206063871.96,
-        "day_roi_pct": -0.46
+        "account_value_usd": 28858340.95,
+        "day_pnl_usd": 398230.21,
+        "week_pnl_usd": 19144132.86,
+        "all_time_pnl_usd": 205816877.9,
+        "day_roi_pct": 1.02
       },
       {
         "trader": "0xdf954bbe619273a56e0cfa90dad8382195dc7d72",
         "display_name": "0xdf954b...",
-        "account_value_usd": 49813552.13,
-        "day_pnl_usd": -167941.0,
-        "week_pnl_usd": 13623301.72,
-        "all_time_pnl_usd": 49456825.98,
-        "day_roi_pct": -0.38
+        "account_value_usd": 50188147.38,
+        "day_pnl_usd": 1035838.91,
+        "week_pnl_usd": 13184036.84,
+        "all_time_pnl_usd": 49818094.63,
+        "day_roi_pct": 2.39
       },
       {
         "trader": "0xfc27136e42af1732ddc9ce2605ea9bff1b959d9d",
         "display_name": "0xfc2713...",
-        "account_value_usd": 39618597.59,
-        "day_pnl_usd": -3075411.11,
-        "week_pnl_usd": 10054533.01,
-        "all_time_pnl_usd": 52237328.43,
-        "day_roi_pct": -7.3
+        "account_value_usd": 39792725.98,
+        "day_pnl_usd": -1787813.3,
+        "week_pnl_usd": 10224153.7,
+        "all_time_pnl_usd": 52411456.82,
+        "day_roi_pct": -4.36
       },
       {
         "trader": "0xfc667adba8d4837586078f4fdcdc29804337ca06",
         "display_name": "0xfc667a...",
-        "account_value_usd": 91381640.93,
-        "day_pnl_usd": 1701135.42,
-        "week_pnl_usd": 9930187.72,
-        "all_time_pnl_usd": 57581775.46,
-        "day_roi_pct": 1.92
+        "account_value_usd": 91147180.09,
+        "day_pnl_usd": 1466900.21,
+        "week_pnl_usd": 9695950.92,
+        "all_time_pnl_usd": 57347314.62,
+        "day_roi_pct": 1.65
       }
     ]
   },
@@ -525,9 +525,8 @@
           "license": "MIT",
           "monetization_gap_score": 95,
           "preapproved_advance_usd": 500,
-          "hosted_royalty_pct": 30,
-          "funded_royalty_pct": 50,
-          "creator_keep_funded_pct": 50,
+          "fork_velocity_ratio": 0.1642,
+          "credit_per_star_usd": 0.9434,
           "claim_path": "bank/index.html#offer-okx__agent-trade-kit"
         },
         {
@@ -541,9 +540,8 @@
           "license": "MIT",
           "monetization_gap_score": 87,
           "preapproved_advance_usd": 25000,
-          "hosted_royalty_pct": 30,
-          "funded_royalty_pct": 50,
-          "creator_keep_funded_pct": 50,
+          "fork_velocity_ratio": 0.1569,
+          "credit_per_star_usd": 0.7132,
           "claim_path": "bank/index.html#offer-github__github-mcp-server"
         },
         {
@@ -557,9 +555,8 @@
           "license": "Apache-2.0",
           "monetization_gap_score": 85,
           "preapproved_advance_usd": 5417,
-          "hosted_royalty_pct": 30,
-          "funded_royalty_pct": 50,
-          "creator_keep_funded_pct": 50,
+          "fork_velocity_ratio": 0.2076,
+          "credit_per_star_usd": 0.9613,
           "claim_path": "bank/index.html#offer-chrisleekr__binance-trading-bot"
         },
         {
@@ -573,9 +570,8 @@
           "license": "MIT",
           "monetization_gap_score": 85,
           "preapproved_advance_usd": 2651,
-          "hosted_royalty_pct": 30,
-          "funded_royalty_pct": 50,
-          "creator_keep_funded_pct": 50,
+          "fork_velocity_ratio": 0.1263,
+          "credit_per_star_usd": 0.8392,
           "claim_path": "bank/index.html#offer-alsk1992__cloddsbot"
         },
         {
@@ -589,9 +585,8 @@
           "license": "MIT",
           "monetization_gap_score": 85,
           "preapproved_advance_usd": 671,
-          "hosted_royalty_pct": 30,
-          "funded_royalty_pct": 50,
-          "creator_keep_funded_pct": 50,
+          "fork_velocity_ratio": 0.2271,
+          "credit_per_star_usd": 0.9897,
           "claim_path": "bank/index.html#offer-galleonlabs__hypergrok-trading-desk"
         },
         {
@@ -605,9 +600,8 @@
           "license": "MIT",
           "monetization_gap_score": 85,
           "preapproved_advance_usd": 753,
-          "hosted_royalty_pct": 30,
-          "funded_royalty_pct": 50,
-          "creator_keep_funded_pct": 50,
+          "fork_velocity_ratio": 0.3135,
+          "credit_per_star_usd": 1.1189,
           "claim_path": "bank/index.html#offer-ryanfrigo__kalshi-ai-trading-bot"
         },
         {
@@ -621,9 +615,8 @@
           "license": "MIT",
           "monetization_gap_score": 77,
           "preapproved_advance_usd": 25000,
-          "hosted_royalty_pct": 30,
-          "funded_royalty_pct": 50,
-          "creator_keep_funded_pct": 50,
+          "fork_velocity_ratio": 0.222,
+          "credit_per_star_usd": 0.2527,
           "claim_path": "bank/index.html#offer-punkpeye__awesome-mcp-servers"
         },
         {
@@ -637,9 +630,8 @@
           "license": "AGPL-3.0",
           "monetization_gap_score": 77,
           "preapproved_advance_usd": 25000,
-          "hosted_royalty_pct": 30,
-          "funded_royalty_pct": 50,
-          "creator_keep_funded_pct": 50,
+          "fork_velocity_ratio": 0.1556,
+          "credit_per_star_usd": 0.2729,
           "claim_path": "bank/index.html#offer-koala73__worldmonitor"
         },
         {
@@ -653,9 +645,8 @@
           "license": "Apache-2.0",
           "monetization_gap_score": 77,
           "preapproved_advance_usd": 25000,
-          "hosted_royalty_pct": 30,
-          "funded_royalty_pct": 50,
-          "creator_keep_funded_pct": 50,
+          "fork_velocity_ratio": 0.0789,
+          "credit_per_star_usd": 0.3061,
           "claim_path": "bank/index.html#offer-headroomlabs-ai__headroom"
         },
         {
@@ -669,9 +660,8 @@
           "license": "Apache-2.0",
           "monetization_gap_score": 77,
           "preapproved_advance_usd": 25000,
-          "hosted_royalty_pct": 30,
-          "funded_royalty_pct": 50,
-          "creator_keep_funded_pct": 50,
+          "fork_velocity_ratio": 0.0874,
+          "credit_per_star_usd": 0.6144,
           "claim_path": "bank/index.html#offer-microsoft__playwright-mcp"
         }
       ]
@@ -685,16 +675,16 @@
     },
     "aave_v3_base_float": {
       "ok": true,
-      "checked_at_utc": "2026-12-07T21:46:06Z",
+      "checked_at_utc": "2026-12-07T21:53:13Z",
       "protocol": "Aave V3 Base Mainnet",
       "pool_address": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
       "asset_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       "wallet": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
       "onchain_wallet_usdc": 0.0,
       "tracked_float_usd": 0.0,
-      "liquidity_rate_ray": "31839705881897158173359235",
-      "supply_apr_pct": 3.184,
-      "supply_apy_pct": 3.2351,
+      "liquidity_rate_ray": "31837829435504019772426811",
+      "supply_apr_pct": 3.1838,
+      "supply_apy_pct": 3.2349,
       "projected_daily_float_yield_usd": 0.0,
       "ready_calldata": {
         "step1_approve_to": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
@@ -703,7 +693,7 @@
         "step2_supply_data": "0x617ba037000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda0291300000000000000000000000000000000000000000000000000000000000f42400000000000000000000000003a12566500467fa34987bb54791e450680aa4d7b0000000000000000000000000000000000000000000000000000000000000000"
       },
       "rpc_receipts": [
-        "b1e1beacc921c985bb6bfd706c0a83cba3f5433776a6430435a9bb63711af12b",
+        "6335674938fb668827447e2acccfcc428b65aace23cc982209e84f4abb1ce639",
         "29e9e2984794042a7b032aaced108b942d1809d049bfe9e0e2be92749d7bbe17"
       ]
     }
@@ -761,7 +751,7 @@
       "source_sha256": "c96cfe209365388a06d083f4d8ab2c1a8684b3e64837daee85e1d313587d672d"
     },
     "factoring_pipeline": {
-      "checked_at_utc": "2026-12-07T21:46:06Z",
+      "checked_at_utc": "2026-12-07T21:53:14Z",
       "batches": [
         {
           "claim_type": "us_customs_duty_drawback_19usc1313",
@@ -807,7 +797,7 @@
       "total_expected_profit_usd": 82700.0
     },
     "governor_dispatch": {
-      "rebalanced_at_utc": "2026-12-07T21:46:06Z",
+      "rebalanced_at_utc": "2026-12-07T21:53:14Z",
       "rule": "80_20_cash_velocity_winner_take_most",
       "treasury_available_usd": 0.0,
       "r0_g00_self_unlock_100usd_ready": false,

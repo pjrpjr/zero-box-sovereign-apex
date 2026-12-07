@@ -1,5 +1,5 @@
 {
-  "rebalanced_at_utc": "2026-12-07T21:46:06Z",
+  "rebalanced_at_utc": "2026-12-07T21:53:14Z",
   "rule": "80_20_cash_velocity_winner_take_most",
   "treasury_available_usd": 0.0,
   "r0_g00_self_unlock_100usd_ready": false,

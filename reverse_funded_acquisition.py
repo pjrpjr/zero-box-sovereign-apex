@@ -63,9 +63,8 @@ def score_preapproved_credit_line(stars: int, forks: int, has_homepage: bool, to
     return {
         "monetization_gap_score": min(100, monetization_fit),
         "preapproved_advance_usd": base_credit,
-        "hosted_royalty_pct": 30,
-        "funded_royalty_pct": 50,
-        "creator_keep_funded_pct": 50,
+        "fork_velocity_ratio": round(forks / max(1, stars), 4),
+        "credit_per_star_usd": round(base_credit / max(1, stars), 4),
     }
 
 
@@ -118,6 +117,11 @@ def scan_unmonetized_high_star_agents(per_query: int = 12) -> Dict[str, Any]:
         "scanned_at_utc": _utc_now(),
         "candidates_count": len(offers),
         "total_preapproved_credit_usd": sum(o["preapproved_advance_usd"] for o in offers[:20]),
+        "bank_royalty_schedule": {
+            "hosted_royalty_pct": 30,
+            "funded_royalty_pct": 50,
+            "creator_keep_funded_pct": 50,
+        },
         "offers": offers[:20],
         "source_receipts": receipts,
     }
