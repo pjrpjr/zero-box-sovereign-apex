@@ -451,6 +451,90 @@ class TestEngine3SpeciesFactory(unittest.TestCase):
         self.assertEqual(ins["chain_id"], 8453)
         self.assertEqual(ins["amount_micros"], 9_000_000)
 
+    def test_zero_cac_viral_share_hooks_and_utm_ref_attribution(self) -> None:
+        bundle = _sample_live_bundle()
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp)
+            # 1. Verify sub-bleed-killer renders 1-click X / Telegram / Copy-Link viral bleed share hooks
+            st_s, _, html_s = handle_species_request("GET", "/app/sub-bleed-killer", state_dir=sdir, live_bundle=bundle)
+            self.assertEqual(st_s, 200)
+            for mk in (
+                "__shareBleed",
+                "__shareViral",
+                "twitter.com/intent/tweet",
+                "t.me/share/url",
+                "?ref=share_",
+                "/api/species/event",
+                "sub-share-x",
+                "sub-share-tg",
+                "sub-share-copy",
+            ):
+                self.assertIn(mk, html_s, f"Missing viral share marker '{mk}' in sub-bleed-killer")
+            self.assertNotIn("B2B", html_s)
+
+            # 2. Verify whale-copy-radar renders 1-click X / Telegram / Copy-Link live 7d PnL whale share hooks
+            st_w, _, html_w = handle_species_request("GET", "/app/whale-copy-radar", state_dir=sdir, live_bundle=bundle)
+            self.assertEqual(st_w, 200)
+            for mk in (
+                "__shareWhale",
+                "__shareViral",
+                "7d PnL",
+                "whale-share-x",
+                "whale-share-tg",
+                "whale-share-copy",
+                "?ref=share_",
+                "/api/species/event",
+            ):
+                self.assertIn(mk, html_w, f"Missing viral share marker '{mk}' in whale-copy-radar")
+            self.assertNotIn("B2B", html_w)
+
+            # 3. Verify POST /api/species/event records ?ref=<channel> attribution into species_roas.sqlite3
+            st_ev1, _, body_ev1 = handle_species_request(
+                "POST",
+                "/api/species/event",
+                body={
+                    "slug": "sub-bleed-killer",
+                    "event_type": "click",
+                    "amount_micros": 0,
+                    "source_channel": "ref_share_x",
+                    "external_ref": "https://zerobox.fastmesh.dev/app/sub-bleed-killer?ref=share_x",
+                },
+                state_dir=sdir,
+            )
+            self.assertEqual(st_ev1, 200)
+            self.assertEqual(body_ev1["clicks"], 1)
+
+            st_ev2, _, body_ev2 = handle_species_request(
+                "POST",
+                "/api/species/event",
+                body={
+                    "slug": "whale-copy-radar",
+                    "event_type": "click",
+                    "amount_micros": 0,
+                    "source_channel": "share_tg",
+                    "external_ref": "https://zerobox.fastmesh.dev/app/whale-copy-radar?ref=share_tg",
+                },
+                state_dir=sdir,
+            )
+            self.assertEqual(st_ev2, 200)
+            self.assertEqual(body_ev2["clicks"], 1)
+
+            import sqlite3
+            conn = sqlite3.connect(str(sdir / "species_roas.sqlite3"))
+            try:
+                rows = conn.execute(
+                    "SELECT slug, event_type, source_channel, external_ref FROM attribution_events ORDER BY id ASC"
+                ).fetchall()
+            finally:
+                conn.close()
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0][0], "sub-bleed-killer")
+            self.assertEqual(rows[0][2], "ref_share_x")
+            self.assertIn("?ref=share_x", rows[0][3])
+            self.assertEqual(rows[1][0], "whale-copy-radar")
+            self.assertEqual(rows[1][2], "share_tg")
+            self.assertIn("?ref=share_tg", rows[1][3])
+
 
 if __name__ == "__main__":
     unittest.main()

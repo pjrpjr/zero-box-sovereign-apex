@@ -28,7 +28,7 @@ CARD_ROOT = Path(__file__).resolve().parents[2]
 if str(CARD_ROOT) not in sys.path:
     sys.path.insert(0, str(CARD_ROOT))
 
-from net_pipe import fetch_json_with_receipt
+from net_pipe import fetch_url_with_receipt
 from roas_compounder_50lang import (
     DEFAULT_ROAS_DB,
     FIFTY_GLOBAL_LOCALES,
@@ -331,25 +331,32 @@ def submit_species_indexnow(
     parsed = urllib.parse.urlparse(public_base_url)
     host = parsed.hostname or "zerobox.fastmesh.dev"
     key_loc = f"{public_base_url.rstrip('/')}/{indexnow_key}.txt"
+    url_list = [str(u) for u in urls[:100]]
     payload = {
         "host": host,
         "key": indexnow_key,
         "keyLocation": key_loc,
-        "urlList": [str(u) for u in urls[:100]],
+        "urlList": url_list,
     }
     try:
-        rec = fetch_json_with_receipt(
+        body_bytes = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        rec = fetch_url_with_receipt(
             "https://api.indexnow.org/indexnow",
             method="POST",
-            json_body=payload,
-            timeout_s=15,
+            headers={"Content-Type": "application/json; charset=utf-8"},
+            body=body_bytes,
+            timeout_s=20,
         )
-        return {"ok": True, "submitted": len(payload["urlList"]), "http_status": rec["http_status"]}
+        status = int(rec["http_status"])
+        return {
+            "ok": status in (200, 202),
+            "submitted": len(url_list) if status in (200, 202) else 0,
+            "http_status": status,
+            "transport": rec.get("transport"),
+            "raw_http_sha256": rec.get("raw_http_sha256"),
+        }
     except Exception as exc:
-        # IndexNow returns empty body 200/202 which fetch_json rejects as non-JSON; fall back cleanly
-        if "http_status_200" in str(exc) or "http_status_202" in str(exc) or "body_too_short" in str(exc):
-            return {"ok": True, "submitted": len(payload["urlList"]), "note": "accepted_empty_body"}
-        return {"ok": False, "submitted": 0, "error": str(exc)[:200]}
+        return {"ok": False, "submitted": 0, "http_status": 0, "error": str(exc)[:200]}
 
 
 def handle_checkout_request(
