@@ -11,6 +11,7 @@ engines/*/state/*.sqlite3-wal
 engines/*/state/*.sqlite3-shm
 engines/*/state/*.log
 engines/engine4_bank/state/outreach_queue.json
+engines/engine4_bank/state/outreach_ledger.json
 engines/engine4_bank/state/outreach_sent_ledger.json
 engines/engine4_bank/state/outreach_receipts*.json
 .env

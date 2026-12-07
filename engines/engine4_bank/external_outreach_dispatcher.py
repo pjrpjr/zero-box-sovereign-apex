@@ -45,6 +45,7 @@ from sandbox_underwriter import (
 )
 
 DEFAULT_VAULT_DB = Path.home() / ".causal-store-v2" / "register_anything_vault.db"
+DEFAULT_AGENTMAIL_SEND_KEY_FILE = Path.home() / ".causal-store-v2" / "agentmail_send_key"
 DEFAULT_OUTREACH_QUEUE_PATH = ENGINE_DIR / "state" / "outreach_queue.json"
 DEFAULT_OUTREACH_LEDGER_PATH = ENGINE_DIR / "state" / "outreach_ledger.json"
 DEFAULT_MCP_MANIFEST_PATH = ENGINE_DIR / "state" / "mcp_directory_manifest.json"
@@ -79,12 +80,27 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _load_vault_keys_in_memory(vault_path: Path = DEFAULT_VAULT_DB) -> Dict[str, Dict[str, Any]]:
+def _load_vault_keys_in_memory(
+    vault_path: Path = DEFAULT_VAULT_DB,
+    send_key_path: Path = DEFAULT_AGENTMAIL_SEND_KEY_FILE,
+) -> Dict[str, Dict[str, Any]]:
     """Read AgentMail / Resend keys strictly read-only in memory. NEVER return raw keys externally."""
+    env_am = (os.environ.get("RA_AGENTMAIL_SEND_API_KEY") or os.environ.get("RA_AGENTMAIL_API_KEY") or "").strip()
     out: Dict[str, Dict[str, Any]] = {
-        "agentmail": {"key": os.environ.get("RA_AGENTMAIL_API_KEY", "").strip(), "email": AGENTMAIL_DEFAULT_INBOX, "source": "env" if os.environ.get("RA_AGENTMAIL_API_KEY") else ""},
+        "agentmail": {"key": env_am, "email": AGENTMAIL_DEFAULT_INBOX, "source": "env" if env_am else ""},
         "resend": {"key": os.environ.get("RESEND_API_KEY", "").strip(), "email": "", "source": "env" if os.environ.get("RESEND_API_KEY") else ""},
     }
+    if not out["agentmail"]["key"] and send_key_path.is_file():
+        try:
+            raw_k = send_key_path.read_text(encoding="utf-8").strip()
+            if raw_k.startswith("{"):
+                parsed_k = json.loads(raw_k)
+                raw_k = str(parsed_k.get("api_key") or parsed_k.get("key") or "").strip()
+            if raw_k:
+                out["agentmail"]["key"] = raw_k
+                out["agentmail"]["source"] = "agentmail_send_key_file"
+        except (OSError, ValueError):
+            pass
     if not vault_path.is_file():
         return out
     try:
@@ -177,11 +193,19 @@ def is_valid_public_contact_email(email: str) -> bool:
     return not any(bad in e for bad in _DISALLOWED_EMAIL_SUBSTRINGS)
 
 
-def discover_public_repo_contact(repo_full_name: str, owner_login: str) -> Optional[Dict[str, Any]]:
-    """Inspect public GitHub user profile and recent public commits for an opted-in public maintainer email."""
+def discover_public_repo_contact(
+    repo_full_name: str,
+    owner_login: str,
+    *,
+    owner_type: str = "User",
+) -> Optional[Dict[str, Any]]:
+    """Inspect public GitHub owner profile and owner-authored commits for a verified maintainer email.
+
+    Strictly avoids falling back to unrelated external PR contributors.
+    """
     hdrs = _github_headers()
 
-    # 1. Public GitHub profile email
+    # 1. Direct repository owner public GitHub profile email
     try:
         u_rec = fetch_json_with_receipt(
             f"https://api.github.com/users/{quote(owner_login)}",
@@ -193,50 +217,77 @@ def discover_public_repo_contact(repo_full_name: str, owner_login: str) -> Optio
         if is_valid_public_contact_email(profile_email):
             return {
                 "email": profile_email,
-                "name": str(u_obj.get("name") or owner_login),
+                "name": str(u_obj.get("name") or owner_login).strip(),
                 "login": owner_login,
+                "owner_verified": True,
                 "source": "github_public_profile",
                 "provenance_sha256": u_rec["raw_http_sha256"],
             }
     except Exception:
         pass
 
-    # 2. Public repository recent commits (authored by owner or primary maintainer)
+    # 2. Direct owner-authored public commits (`commits?author=<owner_login>`)
     try:
         c_rec = fetch_json_with_receipt(
-            f"https://api.github.com/repos/{repo_full_name}/commits?per_page=15",
+            f"https://api.github.com/repos/{repo_full_name}/commits?author={quote(owner_login)}&per_page=10",
             headers=hdrs,
             timeout_s=15,
         )
         commits = c_rec["json"] if isinstance(c_rec["json"], list) else []
-        owner_lower = owner_login.lower()
-        fallback_contact: Optional[Dict[str, Any]] = None
         for cm in commits:
             if not isinstance(cm, dict):
                 continue
             commit_info = cm.get("commit") or {}
             author = commit_info.get("author") or {}
             gh_author = cm.get("author") or {}
-            email = str(author.get("email") or "").strip()
-            name = str(author.get("name") or gh_author.get("login") or owner_login).strip()
             login = str(gh_author.get("login") or "").strip()
-            if not is_valid_public_contact_email(email):
+            if login and login.lower() != owner_login.lower():
                 continue
-            rec_contact = {
-                "email": email,
-                "name": name,
-                "login": login or owner_login,
-                "source": "github_public_commit",
-                "commit_sha": str(cm.get("sha") or "")[:12],
-                "provenance_sha256": c_rec["raw_http_sha256"],
-            }
-            if login.lower() == owner_lower:
-                return rec_contact
-            if fallback_contact is None:
-                fallback_contact = rec_contact
-        return fallback_contact
+            email = str(author.get("email") or "").strip()
+            name = str(author.get("name") or owner_login).strip()
+            if is_valid_public_contact_email(email):
+                return {
+                    "email": email,
+                    "name": name,
+                    "login": owner_login,
+                    "owner_verified": True,
+                    "source": "github_owner_commit",
+                    "commit_sha": str(cm.get("sha") or "")[:12],
+                    "provenance_sha256": c_rec["raw_http_sha256"],
+                }
     except Exception:
-        return None
+        pass
+
+    # 3. Organization repos: require top core maintainer matching org slug/domain
+    if str(owner_type).strip().lower() == "organization":
+        org_stem = owner_login.lower().replace("-org", "").replace("_org", "")
+        try:
+            ct_rec = fetch_json_with_receipt(
+                f"https://api.github.com/repos/{repo_full_name}/commits?per_page=15",
+                headers=hdrs,
+                timeout_s=15,
+            )
+            commits = ct_rec["json"] if isinstance(ct_rec["json"], list) else []
+            for cm in commits:
+                if not isinstance(cm, dict):
+                    continue
+                author = (cm.get("commit") or {}).get("author") or {}
+                email = str(author.get("email") or "").strip()
+                domain_part = email.split("@", 1)[1].lower() if "@" in email else ""
+                if is_valid_public_contact_email(email) and org_stem and org_stem in domain_part:
+                    return {
+                        "email": email,
+                        "name": str(author.get("name") or owner_login).strip(),
+                        "login": str(((cm.get("author") or {}).get("login")) or owner_login),
+                        "owner_verified": True,
+                        "source": "github_org_domain_commit",
+                        "commit_sha": str(cm.get("sha") or "")[:12],
+                        "provenance_sha256": ct_rec["raw_http_sha256"],
+                    }
+        except Exception:
+            pass
+
+    return None
 
 
 def build_personalized_claim_offer(
@@ -340,7 +391,7 @@ def prepare_outreach_and_directory_payloads(
     for off in offers[: max(1, int(max_candidates_to_probe))]:
         repo = str(off.get("repo") or "")
         owner = str(off.get("owner_login") or (repo.split("/")[0] if "/" in repo else ""))
-        contact = discover_public_repo_contact(repo, owner)
+        contact = discover_public_repo_contact(repo, owner, owner_type=str(off.get("owner_type") or "User"))
         probed_repos.append({
             "repo": repo,
             "slug": off.get("slug"),
@@ -738,7 +789,7 @@ def execute_live_outreach_batch(
         "emails_delivered": sum(1 for r in sent_results if r.get("ok")),
         "sent_results": sent_results,
         "skipped": skipped,
-        "ledger_path": str(ledger_path),
+        "ledger_path": ledger_path.name,
     }
 
 
