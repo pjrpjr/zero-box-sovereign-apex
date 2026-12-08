@@ -36,6 +36,7 @@ from net_pipe import fetch_json_with_receipt, json_rpc_call
 from roas_compounder_50lang import DEFAULT_ROAS_DB, ensure_species_registered, record_attribution_event
 
 PUBLIC_BASE_URL = os.environ.get("APEX_PUBLIC_BASE_URL", "https://zerobox.fastmesh.dev").rstrip("/")
+CREEM_DIRECT_API_BASE = os.environ.get("CREEM_DIRECT_API_BASE", "https://api.creem.io").rstrip("/")
 CREEM_CHECKOUT_API = os.environ.get(
     "CREEM_CHECKOUT_API",
     "https://bazaar.fastmesh.dev/api/wallet/creem/checkout",
@@ -45,18 +46,68 @@ BASE_CHAIN_ID = 8453
 BASE_USDC_CONTRACT = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 BASE_PAY_TO = "0x3A12566500467fa34987BB54791E450680Aa4d7B"
 ERC20_TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+CREEM_SKU_CATALOG_PATH = Path(__file__).resolve().parent / "creem_sku_catalog.json"
 
-# Exact live Creem product IDs (verified live in production)
+# Dedicated Zero-Box 100% ONE-TIME Creem product IDs (verified live in production; zero recurring SKUs)
 CREEM_LIVE_PRODUCT_IDS: Dict[int, str] = {
-    9: "prod_dSJzhskuczwmXFNUQrBcj",
-    19: "prod_5YTmBS1AJVStf0nTYjKaP2",
-    49: "prod_6A983quhQWiEb8d2R163H0",
-    79: "prod_4TXd1wGn4p1yOlHy9YEfqe",
-    199: "prod_N8uVpvCs1AFkXfw2rWkeZ",
-    249: "prod_3eyoWKwE8jQm6LHceGFjKn",
+    9: "prod_3665NE2okUH6rkDTn0mUTH",
+    19: "prod_6QBeW1OKpeivBZbpHYfu7A",
+    49: "prod_18PoBnr4jLzalZV9gFe3RX",
+    249: "prod_7lWpJvc8UV6lsD9F2d54Ep",
+    1495: "prod_6B8Zr9xwGi9FuVs2cXtUXp",
+    2500: "prod_3NDlmm6XuWvgrSF8TeJLJz",
+    4950: "prod_120wg1X9G82DgGdGs4oZ38",
 }
 
 ALLOWED_SPECIES_TIERS_USD = (9, 19, 49)
+
+
+def _load_sku_catalog() -> Dict[str, Any]:
+    try:
+        if CREEM_SKU_CATALOG_PATH.is_file():
+            return json.loads(CREEM_SKU_CATALOG_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def resolve_creem_product(slug: str, tier_usd: int) -> Dict[str, Any]:
+    """Resolve dedicated one-time Creem product metadata for (slug, tier_usd)."""
+    cat = _load_sku_catalog()
+    by_slug = cat.get("by_slug_tier") if isinstance(cat.get("by_slug_tier"), dict) else {}
+    by_def = cat.get("by_tier_default") if isinstance(cat.get("by_tier_default"), dict) else {}
+    tkey = str(int(tier_usd))
+    entry = None
+    if slug and isinstance(by_slug.get(slug), dict) and isinstance(by_slug[slug].get(tkey), dict):
+        entry = by_slug[slug][tkey]
+    elif isinstance(by_def.get(tkey), dict):
+        entry = by_def[tkey]
+    if isinstance(entry, dict) and entry.get("product_id"):
+        return dict(entry)
+    pid = CREEM_LIVE_PRODUCT_IDS.get(int(tier_usd)) or CREEM_LIVE_PRODUCT_IDS[9]
+    return {
+        "product_id": pid,
+        "name": f"Zero-Box One-Time Pass (${int(tier_usd)})",
+        "price_usd": int(tier_usd),
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": f"https://www.creem.io/product/{pid}",
+    }
+
+
+def _load_creem_api_key() -> str:
+    env_val = os.environ.get("CREEM_API_KEY", "").strip()
+    if env_val:
+        return env_val
+    for path in (
+        Path("/etc/fastmesh/zerobox_creem_live.env"),
+        Path("/etc/fastmesh/.env"),
+        Path.home() / ".causal-store-v2" / "creem_bazaar_live.env",
+    ):
+        val = _read_env_file_key(path, "CREEM_API_KEY")
+        if val:
+            return val
+    return ""
 
 
 def _utc_now() -> str:
@@ -296,42 +347,51 @@ def create_live_checkout(
     creem_mode = "live"
     creem_error = ""
 
+    sku_info = resolve_creem_product(slug, tier)
+    prod_id = str(sku_info["product_id"])
+
     if rail_clean == "creem":
-        tok = _load_buyer_key()
-        if tok:
+        creem_key = _load_creem_api_key()
+        if creem_key:
             try:
                 rec = fetch_json_with_receipt(
-                    CREEM_CHECKOUT_API,
+                    f"{CREEM_DIRECT_API_BASE}/v1/checkouts",
                     method="POST",
                     headers={
-                        "Authorization": f"Bearer {tok}",
+                        "x-api-key": creem_key,
                         "Accept": "application/json",
                         "Content-Type": "application/json",
+                        "User-Agent": "ZeroBoxCreem/2.0",
                     },
                     json_body={
-                        "amount_usd": tier,
+                        "product_id": prod_id,
+                        "request_id": order_id,
                         "success_url": success_url,
-                        "cancel_url": cancel_url,
+                        "metadata": {
+                            "order_id": order_id,
+                            "slug": slug,
+                            "tier_usd": str(tier),
+                            "source_channel": source_channel,
+                            "billing_type": "onetime",
+                        },
                     },
                     timeout_s=20,
                 )
                 resp = rec["json"] if isinstance(rec["json"], dict) else {}
                 live_url = str(resp.get("checkout_url") or "").strip()
-                if resp.get("ok") and live_url.startswith("https://"):
+                if live_url.startswith("https://"):
                     checkout_url = live_url
-                    provider_checkout_id = str(resp.get("checkout_id") or "")
-                    provider_topup_id = str(resp.get("topup_id") or "")
-                    session_source = str(resp.get("session_source") or "creem_api")
+                    provider_checkout_id = str(resp.get("id") or "")
+                    session_source = "creem_direct_onetime_api"
                     creem_mode = str(resp.get("mode") or "live")
                 else:
-                    creem_error = str(resp.get("error") or "creem_checkout_url_missing")
+                    creem_error = str(resp.get("message") or resp.get("error") or "creem_direct_checkout_url_missing")
             except Exception as exc:
                 creem_error = str(exc)[:200]
 
         if not checkout_url:
-            prod_id = CREEM_LIVE_PRODUCT_IDS[tier]
             checkout_url = f"https://www.creem.io/product/{prod_id}"
-            session_source = "creem_live_product_fallback"
+            session_source = "creem_onetime_product_link"
 
     usdc_info = build_base_usdc_payment_instructions(order_id=order_id, slug=slug, tier_usd=tier)
 
@@ -376,7 +436,9 @@ def create_live_checkout(
         "checkout_id": provider_checkout_id,
         "topup_id": provider_topup_id,
         "checkout_url": checkout_url,
-        "product_id": CREEM_LIVE_PRODUCT_IDS[tier],
+        "product_id": prod_id,
+        "product_name": sku_info.get("name"),
+        "billing_type": "onetime",
         "success_url": success_url,
         "cancel_url": cancel_url,
         "base_usdc": usdc_info,
@@ -761,20 +823,57 @@ def check_order_status(
         conn.close()
     if not row:
         return {"ok": False, "error": "order_not_found"}
+    order_id_db, slug_db, tier_db, amt_micros_db, rail_db, status_db, chk_id_db, chk_url_db, tok_db, settled_db = row
+
+    # Live Creem reconciliation fallback: eliminates post-payment unlock lockout if webhook trails redirect
+    if status_db != "PAID" and rail_db == "creem" and chk_id_db and chk_id_db.startswith("ch_"):
+        creem_key = _load_creem_api_key()
+        if creem_key:
+            try:
+                rec = fetch_json_with_receipt(
+                    f"{CREEM_DIRECT_API_BASE}/v1/checkouts?checkout_id={urllib.parse.quote(chk_id_db, safe='')}",
+                    method="GET",
+                    headers={
+                        "x-api-key": creem_key,
+                        "Accept": "application/json",
+                        "User-Agent": "ZeroBoxCreem/2.0",
+                    },
+                    timeout_s=10,
+                )
+                cobj = rec["json"] if isinstance(rec["json"], dict) else {}
+                cstatus = str(cobj.get("status") or "").lower()
+                ostatus = str((cobj.get("order") or {}).get("status") or "").lower() if isinstance(cobj.get("order"), dict) else ""
+                if cstatus == "completed" or ostatus == "paid":
+                    settled = _settle_order_and_issue_token(
+                        order_id=order_id_db,
+                        slug=slug_db,
+                        tier_usd=int(tier_db),
+                        amount_micros=int(amt_micros_db),
+                        rail="creem",
+                        tx_hash=chk_id_db,
+                        source_channel="creem_live_reconciled",
+                        db_path=db_path,
+                    )
+                    status_db = "PAID"
+                    tok_db = str(settled.get("unlock_token") or "")
+                    settled_db = _utc_now()
+            except Exception:
+                pass
+
     out = {
         "ok": True,
-        "order_id": row[0],
-        "slug": row[1],
-        "tier_usd": int(row[2]),
-        "amount_micros": int(row[3]),
-        "rail": row[4],
-        "status": row[5],
-        "checkout_id": row[6],
-        "checkout_url": row[7],
-        "settled_at_utc": row[9],
+        "order_id": order_id_db,
+        "slug": slug_db,
+        "tier_usd": int(tier_db),
+        "amount_micros": int(amt_micros_db),
+        "rail": rail_db,
+        "status": status_db,
+        "checkout_id": chk_id_db,
+        "checkout_url": chk_url_db,
+        "settled_at_utc": settled_db,
     }
-    if row[5] == "PAID" and row[8]:
-        out["unlock_token"] = row[8]
+    if status_db == "PAID" and tok_db:
+        out["unlock_token"] = tok_db
     return out
 
 

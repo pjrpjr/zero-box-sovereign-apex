@@ -1,0 +1,317 @@
+{
+  "schema_version": "zerobox-creem-onetime/1.0",
+  "by_slug_tier": {
+    "ai-glow-remix": {
+      "9": {
+        "product_id": "prod_4xQEhwpAKuMvxko0Bo3Vpf",
+        "name": "AI Glow Studio — 4K Unwatermarked Portrait Pack (One-Time)",
+        "price_usd": 9,
+        "price_cents": 900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_4xQEhwpAKuMvxko0Bo3Vpf"
+      },
+      "19": {
+        "product_id": "prod_2igRCI1NhykkuZPjlDOpmY",
+        "name": "AI Glow Studio — Creator 25-Look HD Bundle (One-Time)",
+        "price_usd": 19,
+        "price_cents": 1900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_2igRCI1NhykkuZPjlDOpmY"
+      },
+      "49": {
+        "product_id": "prod_1c4fD1WUcLtbYzXoYj0DN3",
+        "name": "AI Glow Studio — Lifetime Studio Pass (One-Time)",
+        "price_usd": 49,
+        "price_cents": 4900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_1c4fD1WUcLtbYzXoYj0DN3"
+      }
+    },
+    "sub-bleed-killer": {
+      "9": {
+        "product_id": "prod_5JoFlHCuj8joNsvb3cbImz",
+        "name": "Sub-Bleed Killer — Refund & Cancellation Letter Pack (One-Time)",
+        "price_usd": 9,
+        "price_cents": 900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_5JoFlHCuj8joNsvb3cbImz"
+      },
+      "19": {
+        "product_id": "prod_4Wzdg9DRwFThnExGjtiKkV",
+        "name": "Sub-Bleed Killer — Multi-Card Audit & Dispute Kit (One-Time)",
+        "price_usd": 19,
+        "price_cents": 1900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_4Wzdg9DRwFThnExGjtiKkV"
+      },
+      "49": {
+        "product_id": "prod_2zSKXQfVARuSBpCIxzuVk0",
+        "name": "Sub-Bleed Killer — Annual Shield & Unlimited Letters (One-Time)",
+        "price_usd": 49,
+        "price_cents": 4900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_2zSKXQfVARuSBpCIxzuVk0"
+      }
+    },
+    "whale-copy-radar": {
+      "9": {
+        "product_id": "prod_2aBBwfFYcB74jd1XBHnEKE",
+        "name": "Whale Copy Radar — 7-Day Live Smart-Money Feed Pass (One-Time)",
+        "price_usd": 9,
+        "price_cents": 900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_2aBBwfFYcB74jd1XBHnEKE"
+      },
+      "19": {
+        "product_id": "prod_E71zb9a37e90TY0Kg3G3h",
+        "name": "Whale Copy Radar — 30-Day Real-Time Whale Alert Pass (One-Time)",
+        "price_usd": 19,
+        "price_cents": 1900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_E71zb9a37e90TY0Kg3G3h"
+      },
+      "49": {
+        "product_id": "prod_2yGX0tnUYluNF4xhRjysBm",
+        "name": "Whale Copy Radar — 90-Day Pro Desk & Webhook Feed (One-Time)",
+        "price_usd": 49,
+        "price_cents": 4900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_2yGX0tnUYluNF4xhRjysBm"
+      }
+    },
+    "twist-drama-unlock": {
+      "9": {
+        "product_id": "prod_1r9oPmCjXo7g2kFYoGIdoq",
+        "name": "TwistFate Drama — Full Season & Alternate Ending Pack (One-Time)",
+        "price_usd": 9,
+        "price_cents": 900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_1r9oPmCjXo7g2kFYoGIdoq"
+      },
+      "19": {
+        "product_id": "prod_7SiKgAbN0EYqdD8Gy0cJXX",
+        "name": "TwistFate Drama — Unlimited Custom Endings Pass (One-Time)",
+        "price_usd": 19,
+        "price_cents": 1900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_7SiKgAbN0EYqdD8Gy0cJXX"
+      },
+      "49": {
+        "product_id": "prod_4ogwMVfRVI4p0OxthuntAw",
+        "name": "TwistFate Drama — All-Seasons VIP Library Pass (One-Time)",
+        "price_usd": 49,
+        "price_cents": 4900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_4ogwMVfRVI4p0OxthuntAw"
+      }
+    },
+    "yield-card-arb": {
+      "9": {
+        "product_id": "prod_5qTzxAs98RZ0piNIB8g7MF",
+        "name": "Yield Card Arb — Live Spread Sheet & Calculator Pack (One-Time)",
+        "price_usd": 9,
+        "price_cents": 900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_5qTzxAs98RZ0piNIB8g7MF"
+      },
+      "19": {
+        "product_id": "prod_7k3fyFNWwGQZYD3C9Udl8m",
+        "name": "Yield Card Arb — Multi-Chain Strategy Bundle (One-Time)",
+        "price_usd": 19,
+        "price_cents": 1900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_7k3fyFNWwGQZYD3C9Udl8m"
+      },
+      "49": {
+        "product_id": "prod_bTH5TAom0z09oFHUKQ3w9",
+        "name": "Yield Card Arb — Lifetime Live Spread & Updates Pass (One-Time)",
+        "price_usd": 49,
+        "price_cents": 4900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_bTH5TAom0z09oFHUKQ3w9"
+      }
+    },
+    "pulse-arena-pool": {
+      "9": {
+        "product_id": "prod_2RBtcg6yMEu5BBox1HFJXm",
+        "name": "Pulse Arena — Live Odds Divergence & Sharp Flow Pack (One-Time)",
+        "price_usd": 9,
+        "price_cents": 900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_2RBtcg6yMEu5BBox1HFJXm"
+      },
+      "19": {
+        "product_id": "prod_3dKfP3fyCGtEkcSLBBoBaE",
+        "name": "Pulse Arena — 30-Day Prediction Market Signals Pass (One-Time)",
+        "price_usd": 19,
+        "price_cents": 1900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_3dKfP3fyCGtEkcSLBBoBaE"
+      },
+      "49": {
+        "product_id": "prod_3YFubdsvycttYPy7FYe1Dy",
+        "name": "Pulse Arena — Pro Multi-Venue Signals Bundle (One-Time)",
+        "price_usd": 49,
+        "price_cents": 4900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_3YFubdsvycttYPy7FYe1Dy"
+      }
+    },
+    "bank-hosted": {
+      "9": {
+        "product_id": "prod_3665NE2okUH6rkDTn0mUTH",
+        "name": "Zero-Box Hosted OSS API — 1,000 Live Requests Pack (One-Time)",
+        "price_usd": 9,
+        "price_cents": 900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_3665NE2okUH6rkDTn0mUTH"
+      },
+      "19": {
+        "product_id": "prod_6QBeW1OKpeivBZbpHYfu7A",
+        "name": "Zero-Box Hosted OSS API — 3,000 Live Requests Pack (One-Time)",
+        "price_usd": 19,
+        "price_cents": 1900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_6QBeW1OKpeivBZbpHYfu7A"
+      },
+      "49": {
+        "product_id": "prod_18PoBnr4jLzalZV9gFe3RX",
+        "name": "Zero-Box Hosted OSS API — 10,000 Live Requests Pack (One-Time)",
+        "price_usd": 49,
+        "price_cents": 4900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_18PoBnr4jLzalZV9gFe3RX"
+      }
+    },
+    "precog-pro": {
+      "249": {
+        "product_id": "prod_7lWpJvc8UV6lsD9F2d54Ep",
+        "name": "Zero-Box Precog — SEC Z3 Symbolic Anomaly Dossier & Repro Pack ($249 One-Time)",
+        "price_usd": 249,
+        "price_cents": 24900,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_7lWpJvc8UV6lsD9F2d54Ep"
+      }
+    },
+    "precog-institutional": {
+      "1495": {
+        "product_id": "prod_6B8Zr9xwGi9FuVs2cXtUXp",
+        "name": "Zero-Box Precog — Institutional 14,656-Issuer Z3 Forensic Vault ($1,495 One-Time)",
+        "price_usd": 1495,
+        "price_cents": 149500,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_6B8Zr9xwGi9FuVs2cXtUXp"
+      }
+    },
+    "institutional-underwriting": {
+      "2500": {
+        "product_id": "prod_3NDlmm6XuWvgrSF8TeJLJz",
+        "name": "Zero-Box Institutional — Exclusive Z3 SEC Anomaly & Federal Receivables Pack ($2,500 One-Time)",
+        "price_usd": 2500,
+        "price_cents": 250000,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_3NDlmm6XuWvgrSF8TeJLJz"
+      }
+    },
+    "institutional-embargo": {
+      "4950": {
+        "product_id": "prod_120wg1X9G82DgGdGs4oZ38",
+        "name": "Zero-Box Institutional — 30-Day Exclusive Embargo Buyout & Live API Seat ($4,950 One-Time)",
+        "price_usd": 4950,
+        "price_cents": 495000,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "product_url": "https://www.creem.io/product/prod_120wg1X9G82DgGdGs4oZ38"
+      }
+    }
+  },
+  "by_tier_default": {
+    "9": {
+      "product_id": "prod_3665NE2okUH6rkDTn0mUTH",
+      "name": "Zero-Box Hosted OSS API — 1,000 Live Requests Pack (One-Time)",
+      "price_usd": 9,
+      "price_cents": 900,
+      "billing_type": "onetime",
+      "billing_period": "once",
+      "product_url": "https://www.creem.io/product/prod_3665NE2okUH6rkDTn0mUTH"
+    },
+    "19": {
+      "product_id": "prod_6QBeW1OKpeivBZbpHYfu7A",
+      "name": "Zero-Box Hosted OSS API — 3,000 Live Requests Pack (One-Time)",
+      "price_usd": 19,
+      "price_cents": 1900,
+      "billing_type": "onetime",
+      "billing_period": "once",
+      "product_url": "https://www.creem.io/product/prod_6QBeW1OKpeivBZbpHYfu7A"
+    },
+    "49": {
+      "product_id": "prod_18PoBnr4jLzalZV9gFe3RX",
+      "name": "Zero-Box Hosted OSS API — 10,000 Live Requests Pack (One-Time)",
+      "price_usd": 49,
+      "price_cents": 4900,
+      "billing_type": "onetime",
+      "billing_period": "once",
+      "product_url": "https://www.creem.io/product/prod_18PoBnr4jLzalZV9gFe3RX"
+    },
+    "249": {
+      "product_id": "prod_7lWpJvc8UV6lsD9F2d54Ep",
+      "name": "Zero-Box Precog — SEC Z3 Symbolic Anomaly Dossier & Repro Pack ($249 One-Time)",
+      "price_usd": 249,
+      "price_cents": 24900,
+      "billing_type": "onetime",
+      "billing_period": "once",
+      "product_url": "https://www.creem.io/product/prod_7lWpJvc8UV6lsD9F2d54Ep"
+    },
+    "1495": {
+      "product_id": "prod_6B8Zr9xwGi9FuVs2cXtUXp",
+      "name": "Zero-Box Precog — Institutional 14,656-Issuer Z3 Forensic Vault ($1,495 One-Time)",
+      "price_usd": 1495,
+      "price_cents": 149500,
+      "billing_type": "onetime",
+      "billing_period": "once",
+      "product_url": "https://www.creem.io/product/prod_6B8Zr9xwGi9FuVs2cXtUXp"
+    },
+    "2500": {
+      "product_id": "prod_3NDlmm6XuWvgrSF8TeJLJz",
+      "name": "Zero-Box Institutional — Exclusive Z3 SEC Anomaly & Federal Receivables Pack ($2,500 One-Time)",
+      "price_usd": 2500,
+      "price_cents": 250000,
+      "billing_type": "onetime",
+      "billing_period": "once",
+      "product_url": "https://www.creem.io/product/prod_3NDlmm6XuWvgrSF8TeJLJz"
+    },
+    "4950": {
+      "product_id": "prod_120wg1X9G82DgGdGs4oZ38",
+      "name": "Zero-Box Institutional — 30-Day Exclusive Embargo Buyout & Live API Seat ($4,950 One-Time)",
+      "price_usd": 4950,
+      "price_cents": 495000,
+      "billing_type": "onetime",
+      "billing_period": "once",
+      "product_url": "https://www.creem.io/product/prod_120wg1X9G82DgGdGs4oZ38"
+    }
+  }
+}

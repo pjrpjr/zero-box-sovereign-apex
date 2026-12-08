@@ -71,17 +71,20 @@ DEFAULT_BANK_DB = CARD_ROOT / "state" / "agent_capital_bank.sqlite3"
 DEFAULT_SNAPSHOT_PATH = CARD_ROOT / "state" / "apex_snapshot.json"
 GENESIS_HASH = hashlib.sha256(b"ZERO_BOX_AGENT_CAPITAL_BANK_V1").hexdigest()
 
+CREEM_DIRECT_API_BASE = os.environ.get("CREEM_DIRECT_API_BASE", "https://api.creem.io").rstrip("/")
 CREEM_CHECKOUT_ENDPOINT = os.environ.get(
     "BAZAAR_CREEM_CHECKOUT_URL",
     "https://bazaar.fastmesh.dev/api/wallet/creem/checkout",
 )
+# Dedicated Zero-Box 100% ONE-TIME Creem product IDs (verified live; zero recurring SKUs)
 CREEM_PRODUCT_IDS: Dict[int, str] = {
-    9: "prod_dSJzhskuczwmXFNUQrBcj",
-    19: "prod_5YTmBS1AJVStf0nTYjKaP2",
-    49: "prod_6A983quhQWiEb8d2R163H0",
-    79: "prod_4TXd1wGn4p1yOlHy9YEfqe",
-    199: "prod_N8uVpvCs1AFkXfw2rWkeZ",
-    249: "prod_3eyoWKwE8jQm6LHceGFjKn",
+    9: "prod_3665NE2okUH6rkDTn0mUTH",
+    19: "prod_6QBeW1OKpeivBZbpHYfu7A",
+    49: "prod_18PoBnr4jLzalZV9gFe3RX",
+    249: "prod_7lWpJvc8UV6lsD9F2d54Ep",
+    1495: "prod_6B8Zr9xwGi9FuVs2cXtUXp",
+    2500: "prod_3NDlmm6XuWvgrSF8TeJLJz",
+    4950: "prod_120wg1X9G82DgGdGs4oZ38",
 }
 ALLOWED_CREEM_AMOUNTS = tuple(sorted(CREEM_PRODUCT_IDS.keys()))
 
@@ -508,6 +511,25 @@ def _resolve_bazaar_buyer_key_in_memory() -> str:
     return ""
 
 
+def _resolve_creem_api_key_in_memory() -> str:
+    env_key = os.environ.get("CREEM_API_KEY", "").strip()
+    if env_key:
+        return env_key
+    for env_file in (
+        Path("/etc/fastmesh/zerobox_creem_live.env"),
+        Path("/etc/fastmesh/.env"),
+        Path.home() / ".causal-store-v2" / "creem_bazaar_live.env",
+    ):
+        if env_file.is_file():
+            try:
+                for ln in env_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if ln.strip().startswith("CREEM_API_KEY="):
+                        return ln.split("=", 1)[1].strip().strip('"').strip("'")
+            except OSError:
+                continue
+    return ""
+
+
 def _resolve_creem_webhook_secret_in_memory() -> str:
     env_sec = os.environ.get("CREEM_WEBHOOK_SECRET", "").strip()
     if env_sec:
@@ -547,36 +569,54 @@ def create_live_creem_checkout(
             return {"ok": False, "error": f"Unsupported amount_usd={amt}; allowed tiers: {ALLOWED_CREEM_AMOUNTS}"}
     safe_slug = "".join(ch for ch in (slug or "") if ch.isalnum() or ch in ("_", "-"))[:96]
     base_url = public_base_url.rstrip("/")
-    claim_path = f"/bank/claim/{safe_slug}" if safe_slug else "/bank"
-    success_url = f"{base_url}{claim_path}?checkout=success&tier={tier}"
+    claim_path = f"/bank/hosted/{safe_slug}" if safe_slug else "/bank/hosted"
+    success_url = f"{base_url}{claim_path}?checkout=success&tier={tier}&amount={amt}"
     cancel_url = f"{base_url}{claim_path}?checkout=cancelled"
 
-    token = _resolve_bazaar_buyer_key_in_memory()
-    if token:
+    snap_amt = amt if amt in CREEM_PRODUCT_IDS else min(CREEM_PRODUCT_IDS.keys(), key=lambda k: abs(k - amt))
+    prod_id = CREEM_PRODUCT_IDS[snap_amt]
+    api_err = ""
+
+    creem_key = _resolve_creem_api_key_in_memory()
+    if creem_key:
         try:
+            req_id = f"bank_{safe_slug[:18] or 'api'}_{int(time.time())}"
             rec = fetch_json_with_receipt(
-                CREEM_CHECKOUT_ENDPOINT,
+                f"{CREEM_DIRECT_API_BASE}/v1/checkouts",
                 method="POST",
-                headers={"Authorization": f"Bearer {token}"},
+                headers={
+                    "x-api-key": creem_key,
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                    "User-Agent": "ZeroBoxCreem/2.0",
+                },
                 json_body={
-                    "amount_usd": amt,
+                    "product_id": prod_id,
+                    "request_id": req_id,
                     "success_url": success_url,
-                    "cancel_url": cancel_url,
+                    "metadata": {
+                        "slug": safe_slug or "bank-hosted",
+                        "tier": tier,
+                        "amount_usd": str(snap_amt),
+                        "billing_type": "onetime",
+                    },
                 },
                 timeout_s=20,
             )
             data = rec["json"] if isinstance(rec["json"], dict) else {}
-            if data.get("ok") and str(data.get("checkout_url") or "").startswith("https://"):
+            live_url = str(data.get("checkout_url") or "").strip()
+            if live_url.startswith("https://"):
                 return {
                     "ok": True,
                     "provider": "creem",
                     "mode": str(data.get("mode") or "live"),
-                    "session_source": str(data.get("session_source") or "creem_api"),
-                    "checkout_url": str(data["checkout_url"]),
-                    "checkout_id": str(data.get("checkout_id") or ""),
-                    "topup_id": str(data.get("topup_id") or ""),
-                    "amount_usd": amt,
-                    "amount_micros": int(data.get("amount_micros") or amt * 1_000_000),
+                    "billing_type": "onetime",
+                    "session_source": "creem_direct_onetime_api",
+                    "checkout_url": live_url,
+                    "checkout_id": str(data.get("id") or ""),
+                    "product_id": prod_id,
+                    "amount_usd": snap_amt,
+                    "amount_micros": snap_amt * 1_000_000,
                     "slug": safe_slug or None,
                     "tier": tier,
                     "base_usdc_rail": {
@@ -584,24 +624,25 @@ def create_live_creem_checkout(
                         "network": "eip155:8453",
                         "usdc_contract": BASE_USDC_CONTRACT,
                         "pay_to": TREASURY_WALLET,
-                        "memo": f"claim:{safe_slug or 'bank'}",
+                        "memo": f"hosted:{safe_slug or 'bank'}",
                     },
                 }
+            api_err = str(data.get("message") or data.get("error") or "creem_direct_checkout_missing")
         except Exception as exc:
             api_err = str(exc)[:180]
     else:
-        api_err = "buyer_key_unavailable"
+        api_err = "creem_api_key_unavailable"
 
-    # Verified live Creem hosted product link when server token is unavailable
-    prod_id = CREEM_PRODUCT_IDS.get(amt) or CREEM_PRODUCT_IDS[9]
+    # Verified live one-time Creem hosted product link when direct API key is unavailable
     return {
         "ok": True,
         "provider": "creem",
         "mode": "live_product_link",
-        "session_source": "creem_product_url",
+        "billing_type": "onetime",
+        "session_source": "creem_onetime_product_url",
         "checkout_url": f"https://www.creem.io/product/{prod_id}",
         "product_id": prod_id,
-        "amount_usd": amt if amt in CREEM_PRODUCT_IDS else 9,
+        "amount_usd": snap_amt,
         "note": api_err,
         "slug": safe_slug or None,
         "tier": tier,
@@ -610,7 +651,7 @@ def create_live_creem_checkout(
             "network": "eip155:8453",
             "usdc_contract": BASE_USDC_CONTRACT,
             "pay_to": TREASURY_WALLET,
-            "memo": f"claim:{safe_slug or 'bank'}",
+            "memo": f"hosted:{safe_slug or 'bank'}",
         },
     }
 
