@@ -27,12 +27,15 @@ Mounted Routes (STRICT 0% B2B):
   - `POST /api/species/checkout`                  -> Live Creem checkout session ($9/$19/$49) + Base USDC info
   - `POST /api/species/verify-unlock`             -> Live Base Mainnet USDC tx receipt verification & unlock
   - `POST /api/species/webhook/creem`             -> Creem HMAC-SHA256 webhook -> ROAS + Gate G-41 trigger
-  - `POST /api/species/click`                     -> Affiliate / CTA click attribution into SQLite WAL
-  - `POST /api/species/event`                     -> Attribution event (`click` / `ad_spend` / `verified_revenue`)
-  - `POST /api/species/ai-glow/remix`             -> REAL server-side Generative AI photo style transform
+  - `POST /api/species/click`                     -> Affiliate / CTA click attribution into SQLite WAL (skips `X-ZeroBox-Internal: 1`)
+  - `POST /api/species/event`                     -> Public telemetry (`click` / `pageview` / `hook_complete` / `checkout_start`; 403 on `verified_revenue`/`ad_spend`)
+  - `POST /api/species/ai-glow/remix`             -> REAL server-side Generative AI photo style transform (watermarked free preview)
+  - `POST /api/species/ai-glow/download`          -> Paid watermark-free HD portrait delivery from preview cache
   - `POST /api/species/sub-bleed/letters`         -> Paid statutory FTC/CFPB/CA-ARL/EU refund demand letters
-  - `POST /api/species/sub-bleed/send-letter`     -> Paid LIVE AgentMail dispatch + formal PDF/EML generator
-  - `POST /api/species/twist-drama/generate-ending` -> Paid LIVE Gemini 2.5 Flash AI custom story finale
+  - `POST /api/species/sub-bleed/send-letter`     -> Paid LIVE Resend/AgentMail dispatch + formal PDF/EML generator
+  - `POST /api/species/twist-drama/chapters`      -> Paid Chapters 4 & 5 server-side story delivery
+  - `POST /api/species/twist-drama/generate-ending` -> Paid LIVE AI custom story finale
+  - `POST /api/species/whales/pro-feed`           -> Paid full 25-whale unmasked live feed + RFC-4180 CSV export
   - `POST /api/species/whales/alert-subscribe`    -> Paid Hyperliquid whale alert subscription persistence
 """
 from __future__ import annotations
@@ -58,6 +61,10 @@ from .apps import (
     execute_sub_bleed_send_letter,
     generate_paid_drama_ending,
     generate_statutory_refund_letters,
+    get_ai_glow_hd_download,
+    get_paid_drama_chapters,
+    get_pro_whale_feed,
+    redact_whales_for_public_preview,
     render_species_app,
     render_species_index,
 )
@@ -70,6 +77,7 @@ from .creative_pack_generator import (
 from .creem_usdc_rail import (
     PUBLIC_BASE_URL,
     check_order_status,
+    dispatch_paid_whale_alerts,
     register_whale_alert_subscription,
     verify_base_usdc_tx_and_unlock,
     verify_unlock_token,
@@ -97,7 +105,37 @@ HTML_CT = "text/html; charset=utf-8"
 JSON_CT = "application/json; charset=utf-8"
 XML_CT = "application/xml; charset=utf-8"
 
+ALLOWED_PUBLIC_EVENT_TYPES = frozenset({"click", "pageview", "hook_complete", "checkout_start"})
+_INTERNAL_PLUMBING_KEYS = frozenset({"b2b_flag", "bazaar_ad_signal", "treg_org", "zero_b2b_verified"})
+
 _MEM_FEED_CACHE: Dict[str, Any] = {"loaded_at": 0.0, "bundle": None}
+
+
+def _strip_internal_plumbing_keys(obj: Any) -> Any:
+    """Recursively strip internal plumbing keys from public `/api/species/live-data/*` payloads."""
+    if isinstance(obj, Mapping):
+        return {
+            k: _strip_internal_plumbing_keys(v)
+            for k, v in obj.items()
+            if str(k) not in _INTERNAL_PLUMBING_KEYS
+        }
+    if isinstance(obj, list):
+        return [_strip_internal_plumbing_keys(item) for item in obj]
+    return obj
+
+
+def _is_internal_probe(headers: Optional[Mapping[str, str]]) -> bool:
+    for k, v in (headers or {}).items():
+        if str(k).lower() == "x-zerobox-internal":
+            return str(v or "").strip().lower() in ("1", "true", "yes")
+    return False
+
+
+def _header_unlock_token(headers: Optional[Mapping[str, str]]) -> str:
+    for k, v in (headers or {}).items():
+        if str(k).lower() == "x-unlock-token":
+            return str(v or "").strip()
+    return ""
 
 
 def _to_raw_bytes(body: Any) -> bytes:
@@ -215,16 +253,22 @@ def refresh_engine3_live_cache(
     state_dir: Path = CARD_ROOT / "state",
     include_bazaar_live: bool = False,
 ) -> Dict[str, Any]:
-    """Actively refresh Engine 3 live feeds and persist into state_dir/engine3_live_feeds_cache.json."""
+    """Actively refresh Engine 3 live feeds, persist cache, and dispatch paid whale alerts."""
     cache_path = state_dir / "engine3_live_feeds_cache.json"
     bundle = mine_viral_hooks_bundle(
         include_bazaar_live=include_bazaar_live,
-        include_whale_positions_top=5,
+        include_whale_positions_top=25,
         cache_path=cache_path,
         cache_ttl_sec=0,
     )
     _MEM_FEED_CACHE["bundle"] = bundle
     _MEM_FEED_CACHE["loaded_at"] = time.time()
+    roas_db = state_dir / "species_roas.sqlite3"
+    if bundle.get("ok") and roas_db.is_file():
+        try:
+            dispatch_paid_whale_alerts(bundle, db_path=roas_db)
+        except Exception:
+            pass
     return bundle
 
 
@@ -375,8 +419,28 @@ def handle_species_request(
         return (200, JSON_CT, evaluate_48h_darwinian_cull(db_path=roas_db))
 
     if meth == "GET" and clean_path == "/api/species/order-status":
+        tok_param = (query.get("unlock_token") or [""])[0].strip()
+        slug_param = (query.get("slug") or [""])[0].strip()
+        if tok_param and slug_param:
+            ver = verify_unlock_token(tok_param, slug=slug_param, db_path=roas_db)
+            if ver.get("valid"):
+                return (
+                    200,
+                    JSON_CT,
+                    {
+                        "ok": True,
+                        "status": "PAID",
+                        "unlock_token": tok_param,
+                        "order_id": ver["order_id"],
+                        "slug": ver["slug"],
+                        "tier_usd": ver["tier_usd"],
+                        "rail": ver["rail"],
+                        "settled_at_utc": ver["settled_at_utc"],
+                    },
+                )
+            return (404, JSON_CT, {"ok": False, "error": str(ver.get("reason") or "invalid_unlock_token")})
         oid = (query.get("order_id") or [""])[0]
-        res = check_order_status(order_id=oid, db_path=roas_db)
+        res = check_order_status(order_id=oid, db_path=roas_db, reconcile_live=True)
         return (200 if res.get("ok") else 404, JSON_CT, res)
 
     if meth == "GET" and clean_path.startswith("/api/species/live-data/"):
@@ -386,38 +450,58 @@ def handle_species_request(
         force_live = (query.get("refresh") or ["0"])[0] == "1"
         bundle = refresh_engine3_live_cache(state_dir=sdir, include_bazaar_live=False) if force_live else _get_bundle()
         if slug == "whale-copy-radar":
-            return (200, JSON_CT, {"ok": True, "slug": slug, "whales": (bundle.get("whales_feed") or {}).get("whales") or []})
+            whales_feed = bundle.get("whales_feed") or {}
+            raw_whales = whales_feed.get("whales") or []
+            tok = _header_unlock_token(headers) or (query.get("unlock_token") or [""])[0].strip()
+            ver = verify_unlock_token(tok, slug="whale-copy-radar", db_path=roas_db) if tok else {"valid": False}
+            if ver.get("valid"):
+                whales_out = list(raw_whales)[:25]
+                pro_unlocked = True
+            else:
+                whales_out = redact_whales_for_public_preview(raw_whales)
+                pro_unlocked = False
+            return (
+                200,
+                JSON_CT,
+                _strip_internal_plumbing_keys({
+                    "ok": True,
+                    "slug": slug,
+                    "pro_unlocked": pro_unlocked,
+                    "fetched_at_utc": str(whales_feed.get("fetched_at_utc") or bundle.get("mined_at_utc") or ""),
+                    "whales": whales_out,
+                }),
+            )
         if slug == "pulse-arena-pool":
             return (
                 200,
                 JSON_CT,
-                {
+                _strip_internal_plumbing_keys({
                     "ok": True,
                     "slug": slug,
                     "events": (bundle.get("polymarket_feed") or {}).get("events") or [],
                     "majors": (bundle.get("funding_feed") or {}).get("majors") or [],
-                },
+                }),
             )
         if slug == "yield-card-arb":
             return (
                 200,
                 JSON_CT,
-                {
+                _strip_internal_plumbing_keys({
                     "ok": True,
                     "slug": slug,
                     "aave_v3_base": bundle.get("aave_feed") or {},
                     "hyperliquid_funding": (bundle.get("funding_feed") or {}).get("top_funding") or [],
-                },
+                }),
             )
         return (
             200,
             JSON_CT,
-            {
+            _strip_internal_plumbing_keys({
                 "ok": True,
                 "slug": slug,
                 "apple_top_free": (bundle.get("apple_feed") or {}).get("apps") or [],
                 "hook_blueprints": bundle.get("hook_blueprints") or [],
-            },
+            }),
         )
 
     if meth == "POST" and clean_path == "/api/species/checkout":
@@ -458,16 +542,32 @@ def handle_species_request(
         return (code, JSON_CT, res)
 
     if meth == "POST" and clean_path == "/api/species/event":
+        if _is_internal_probe(headers):
+            return (200, JSON_CT, {"ok": True, "skipped": "internal_probe"})
         payload, err = _parse_json_body(body)
         if err or payload is None:
             return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        ev_type = str(payload.get("event_type") or "").strip().lower()
+        if ev_type not in ALLOWED_PUBLIC_EVENT_TYPES:
+            return (
+                403,
+                JSON_CT,
+                {
+                    "ok": False,
+                    "error": f"forbidden_public_event_type:{ev_type or 'missing'}",
+                    "allowed_event_types": sorted(ALLOWED_PUBLIC_EVENT_TYPES),
+                },
+            )
+        slug = str(payload.get("slug") or "").strip()
+        if slug not in SPECIES_BY_SLUG:
+            return (400, JSON_CT, {"ok": False, "error": f"unknown_species_slug:{slug}"})
         try:
             out = record_attribution_event(
-                slug=str(payload["slug"]),
-                event_type=str(payload["event_type"]),
-                amount_micros=int(payload.get("amount_micros") or 0),
-                source_channel=str(payload.get("source_channel") or "organic"),
-                external_ref=str(payload.get("external_ref") or ""),
+                slug=slug,
+                event_type=ev_type,
+                amount_micros=0,
+                source_channel=str(payload.get("source_channel") or "organic")[:64],
+                external_ref=str(payload.get("external_ref") or "")[:180],
                 db_path=roas_db,
             )
             return (200, JSON_CT, out)
@@ -475,6 +575,8 @@ def handle_species_request(
             return (400, JSON_CT, {"ok": False, "error": str(exc)})
 
     if meth == "POST" and clean_path == "/api/species/click":
+        if _is_internal_probe(headers):
+            return (200, JSON_CT, {"ok": True, "skipped": "internal_probe"})
         payload, err = _parse_json_body(body)
         if err or payload is None:
             return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
@@ -502,11 +604,20 @@ def handle_species_request(
         )
         return (int(res.get("http_status") or (200 if res.get("ok") else 503)), JSON_CT, res)
 
+    if meth == "POST" and clean_path == "/api/species/ai-glow/download":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        preview_id = str(payload.get("preview_id") or "").strip()
+        tok = str(payload.get("unlock_token") or "").strip() or _header_unlock_token(headers)
+        res = get_ai_glow_hd_download(preview_id, tok, db_path=roas_db)
+        return (int(res.get("http_status") or (200 if res.get("ok") else 400)), JSON_CT, res)
+
     if meth == "POST" and clean_path == "/api/species/sub-bleed/letters":
         payload, err = _parse_json_body(body)
         if err or payload is None:
             return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
-        tok = str(payload.get("unlock_token") or "").strip()
+        tok = str(payload.get("unlock_token") or "").strip() or _header_unlock_token(headers)
         ver = verify_unlock_token(tok, slug="sub-bleed-killer", db_path=roas_db)
         if not ver.get("valid"):
             return (
@@ -537,6 +648,14 @@ def handle_species_request(
         res = execute_sub_bleed_send_letter(payload, db_path=roas_db)
         return (int(res.get("http_status") or (200 if res.get("ok") else 400)), JSON_CT, res)
 
+    if meth == "POST" and clean_path == "/api/species/twist-drama/chapters":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        tok = str(payload.get("unlock_token") or "").strip() or _header_unlock_token(headers)
+        res = get_paid_drama_chapters(tok, db_path=roas_db)
+        return (int(res.get("http_status") or (200 if res.get("ok") else 402)), JSON_CT, res)
+
     if meth == "POST" and clean_path == "/api/species/twist-drama/generate-ending":
         payload, err = _parse_json_body(body)
         if err or payload is None:
@@ -544,15 +663,23 @@ def handle_species_request(
         res = generate_paid_drama_ending(payload, db_path=roas_db)
         return (int(res.get("http_status") or (200 if res.get("ok") else 400)), JSON_CT, res)
 
+    if meth == "POST" and clean_path == "/api/species/whales/pro-feed":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        tok = str(payload.get("unlock_token") or "").strip() or _header_unlock_token(headers)
+        res = get_pro_whale_feed(tok, _get_bundle(), db_path=roas_db)
+        return (int(res.get("http_status") or (200 if res.get("ok") else 402)), JSON_CT, res)
+
     if meth == "POST" and clean_path == "/api/species/whales/alert-subscribe":
         payload, err = _parse_json_body(body)
         if err or payload is None:
             return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
         res = register_whale_alert_subscription(
-            unlock_token=str(payload.get("unlock_token") or ""),
+            unlock_token=str(payload.get("unlock_token") or "") or _header_unlock_token(headers),
             wallet_filter=str(payload.get("wallet_filter") or "TOP_25_HYPERLIQUID"),
             min_position_usd=float(payload.get("min_position_usd") or 100_000.0),
-            destination_channel=str(payload.get("destination_channel") or "telegram"),
+            destination_channel=str(payload.get("destination_channel") or "email"),
             destination_target=str(payload.get("destination_target") or ""),
             db_path=roas_db,
         )

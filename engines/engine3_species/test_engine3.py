@@ -49,6 +49,7 @@ from engines.engine3_species.creem_usdc_rail import (
     BASE_USDC_CONTRACT,
     CREEM_LIVE_PRODUCT_IDS,
     ERC20_TRANSFER_TOPIC,
+    SPECIES_CREEM_PRODUCT_IDS,
     build_base_usdc_payment_instructions,
     create_live_checkout,
     parse_usdc_transfer_receipt,
@@ -351,7 +352,7 @@ class TestEngine3SpeciesFactory(unittest.TestCase):
                 db_path=db,
             )
             self.assertTrue(usdc_ord["ok"])
-            self.assertEqual(usdc_ord["product_id"], CREEM_LIVE_PRODUCT_IDS[19])
+            self.assertEqual(usdc_ord["product_id"], SPECIES_CREEM_PRODUCT_IDS["whale-copy-radar"][19])
             self.assertEqual(usdc_ord["base_usdc"]["pay_to"], BASE_PAY_TO)
             self.assertIn("@8453/transfer", usdc_ord["base_usdc"]["eip681_uri"])
 

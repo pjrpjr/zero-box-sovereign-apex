@@ -17,6 +17,7 @@ Zero secret echoing: Bazaar buyer key is read in memory from 0600 keyring or env
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -48,7 +49,7 @@ APPLE_TOP_FREE_URL = "https://rss.applemarketingtools.com/api/v2/us/apps/top-fre
 APPLE_ITUNES_FALLBACK_URL = "https://itunes.apple.com/us/rss/topfreeapplications/limit=25/json"
 POLY_VOL_URL = (
     "https://gamma-api.polymarket.com/markets"
-    "?active=true&closed=false&order=volume24hr&ascending=false&limit=25"
+    "?active=true&closed=false&order=volume24hr&ascending=false&limit=100"
 )
 
 # Strict hard spend ceiling per decompiler sweep: <= $0.25 (250,000 micro-USD)
@@ -373,7 +374,7 @@ def fetch_bazaar_tiktok_hooks(
     return result
 
 
-def fetch_hyperliquid_whale_positions(eth_address: str) -> Dict[str, Any]:
+def fetch_hyperliquid_whale_positions(eth_address: str, *, timeout_s: int = 6) -> Dict[str, Any]:
     """Query live open perp positions for one Hyperliquid whale via `clearinghouseState`."""
     addr = str(eth_address or "").strip()
     if not addr.startswith("0x") or len(addr) != 42:
@@ -383,7 +384,7 @@ def fetch_hyperliquid_whale_positions(eth_address: str) -> Dict[str, Any]:
             HL_INFO_URL,
             method="POST",
             json_body={"type": "clearinghouseState", "user": addr},
-            timeout_s=15,
+            timeout_s=timeout_s,
         )
         data = rec["json"] if isinstance(rec["json"], dict) else {}
         asset_pos = data.get("assetPositions") or []
@@ -428,7 +429,9 @@ def fetch_hyperliquid_whale_positions(eth_address: str) -> Dict[str, Any]:
 def fetch_hyperliquid_whales_enriched(
     *,
     limit: int = 25,
-    include_positions_top: int = 5,
+    include_positions_top: int = 25,
+    position_timeout_s: int = 6,
+    max_workers: int = 8,
 ) -> Dict[str, Any]:
     """Pull live Hyperliquid Mainnet leaderboard whales + open perp positions for top traders."""
     try:
@@ -471,12 +474,36 @@ def fetch_hyperliquid_whales_enriched(
     top_slice = parsed[:limit]
 
     pos_receipts: List[str] = []
-    for w in top_slice[: max(0, include_positions_top)]:
-        pos_data = fetch_hyperliquid_whale_positions(w["trader"])
-        if pos_data.get("ok"):
-            w["open_positions"] = pos_data["positions"][:5]
-            if pos_data.get("source_sha256"):
-                pos_receipts.append(pos_data["source_sha256"])
+    targets = top_slice[: max(0, int(include_positions_top))]
+    if targets:
+        worker_count = max(1, min(int(max_workers), len(targets)))
+        results_by_idx: Dict[int, Dict[str, Any]] = {}
+        with ThreadPoolExecutor(max_workers=worker_count) as pool:
+            fut_map = {
+                pool.submit(
+                    fetch_hyperliquid_whale_positions,
+                    w["trader"],
+                    timeout_s=position_timeout_s,
+                ): idx
+                for idx, w in enumerate(targets)
+            }
+            for fut in as_completed(fut_map):
+                idx = fut_map[fut]
+                try:
+                    results_by_idx[idx] = fut.result()
+                except Exception as exc:
+                    results_by_idx[idx] = {
+                        "ok": False,
+                        "eth_address": targets[idx]["trader"],
+                        "error": str(exc),
+                        "positions": [],
+                    }
+        for idx, w in enumerate(targets):
+            pos_data = results_by_idx.get(idx) or {}
+            if pos_data.get("ok"):
+                w["open_positions"] = (pos_data.get("positions") or [])[:5]
+                if pos_data.get("source_sha256"):
+                    pos_receipts.append(pos_data["source_sha256"])
 
     return {
         "ok": bool(top_slice),
@@ -618,36 +645,97 @@ def fetch_apple_top_free_consumer_apps(limit: int = 20) -> Dict[str, Any]:
     }
 
 
+def _parse_polymarket_end_utc(raw: Any) -> Optional[datetime]:
+    """Parse Polymarket ISO-8601 endDate string into an aware UTC datetime."""
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    try:
+        if len(s) == 10 and s[4] == "-" and s[7] == "-":
+            return datetime.fromisoformat(s + "T23:59:59+00:00")
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
 def fetch_polymarket_live_odds(limit: int = 16) -> Dict[str, Any]:
-    """Fetch live Polymarket top 24h volume events with implied YES/NO probabilities."""
+    """Fetch live Polymarket top 24h volume events with implied outcome probabilities.
+
+    - Uses parent event slug `m["events"][0]["slug"]` (when present) for canonical non-404 URLs.
+    - Filters out expired (`endDate` in the past) or closed markets.
+    - Deduplicates so at most 2 sub-markets from the same parent event appear.
+    - Surfaces diverse, competitive (10%-90% odds) live markets while preserving real `outcomes`.
+    """
     try:
         rec = fetch_json_with_receipt(POLY_VOL_URL, timeout_s=15)
         raw_list = rec["json"] if isinstance(rec["json"], list) else []
-        events: List[Dict[str, Any]] = []
+        now_utc = datetime.now(timezone.utc)
+        competitive_candidates: List[Tuple[str, Dict[str, Any]]] = []
+        fallback_candidates: List[Tuple[str, Dict[str, Any]]] = []
+
         for m in raw_list:
             if not isinstance(m, dict):
+                continue
+            if m.get("closed") is True or m.get("active") is False:
                 continue
             q = str(m.get("question") or "").strip()
             slug = str(m.get("slug") or "").strip()
             if not q or not slug:
                 continue
-            outcomes = _parse_json_list_field(m.get("outcomes"))
+            end_date_str = str(m.get("endDate") or "").strip()
+            end_dt = _parse_polymarket_end_utc(end_date_str)
+            if end_dt is not None and end_dt <= now_utc:
+                continue
+
+            raw_events = m.get("events")
+            parent_slug = ""
+            if isinstance(raw_events, list) and raw_events and isinstance(raw_events[0], dict):
+                parent_slug = str(raw_events[0].get("slug") or "").strip()
+            url_slug = parent_slug or slug
+            dedup_key = url_slug.lower()
+
+            outcomes_raw = _parse_json_list_field(m.get("outcomes"))
+            outcomes = [str(o).strip() for o in outcomes_raw if str(o).strip()]
+            if not outcomes:
+                outcomes = ["Yes", "No"]
+
             prices_raw = _parse_json_list_field(m.get("outcomePrices"))
             yes_prob = _safe_float(prices_raw[0]) if len(prices_raw) >= 1 else None
             no_prob = _safe_float(prices_raw[1]) if len(prices_raw) >= 2 else None
-            events.append({
+            if no_prob is None and yes_prob is not None and 0.0 <= yes_prob <= 1.0:
+                no_prob = round(1.0 - yes_prob, 6)
+
+            ev_obj = {
                 "slug": slug,
+                "event_slug": url_slug,
                 "question": q[:160],
-                "outcomes": [str(o) for o in outcomes[:2]] or ["Yes", "No"],
+                "outcomes": outcomes,
                 "yes_prob_pct": round(yes_prob * 100.0, 2) if yes_prob is not None else None,
                 "no_prob_pct": round(no_prob * 100.0, 2) if no_prob is not None else None,
                 "volume_24h_usd": round(float(_safe_float(m.get("volume24hr")) or 0.0), 2),
                 "liquidity_usd": round(float(_safe_float(m.get("liquidityNum")) or 0.0), 2),
-                "end_date": str(m.get("endDate") or ""),
-                "polymarket_url": f"https://polymarket.com/event/{slug}",
-            })
+                "end_date": end_date_str,
+                "polymarket_url": f"https://polymarket.com/event/{url_slug}",
+            }
+            if yes_prob is not None and 0.10 <= yes_prob <= 0.90:
+                competitive_candidates.append((dedup_key, ev_obj))
+            else:
+                fallback_candidates.append((dedup_key, ev_obj))
+
+        events: List[Dict[str, Any]] = []
+        parent_counts: Dict[str, int] = {}
+        source_pool = competitive_candidates if competitive_candidates else fallback_candidates
+        for dedup_key, ev_obj in source_pool:
+            if parent_counts.get(dedup_key, 0) >= 2:
+                continue
+            parent_counts[dedup_key] = parent_counts.get(dedup_key, 0) + 1
+            events.append(ev_obj)
             if len(events) >= limit:
                 break
+
         return {
             "ok": bool(events),
             "fetched_at_utc": _utc_now(),
@@ -765,7 +853,7 @@ def decompile_viral_hooks(
             ),
             "bazaar_ad_signal": None,
             "live_proof_anchor": f"Hyperliquid Leaderboard #1: {whale_label}",
-            "conversion_trigger": "Live searchable/sortable whale table + position preview -> $19/mo Live Alerts",
+            "conversion_trigger": "Live searchable/sortable whale table + position preview -> $19 30-Day Pro Alerts",
         },
     ]
 
@@ -779,7 +867,7 @@ def mine_viral_hooks_bundle(
     *,
     include_bazaar_live: bool = True,
     bazaar_budget_micros: int = MAX_SWEEP_BAZAAR_BUDGET_MICROS,
-    include_whale_positions_top: int = 5,
+    include_whale_positions_top: int = 25,
     cache_path: Optional[Path] = DEFAULT_LIVE_FEED_CACHE,
     cache_ttl_sec: int = 900,
 ) -> Dict[str, Any]:

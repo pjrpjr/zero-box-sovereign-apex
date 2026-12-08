@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Engine 3B-Creative: Real TikTok Top-Ad Reverse Decompiler & AI Visual Ad Creative Pack Generator.
+"""Engine 3B-Creative: Consumer Launch Posters & 15-Second Short-Form Video Scripts Generator.
 
-Zero B2B, zero placeholder SVGs:
-  1. Pulls LIVE TikTok Creative Center Top Ads & viral consumer ad hooks via:
-       - Causal Bazaar (`bazaar_intel_ad_social_waterfall_live` + `apify:codebyte/tiktok-creative-center-top-ads`,
-         strictly capped <= $0.25 / 250,000 micros)
-       - Live `treg` TikHub TikTok Ads Spotlight (`tikhub.x.tiktok-ads-get-top-ads-spotlight`, ~$0.001/call)
-  2. Synthesizes deployable 15-second vertical short-video scripts/storyboards (0-3s hook, 3-9s proof,
-     9-15s 1-tap conversion CTA) paired with real live market/consumer telemetry.
-  3. Generates REAL AI 9:16 vertical visual ad poster PNGs via live generative image models
-     (`treg` Replicate FLUX Schnell ~$0.003/img or Gemini Image) saved under:
+Pure consumer launch asset pipeline (zero placeholder SVGs, honest source attribution):
+  1. Generates real 9:16 vertical launch poster PNGs via live generative image models
+     (`treg` Replicate FLUX Schnell ~$0.003/img) saved under:
        `engines/engine3_species/static/creatives/<slug>_ad_v1.png`
      and served live over HTTPS at `/app/creatives/<file>` + `/app/creatives` gallery + `/api/species/creatives`.
+  2. Synthesizes deployable, product-grounded 15-second vertical short-form video scripts
+     (0-3s hook, 3-9.5s live product proof, 9.5-15s 1-tap conversion CTA) for TikTok,
+     Instagram Reels, and YouTube Shorts.
+  3. Optionally enriches with verified TikTok Creative Center Spotlight ads when available
+     (never mislabeling Hacker News or unrelated news/community titles as TikTok top ads).
 """
 from __future__ import annotations
 
@@ -20,9 +19,9 @@ import hashlib
 import html as html_lib
 import json
 from pathlib import Path
+import re
 import sys
-from typing import Any, Dict, List, Mapping, Optional, Sequence
-import urllib.parse
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 CARD_ROOT = Path(__file__).resolve().parents[2]
 if str(CARD_ROOT) not in sys.path:
@@ -48,7 +47,18 @@ from .viral_hook_decompiler import (
 STATIC_CREATIVES_DIR = Path(__file__).resolve().parent / "static" / "creatives"
 DEFAULT_CREATIVE_MANIFEST = STATIC_CREATIVES_DIR / "creative_pack_manifest.json"
 
-# Per-species visual art direction for 9:16 vertical TikTok/Reels/Shorts ad posters (0% B2B)
+_NON_TIKTOK_TITLE_RE = re.compile(
+    r"(?:^\s*(?:show|ask|tell|launch)\s+hn\s*:|"
+    r"\bstudio\s+thread\s*:|"
+    r"\bopencut\b|"
+    r"\bfinal\s+cut\s+pro\b|"
+    r"\bapple\s+creator\s+studio\b|"
+    r"\bwhere\s+did\s+all\s+the\s+wealth\s+go\b|"
+    r"^\s*adapted\s+from\s+active\s+tiktok\s+top-ad\s+mechanic\s*:)",
+    re.IGNORECASE,
+)
+
+# Per-species visual art direction & product-grounded 15s short-form scripts (pure consumer)
 SPECIES_CREATIVE_PROMPTS: Dict[str, Dict[str, Any]] = {
     "ai-glow-remix": {
         "headline": "Selfie -> 4K Tokyo Cinema Glow in 3s",
@@ -58,17 +68,19 @@ SPECIES_CREATIVE_PROMPTS: Dict[str, Dict[str, Any]] = {
             "and dreamy 35mm film halation bloom on right, photorealistic luxury beauty magazine style, no messy text"
         ),
         "hook_3s": "Stop posting flat phone selfies — watch one tap turn dull indoor light into 4K Tokyo cinema glow.",
-        "cta_line": "Try free on your own photo in 3 seconds -> unlock 25 clean HD AI renders.",
+        "proof_vo": "Upload any portrait right in your browser, watch generative AI restyle the lighting in seconds, and drag the live before/after slider.",
+        "cta_line": "Try free on your own photo in 3 seconds -> unlock 25 clean HD AI renders & .CUBE LUTs.",
     },
     "pulse-arena-pool": {
-        "headline": "Live Crowd Odds -> Instant USDC Pool Edge",
+        "headline": "Live Polymarket Odds -> Instant Edge & 1/4 Kelly Sizing",
         "poster_prompt": (
             "Sleek futuristic vertical 9:16 consumer mobile sports and crypto prediction arena visual, "
             "glowing emerald green and obsidian glass odds bars, dramatic stadium spotlights, dynamic neon pulse waves, "
             "high-contrast modern fintech aesthetic, clean minimalist composition without gibberish text"
         ),
-        "hook_3s": "Crowd odds just shifted 18% in 4 minutes — see exact Base USDC pool payout and quarter-Kelly size.",
-        "cta_line": "Dial your stake live in browser with transparent 2.5% pool math.",
+        "hook_3s": "Live Polymarket odds just moved fast — calculate your exact binary payout, Expected Value, and 1/4 Kelly size in 3 seconds.",
+        "proof_vo": "Tap any live top-volume Polymarket market, dial your probability estimate against market odds, and build independent 2-to-5 leg parlays.",
+        "cta_line": "Run the edge calculator free and trade directly on Polymarket -> unlock Pro Edge Scanner & Parlay Builder ($9).",
     },
     "yield-card-arb": {
         "headline": "0.01% Bank vs Live Base Aave & Zero-FX Cards",
@@ -78,7 +90,8 @@ SPECIES_CREATIVE_PROMPTS: Dict[str, Dict[str, Any]] = {
             "vault light, crisp studio product photography, clean minimalist background"
         ),
         "hook_3s": "Your checking account pays 0.01% while on-chain Base USDC and 3% cashback rails pay thousands more.",
-        "cta_line": "Enter your idle cash and card spend — see your exact annual dollar edge in 5 seconds.",
+        "proof_vo": "Enter your idle cash, monthly card spend, and trading volume to see live Base Aave V3 APY, 0.035% perp fees, and card cashback side by side.",
+        "cta_line": "See your exact annual dollar edge in 5 seconds -> export your personal switch plan.",
     },
     "sub-bleed-killer": {
         "headline": "Expose Hidden Subscription Bleed in 3 Seconds",
@@ -88,7 +101,8 @@ SPECIES_CREATIVE_PROMPTS: Dict[str, Dict[str, Any]] = {
             "clean studio lighting on warm off-white backdrop, modern Apple-style product art, no garbled text"
         ),
         "hook_3s": "Drop your bank CSV locally (zero server upload) — most people uncover $1,400+/yr in quiet price hikes.",
-        "cta_line": "Scan free on-device -> fire FTC ROSCA & CFPB Reg E refund demand notices in 1 click.",
+        "proof_vo": "Every line scans 100% locally in your browser to flag duplicate charges, quiet price jumps, and annual recurring bleed.",
+        "cta_line": "Scan free on-device -> generate and send FTC ROSCA & CFPB Reg E refund demand notices in 1 click.",
     },
     "twist-drama-unlock": {
         "headline": "3 Lethal Choices · 60 Seconds to the Twist",
@@ -98,7 +112,8 @@ SPECIES_CREATIVE_PROMPTS: Dict[str, Dict[str, Any]] = {
             "in storm clouds, high-budget streaming drama key art, photorealistic, no unreadable text"
         ),
         "hook_3s": "11:47 PM on the penthouse helipad — your brother slipped you the vault keycard before security tackled him.",
-        "cta_line": "Play Chapters 1-3 free now -> unlock live AI custom endings shaped by your exact choices.",
+        "proof_vo": "Play Chapters 1-3 free in your browser as every split-second choice shifts tension, trust, and rival alliances live.",
+        "cta_line": "Play Chapters 1-3 free now -> unlock Chapters 4-5 & live AI custom endings shaped by your choices.",
     },
     "whale-copy-radar": {
         "headline": "Track Hyperliquid's Top-PnL Whales Live",
@@ -108,13 +123,84 @@ SPECIES_CREATIVE_PROMPTS: Dict[str, Dict[str, Any]] = {
             "HUD reflections, luxury retail trading aesthetic, no garbled letters"
         ),
         "hook_3s": "Hyperliquid's #1 whale just printed millions in 7 days — inspect their exact open perp positions live.",
-        "cta_line": "Size proportional mirror trades free -> activate real-time Telegram whale alerts.",
+        "proof_vo": "Search and sort Hyperliquid Mainnet leaderboard traders by 24h or 7d PnL, inspect open leverage, and size proportional mirror trades.",
+        "cta_line": "Size mirror positions free -> activate real-time whale alerts.",
     },
 }
 
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _is_non_tiktok_editorial_title(text: Optional[str]) -> bool:
+    """Return True if text looks like an unrelated HN/editorial/forum title rather than a verified TikTok ad."""
+    s = str(text or "").strip()
+    if not s:
+        return True
+    return bool(_NON_TIKTOK_TITLE_RE.search(s))
+
+
+def _sanitize_creative_record(item: Mapping[str, Any]) -> Dict[str, Any]:
+    """Ensure loaded creative cards have honest source metadata and zero HN-as-TikTok mislabeling."""
+    c = dict(item)
+    slug = str(c.get("slug") or "").strip()
+    spec = SPECIES_CREATIVE_PROMPTS.get(slug) or {}
+    has_verified_tiktok = bool(c.get("tiktok_source_ad_id"))
+
+    # Refresh stale Pulse Arena pool copy if reading older on-disk manifest
+    if slug == "pulse-arena-pool":
+        cur_headline = str(c.get("headline") or "")
+        cur_hook = str(c.get("hook_3s") or "")
+        if "usdc pool" in cur_headline.lower() or "base usdc" in cur_hook.lower() or "2.5%" in cur_hook.lower():
+            c["headline"] = spec.get("headline", cur_headline)
+            c["hook_3s"] = spec.get("hook_3s", cur_hook)
+
+    # Never expose Hacker News titles as TikTok ad excerpts
+    if not has_verified_tiktok and _is_non_tiktok_editorial_title(c.get("bazaar_signal_excerpt")):
+        c["bazaar_signal_excerpt"] = None
+
+    sb_raw = c.get("storyboard_15s")
+    if isinstance(sb_raw, Mapping):
+        sb = dict(sb_raw)
+        if not has_verified_tiktok:
+            if _is_non_tiktok_editorial_title(sb.get("inspired_by_tiktok_pattern")):
+                sb["inspired_by_tiktok_pattern"] = None
+            sb["creative_source"] = "Original FLUX Schnell 9:16 Poster + Product-Grounded 15s Script"
+        else:
+            sb["creative_source"] = f"Verified TikTok Spotlight Ad #{c['tiktok_source_ad_id']}"
+
+        clean_shots: List[Dict[str, Any]] = []
+        for idx, sh_raw in enumerate(sb.get("shots") or []):
+            if not isinstance(sh_raw, Mapping):
+                continue
+            sh = dict(sh_raw)
+            vo = str(sh.get("voiceover") or "")
+            beat = str(sh.get("beat") or "")
+            if (not has_verified_tiktok) and (
+                vo.lower().startswith("adapted from active tiktok top-ad mechanic")
+                or _is_non_tiktok_editorial_title(vo)
+            ):
+                sh["voiceover"] = spec.get("proof_vo") or "Screen-record the live consumer app proving instant in-browser value."
+            if slug == "pulse-arena-pool":
+                if idx == 0 and ("usdc pool" in vo.lower() or "base usdc" in vo.lower()):
+                    sh["on_screen_text"] = spec.get("headline", sh.get("on_screen_text", ""))
+                    sh["voiceover"] = spec.get("hook_3s", vo)
+                elif beat == "LIVE_PRODUCT_PROOF" and (
+                    "2.5% rake" in str(sh.get("on_screen_text") or "").lower()
+                    or "2.5% rake" in str(sh.get("visual") or "").lower()
+                    or "base usdc" in vo.lower()
+                    or "base usdc" in str(sh.get("visual") or "").lower()
+                ):
+                    sh["visual"] = "Screen-record live browser interaction at /app/pulse-arena-pool proving live Polymarket edge, 1/4 Kelly sizing, and independent multi-leg parlays."
+                    sh["on_screen_text"] = "Live Polymarket Odds · 0%-Fee Binary Edge & 1/4 Kelly"
+                    sh["voiceover"] = spec.get("proof_vo", vo)
+                elif beat == "ONE_TAP_UNLOCK_CTA" and "2.5% pool math" in vo.lower():
+                    sh["voiceover"] = spec.get("cta_line", vo)
+            clean_shots.append(sh)
+        sb["shots"] = clean_shots
+        c["storyboard_15s"] = sb
+    return c
 
 
 def fetch_tiktok_top_ads_spotlight(limit: int = 8) -> Dict[str, Any]:
@@ -177,12 +263,26 @@ def build_15s_storyboard(
     tiktok_pattern: Optional[str],
     live_anchor: str,
     public_base_url: str = PUBLIC_BASE_URL,
+    verified_tiktok_ad: bool = False,
 ) -> Dict[str, Any]:
-    """Build a deployable 15-second TikTok/Reels/Shorts shot-by-shot script grounded in live ad patterns."""
+    """Build a deployable 15-second TikTok/Reels/Shorts script grounded in real product proof."""
     spec = SPECIES_CREATIVE_PROMPTS[slug]
     sp = SPECIES_BY_SLUG[slug]
-    utm_url = f"{public_base_url.rstrip('/')}/app/{slug}?ref=tt_creative_{slug}"
-    pattern_note = (tiktok_pattern or "Fast real-time before/after visual proof in the opening 2 seconds").strip()[:220]
+    utm_url = f"{public_base_url.rstrip('/')}/app/{slug}?ref=creative_{slug}"
+
+    raw_pattern = str(tiktok_pattern or "").strip()[:220]
+    usable_pattern = raw_pattern if (raw_pattern and not _is_non_tiktok_editorial_title(raw_pattern)) else ""
+    is_verified_tt = bool(verified_tiktok_ad and usable_pattern)
+
+    if is_verified_tt:
+        proof_voiceover = f"{spec['proof_vo']} Visual pacing inspired by verified TikTok Spotlight hook: {usable_pattern[:110]}."
+        source_basis = "Verified TikTok Creative Center Spotlight + Product Proof"
+    elif usable_pattern:
+        proof_voiceover = f"Live proof ({usable_pattern[:90]}): {spec['proof_vo']}"
+        source_basis = "Product-Grounded 15s Short-Form Script"
+    else:
+        proof_voiceover = spec["proof_vo"]
+        source_basis = "Product-Grounded 15s Short-Form Script"
 
     shots = [
         {
@@ -197,13 +297,13 @@ def build_15s_storyboard(
             "beat": "LIVE_PRODUCT_PROOF",
             "visual": f"Screen-record live browser interaction at /app/{slug} proving real output ({live_anchor}).",
             "on_screen_text": live_anchor[:90],
-            "voiceover": f"Adapted from active TikTok top-ad mechanic: {pattern_note[:140]}.",
+            "voiceover": proof_voiceover,
         },
         {
             "window_sec": "9.5-15.0s",
             "beat": "ONE_TAP_UNLOCK_CTA",
-            "visual": f"Show 1-tap Card/Apple Pay & Base USDC unlock card + QR/link sticker to {utm_url}.",
-            "on_screen_text": f"Try Free Now -> ${sp['primary_tier_usd']} Instant Unlock",
+            "visual": f"Show live free result + 1-tap Card/Apple Pay or Base USDC Pro unlock linking to {utm_url}.",
+            "on_screen_text": f"Try Free Now -> ${sp['primary_tier_usd']} Pro Unlock",
             "voiceover": spec["cta_line"],
         },
     ]
@@ -211,7 +311,8 @@ def build_15s_storyboard(
         "duration_sec": 15,
         "format": "9:16_vertical_short",
         "utm_landing_url": utm_url,
-        "inspired_by_tiktok_pattern": pattern_note,
+        "creative_source": source_basis,
+        "inspired_by_tiktok_pattern": usable_pattern if is_verified_tt else None,
         "shots": shots,
     }
 
@@ -228,7 +329,7 @@ def generate_live_creative_pack(
     overwrite_existing_pngs: bool = False,
     polish_scripts_with_llm: bool = False,
 ) -> Dict[str, Any]:
-    """Pull real TikTok top ads + generate real AI 9:16 PNG creative posters & 15s storyboards."""
+    """Generate real AI 9:16 PNG launch posters & product-grounded 15s short-form video scripts."""
     out_dir.mkdir(parents=True, exist_ok=True)
     target_slugs = list(slugs) if slugs is not None else [sp["slug"] for sp in SPECIES_CATALOG]
     for s in target_slugs:
@@ -237,7 +338,7 @@ def generate_live_creative_pack(
         if SPECIES_BY_SLUG[s].get("b2b_flag"):
             raise RuntimeError(f"ZERO_B2B_VIOLATION:{s}")
 
-    # 1. Live TikTok Top Ads from Causal Bazaar (strictly <= $0.25 cap)
+    # 1. Optional consumer social trend sweep (never mislabeled as TikTok top ads)
     bazaar_res: Dict[str, Any] = {"ok": False, "spent_micros": 0, "ad_hooks": []}
     if include_bazaar_tiktok:
         bazaar_res = fetch_bazaar_tiktok_hooks(
@@ -246,12 +347,15 @@ def generate_live_creative_pack(
             use_tiktok_actor=True,
         )
 
-    # 2. Live TikTok Creative Center Top Ads Spotlight via treg TikHub (~$0.001)
+    # 2. Optional LIVE TikTok Creative Center Top Ads Spotlight via treg TikHub (~$0.001)
     treg_tt: Dict[str, Any] = {"ok": False, "ads": [], "cost_micros": 0}
     if include_treg_tiktok:
         treg_tt = fetch_tiktok_top_ads_spotlight(limit=8)
 
-    spotlight_ads = treg_tt.get("ads") or []
+    spotlight_ads = [
+        a for a in (treg_tt.get("ads") or [])
+        if isinstance(a, dict) and str(a.get("ad_id") or "").strip()
+    ]
     bazaar_hooks = bazaar_res.get("ad_hooks") or []
 
     creatives: List[Dict[str, Any]] = []
@@ -266,11 +370,12 @@ def generate_live_creative_pack(
         poster_url = f"{public_base_url.rstrip('/')}/app/creatives/{png_name}"
 
         tt_ad = spotlight_ads[idx % len(spotlight_ads)] if spotlight_ads else None
-        bz_hook = bazaar_hooks[idx % len(bazaar_hooks)] if bazaar_hooks else None
-        tt_pattern = (
-            (tt_ad.get("highlight_pattern") if isinstance(tt_ad, dict) else None)
-            or (bz_hook.get("hook_text") if isinstance(bz_hook, dict) else None)
-            or None
+        raw_tt_pattern = tt_ad.get("highlight_pattern") if isinstance(tt_ad, dict) else None
+        verified_tt = bool(
+            isinstance(tt_ad, dict)
+            and tt_ad.get("ad_id")
+            and raw_tt_pattern
+            and not _is_non_tiktok_editorial_title(raw_tt_pattern)
         )
 
         img_meta: Dict[str, Any] = {
@@ -317,18 +422,20 @@ def generate_live_creative_pack(
 
         storyboard = build_15s_storyboard(
             slug=slug,
-            tiktok_pattern=tt_pattern,
+            tiktok_pattern=raw_tt_pattern if verified_tt else None,
             live_anchor=sp["hook"],
             public_base_url=public_base_url,
+            verified_tiktok_ad=verified_tt,
         )
 
         llm_alt_hook: Optional[str] = None
         if polish_scripts_with_llm:
+            angle_hint = f"Verified TikTok Spotlight hook: {raw_tt_pattern}" if verified_tt else "Direct instant in-browser consumer proof"
             ai_txt = generate_ai_text(
                 prompt=(
-                    f"Write ONE 14-word TikTok opening hook for consumer app '{sp['short_name']}' "
-                    f"({sp['hook']}). Inspired by top ad pattern: {tt_pattern or 'instant visual proof'}. "
-                    "Strictly pure consumer (0% B2B). Plain text only."
+                    f"Write ONE 14-word short-form video opening hook for consumer app '{sp['short_name']}' "
+                    f"({sp['hook']}). Angle: {angle_hint}. "
+                    "Strictly pure consumer. Plain text only."
                 ),
                 max_tokens=60,
                 temperature=0.8,
@@ -349,10 +456,15 @@ def generate_live_creative_pack(
             "poster_url": poster_url,
             "poster_exists": png_path.is_file(),
             "image_meta": img_meta,
-            "tiktok_source_ad_id": tt_ad.get("ad_id") if isinstance(tt_ad, dict) else None,
-            "tiktok_source_ctr_pct": tt_ad.get("ctr_pct") if isinstance(tt_ad, dict) else None,
-            "tiktok_source_likes": tt_ad.get("likes") if isinstance(tt_ad, dict) else None,
-            "bazaar_signal_excerpt": (bz_hook.get("hook_text")[:140] if isinstance(bz_hook, dict) and bz_hook.get("hook_text") else None),
+            "source_description": (
+                f"Verified TikTok Spotlight Ad #{tt_ad['ad_id']} + FLUX Schnell 9:16 Poster"
+                if verified_tt and isinstance(tt_ad, dict)
+                else "Original FLUX Schnell 9:16 AI Poster + Product-Grounded 15s Script"
+            ),
+            "tiktok_source_ad_id": tt_ad.get("ad_id") if verified_tt and isinstance(tt_ad, dict) else None,
+            "tiktok_source_ctr_pct": tt_ad.get("ctr_pct") if verified_tt and isinstance(tt_ad, dict) else None,
+            "tiktok_source_likes": tt_ad.get("likes") if verified_tt and isinstance(tt_ad, dict) else None,
+            "bazaar_signal_excerpt": None,
             "storyboard_15s": storyboard,
         })
 
@@ -363,7 +475,7 @@ def generate_live_creative_pack(
         "posters_ready_count": posters_ready,
         "total_species": len(creatives),
         "live_tiktok_spotlight": {
-            "ok": bool(treg_tt.get("ok")),
+            "ok": bool(spotlight_ads),
             "source": treg_tt.get("source"),
             "ads_count": len(spotlight_ads),
             "cost_micros": int(treg_tt.get("cost_micros") or 0),
@@ -378,7 +490,7 @@ def generate_live_creative_pack(
         "image_generation_cost_micros": total_image_cost_micros,
         "gate_g41_ready_pack": {
             "gate_id": "G-41",
-            "format": "9:16 PNG visual posters + 15s vertical scripts",
+            "format": "9:16 PNG launch posters + 15s vertical scripts",
             "ready_for_paid_and_organic_launch": posters_ready > 0,
             "channels": ["tiktok_organic_and_ads", "instagram_reels", "youtube_shorts", "telegram_miniapp"],
         },
@@ -398,6 +510,13 @@ def load_creative_pack_manifest(out_dir: Path = STATIC_CREATIVES_DIR) -> Dict[st
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
+                raw_creatives = data.get("creatives")
+                if isinstance(raw_creatives, list):
+                    data = dict(data)
+                    data["creatives"] = [
+                        _sanitize_creative_record(c) if isinstance(c, Mapping) else c
+                        for c in raw_creatives
+                    ]
                 return data
         except (OSError, ValueError):
             pass
@@ -415,14 +534,21 @@ def render_creatives_gallery_html(
     out_dir: Path = STATIC_CREATIVES_DIR,
     public_base_url: str = PUBLIC_BASE_URL,
 ) -> str:
-    """Render live `/app/creatives` visual gallery of AI-generated 9:16 posters & 15s TikTok scripts."""
+    """Render live `/app/creatives` gallery of Consumer Launch Posters & 15-Second Short-Form Video Scripts."""
     manifest = load_creative_pack_manifest(out_dir=out_dir)
     items = manifest.get("creatives") or []
     cards: List[str] = []
-    for c in items:
+    ready_posters_count = 0
+
+    for raw_c in items:
+        if not isinstance(raw_c, Mapping):
+            continue
+        c = _sanitize_creative_record(raw_c)
         slug = str(c.get("slug") or "")
         pfile = str(c.get("poster_file") or "")
         exists = (out_dir / pfile).is_file() if pfile else False
+        if exists:
+            ready_posters_count += 1
         img_tag = (
             f"<img src='/app/creatives/{html_lib.escape(pfile)}' alt='{html_lib.escape(str(c.get('headline') or slug))}' "
             "style='width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;border:1px solid var(--bd);margin-bottom:10px'>"
@@ -434,23 +560,27 @@ def render_creatives_gallery_html(
             f"<li><strong>{html_lib.escape(str(sh.get('window_sec')))} ({html_lib.escape(str(sh.get('beat')))}):</strong> "
             f"{html_lib.escape(str(sh.get('voiceover')))}</li>"
             for sh in (sb.get("shots") or [])
+            if isinstance(sh, Mapping)
         )
         meta = c.get("image_meta") or {}
-        tt_badge = (
-            f"TikTok Ad #{c['tiktok_source_ad_id']} (CTR {c.get('tiktok_source_ctr_pct')}%, {c.get('tiktok_source_likes')} likes)"
-            if c.get("tiktok_source_ad_id")
-            else "Live Consumer Trend Signal"
-        )
+        if c.get("tiktok_source_ad_id"):
+            source_badge = (
+                f"Verified TikTok Spotlight Ad #{c['tiktok_source_ad_id']} "
+                f"(CTR {c.get('tiktok_source_ctr_pct')}%, {c.get('tiktok_source_likes')} likes)"
+            )
+        else:
+            source_badge = "Original AI Launch Poster · Product-Grounded 15s Script"
+
         cards.append(
             "<div class='panel'>"
             f"<span class='pill'>{html_lib.escape(str(c.get('short_name') or slug))}</span>"
             f"<h3 style='margin:8px 0'>{html_lib.escape(str(c.get('headline') or slug))}</h3>"
             f"{img_tag}"
-            f"<div class='mut' style='margin-bottom:6px'><strong>Model:</strong> <code>{html_lib.escape(str(meta.get('model') or 'flux-schnell'))}</code> · "
-            f"{html_lib.escape(tt_badge)}</div>"
+            f"<div class='mut' style='margin-bottom:6px'><strong>Poster Model:</strong> <code>{html_lib.escape(str(meta.get('model') or 'black-forest-labs/flux-schnell'))}</code> · "
+            f"{html_lib.escape(source_badge)}</div>"
             f"<ol class='mut' style='padding-left:18px;margin:8px 0'>{shots_html}</ol>"
             "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px'>"
-            f"<a class='btn sm' href='/app/{html_lib.escape(slug)}?ref=creative_gallery'>Open Live App</a>"
+            f"<a class='btn sm' href='/app/{html_lib.escape(slug)}?ref=creative_gallery'>Open Live App -&gt;</a>"
             + (
                 f"<a class='btn sec sm' href='/app/creatives/{html_lib.escape(pfile)}' download>Download 9:16 PNG</a>"
                 if exists
@@ -459,25 +589,41 @@ def render_creatives_gallery_html(
             + "</div></div>"
         )
 
-    cards_html = "".join(cards) or "<div class='panel'>No creative pack generated yet.</div>"
-    tt_meta = manifest.get("live_tiktok_spotlight") or {}
+    cards_html = "".join(cards) or "<div class='panel'>No launch posters generated yet.</div>"
+    posters_display = max(ready_posters_count, int(manifest.get("posters_ready_count") or 0))
+    total_apps = len(SPECIES_CATALOG)
+
+    direct_app_links = "".join(
+        f"<a class='btn sec sm' href='/app/{html_lib.escape(sp['slug'])}?ref=creative_gallery'>"
+        f"{html_lib.escape(sp['short_name'])} -&gt;</a>"
+        for sp in SPECIES_CATALOG
+    )
+
     return (
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<title>Zero-Box C-End AI Creative Pack — Real 9:16 Ad Posters &amp; 15s Scripts</title>"
+        "<title>Consumer Launch Posters &amp; 15-Second Short-Form Video Scripts — Zero-Box C-End Lab</title>"
         f"<style>{SHARED_CSS}</style></head><body><div class='wrap'>"
         "<nav class='top'><a class='brand' href='/app'>Zero-Box C-End Lab</a>"
         "<div class='nav-links'><a href='/app'>6 Live Apps</a><a href='/app/tg-miniapp'>Telegram Mini App</a>"
-        "<a href='/app/creatives' class='active'>Ad Creatives</a><a href='/api/species/creatives'>Manifest JSON</a></div></nav>"
-        "<div class='hero'><span class='pill'>Real AI Visual Creatives · Gate G-41 Ready · Pure Consumer</span>"
-        "<h1>Deployable 9:16 AI Ad Posters &amp; 15s TikTok/Reels Storyboards</h1>"
-        "<p class='lead'>Reverse-decompiled from live TikTok Creative Center Top Ads and rendered with real generative AI "
-        f"(FLUX Schnell). Ready for immediate organic/paid distribution into <code>{html_lib.escape(public_base_url)}/app/*</code>.</p></div>"
+        "<a href='/app/creatives' class='active'>Launch Posters</a><a href='/api/species/creatives'>Manifest JSON</a></div></nav>"
+        "<div class='hero'><span class='pill'>Pure Consumer Launch Kit · 9:16 AI Posters &amp; 15s Scripts</span>"
+        "<h1>Consumer Launch Posters &amp; 15-Second Short-Form Video Scripts</h1>"
+        "<p class='lead'>Original 9:16 vertical launch posters generated with FLUX Schnell (Replicate) and "
+        "product-grounded 15-second video scripts built for TikTok, Instagram Reels, and YouTube Shorts — "
+        f"linking directly to all {total_apps} live consumer apps at <code>{html_lib.escape(public_base_url)}/app/*</code>.</p></div>"
         "<div class='kpi-row'>"
-        f"<div class='kpi'><div class='lbl'>Real AI Posters Ready</div><div class='val'>{int(manifest.get('posters_ready_count') or 0)} / 6</div></div>"
-        f"<div class='kpi'><div class='lbl'>Live TikTok Ads Decompiled</div><div class='val'>{int(tt_meta.get('ads_count') or 0)}</div></div>"
-        "<div class='kpi'><div class='lbl'>Format</div><div class='val'>9:16 PNG</div></div>"
-        "<div class='kpi'><div class='lbl'>Ads Scale Gate</div><div class='val'>G-41 Ready</div></div>"
+        f"<div class='kpi'><div class='lbl'>9:16 AI Posters Ready</div><div class='val'>{posters_display} / {total_apps}</div><div class='mut'>Rendered via FLUX Schnell</div></div>"
+        f"<div class='kpi'><div class='lbl'>Live Consumer Apps</div><div class='val'>{total_apps} / {total_apps}</div><div class='mut'>Direct in-browser tools</div></div>"
+        "<div class='kpi'><div class='lbl'>Script Format</div><div class='val'>15s Vertical</div><div class='mut'>Hook · Live Proof · CTA</div></div>"
+        "<div class='kpi'><div class='lbl'>Channels Ready</div><div class='val'>Reels · Shorts · TikTok</div><div class='mut'>Organic &amp; paid launch kit</div></div>"
+        "</div>"
+        "<div class='panel' style='margin-bottom:16px'>"
+        "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px'>"
+        f"<strong>Direct Links to All {total_apps} Pure Consumer Apps</strong>"
+        "<span class='mut'>Every poster &amp; script below routes directly to its live interactive app</span>"
+        "</div>"
+        f"<div style='display:flex;gap:8px;flex-wrap:wrap'>{direct_app_links}</div>"
         "</div>"
         f"<div class='grid3'>{cards_html}</div>"
         "</div></body></html>\n"

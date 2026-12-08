@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
-"""Species #1: AI Glow Studio (`ai-glow-remix`) — Real Server-Side Generative AI Image Style Remix + Client LUT Studio.
+"""Species #1: AI Glow Studio (`ai-glow-remix`) — Cinema Portrait Studio & 3D LUT Creator.
 
-Pure C-end consumer impulse app (0% B2B):
-  - Calls REAL generative AI image-to-image transformation (`POST /api/species/ai-glow/remix`) via
-    live Gemini Image REST (`gemini-3.1-flash-lite-image` / `gemini-2.5-flash-image`) & `treg`
-    generative image rails (`google-ai.image-gen.gemini-3-1-flash-lite-image` / FLUX Schnell).
-  - Honest Fallback Law: NEVER pretends a CSS/Canvas filter is AI. Every response explicitly states
-    `ai_generated: true` (with exact model & provider) or `ai_generated: false` (`client_lut_studio`
-    fallback only when upstream rate-limits or credentials are absent).
-  - Free instant preview -> $9 / $19 / $49 live Creem or Base USDC unlock removing preview watermark,
-    unlocking unlimited HD AI style transformations, 6-style batch exports, and real `.cube` 3D LUTs!
+Pure consumer photo app:
+  - Generates real AI cinema portrait styles (`POST /api/species/ai-glow/remix`) with
+    honest fallback (`ai_generated: true/false`) when upstream capacity is busy.
+  - Protects unpaid previews with downscaled, visibly watermarked output while caching the
+    clean HD render in a bounded preview cache for instant unlock delivery via
+    `get_ai_glow_hd_download` (`POST /api/species/ai-glow/download`).
+  - Differentiates paid tiers ($9 -> 15 HD renders, $19 -> 50 HD renders, $49 -> 200 HD renders)
+    and resets daily free previews per 24h UTC window.
 """
 from __future__ import annotations
 
+import base64
 from datetime import datetime, timezone
+import io
+import math
 from pathlib import Path
+import re
+import secrets
 import sqlite3
-from typing import Any, Dict, Mapping
+import struct
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 from ..ai_provider_client import (
     AI_GLOW_STYLES,
@@ -26,15 +31,45 @@ from ..ai_provider_client import (
 from ..creem_usdc_rail import DEFAULT_ROAS_DB, verify_unlock_token
 from .shared_ui import render_app_shell
 
-FREE_AI_PREVIEWS_PER_SESSION = 2
-PAID_AI_REMIX_CAP_PER_ORDER = 25
+FREE_AI_PREVIEWS_PER_DAY = 2
+FREE_AI_PREVIEWS_PER_SESSION = FREE_AI_PREVIEWS_PER_DAY
+PAID_TIER_RENDER_QUOTAS: Dict[int, int] = {
+    9: 15,
+    19: 50,
+    49: 200,
+}
+PAID_AI_REMIX_CAP_PER_ORDER = PAID_TIER_RENDER_QUOTAS[9]
+
+GLOW_PREVIEW_CACHE_DIRNAME = "glow_previews"
+GLOW_PREVIEW_CACHE_MAX_FILES = 40
+PREVIEW_MAX_WIDTH = 480
+PREVIEW_JPEG_QUALITY = 65
+PREVIEW_WATERMARK_TEXT = "GLOW STUDIO PREVIEW \u00b7 UNLOCK HD"
+
+_HEX_PREVIEW_ID_RE = re.compile(r"^[0-9a-f]{8,64}$")
 
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _utc_day() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def _tier_render_quota(tier_usd: int) -> int:
+    tier = int(tier_usd or 9)
+    if tier in PAID_TIER_RENDER_QUOTAS:
+        return PAID_TIER_RENDER_QUOTAS[tier]
+    if tier >= 49:
+        return PAID_TIER_RENDER_QUOTAS[49]
+    if tier >= 19:
+        return PAID_TIER_RENDER_QUOTAS[19]
+    return PAID_TIER_RENDER_QUOTAS[9]
+
+
 def _init_glow_audit_db(db_path: Path) -> sqlite3.Connection:
+    db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), timeout=15.0)
     conn.execute("PRAGMA journal_mode=WAL")
@@ -54,8 +89,316 @@ def _init_glow_audit_db(db_path: Path) -> sqlite3.Connection:
         )
         """
     )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_ai_glow_renders_sess_day "
+        "ON ai_glow_renders (paid, session_key, created_at_utc)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_ai_glow_renders_order "
+        "ON ai_glow_renders (order_id)"
+    )
     conn.commit()
     return conn
+
+
+def _count_paid_renders(db_path: Path, order_id: str) -> int:
+    if not order_id:
+        return 0
+    conn = _init_glow_audit_db(db_path)
+    try:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM ai_glow_renders WHERE order_id = ? AND ai_generated = 1",
+            (order_id,),
+        ).fetchone()
+        return int(row[0]) if row else 0
+    finally:
+        conn.close()
+
+
+def _strip_data_url(raw_b64: str, fallback_mime: str = "image/png") -> Tuple[str, str]:
+    s = str(raw_b64 or "").strip()
+    if s.startswith("data:") and ";base64," in s:
+        header, payload = s.split(";base64,", 1)
+        mime = header[5:].strip() or fallback_mime
+        return payload.strip(), mime
+    return s, fallback_mime
+
+
+def _detect_mime_and_ext(raw_bytes: bytes, fallback_mime: str = "image/png") -> Tuple[str, str]:
+    if raw_bytes.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg", ".jpg"
+    if raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png", ".png"
+    if len(raw_bytes) >= 12 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
+        return "image/webp", ".webp"
+    low = str(fallback_mime or "").strip().lower()
+    if "jpeg" in low or "jpg" in low:
+        return "image/jpeg", ".jpg"
+    if "webp" in low:
+        return "image/webp", ".webp"
+    return "image/png", ".png"
+
+
+def _sniff_image_dimensions(raw_bytes: bytes) -> Tuple[int, int]:
+    """Best-effort pure-Python width/height sniff for PNG/JPEG, clamped to preview width."""
+    w, h = 480, 640
+    try:
+        if len(raw_bytes) >= 24 and raw_bytes.startswith(b"\x89PNG\r\n\x1a\n") and raw_bytes[12:16] == b"IHDR":
+            pw, ph = struct.unpack(">II", raw_bytes[16:24])
+            if 16 <= pw <= 16384 and 16 <= ph <= 16384:
+                w, h = int(pw), int(ph)
+        elif len(raw_bytes) >= 4 and raw_bytes[:2] == b"\xff\xd8":
+            pos = 2
+            n = len(raw_bytes)
+            while pos + 4 <= n:
+                if raw_bytes[pos] != 0xFF:
+                    pos += 1
+                    continue
+                while pos < n and raw_bytes[pos] == 0xFF:
+                    pos += 1
+                if pos >= n:
+                    break
+                marker = raw_bytes[pos]
+                pos += 1
+                if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                    continue
+                if pos + 2 > n:
+                    break
+                seg_len = struct.unpack(">H", raw_bytes[pos : pos + 2])[0]
+                if seg_len < 2 or pos + seg_len > n:
+                    break
+                if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                    if seg_len >= 7:
+                        jh, jw = struct.unpack(">HH", raw_bytes[pos + 3 : pos + 7])
+                        if 16 <= jw <= 16384 and 16 <= jh <= 16384:
+                            w, h = int(jw), int(jh)
+                    break
+                pos += seg_len
+    except Exception:
+        pass
+
+    if w > PREVIEW_MAX_WIDTH:
+        h = max(1, int(round(h * (float(PREVIEW_MAX_WIDTH) / float(w)))))
+        w = PREVIEW_MAX_WIDTH
+    return w, h
+
+
+def _save_hd_preview_cache(hd_bytes: bytes, hd_mime: str, *, db_path: Path) -> str:
+    """Save clean HD bytes into bounded preview cache (pruned to newest 40 files)."""
+    cache_dir = Path(db_path).parent / GLOW_PREVIEW_CACHE_DIRNAME
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    preview_id = secrets.token_hex(12)
+    _, ext = _detect_mime_and_ext(hd_bytes, fallback_mime=hd_mime)
+    target = cache_dir / f"{preview_id}{ext}"
+    target.write_bytes(hd_bytes)
+
+    try:
+        entries = []
+        for p in cache_dir.iterdir():
+            if p.is_file() and not p.is_symlink():
+                try:
+                    st = p.stat()
+                    entries.append((st.st_mtime_ns, p.name, p))
+                except OSError:
+                    continue
+        if len(entries) > GLOW_PREVIEW_CACHE_MAX_FILES:
+            entries.sort(key=lambda item: (item[0], item[1]), reverse=True)
+            for _, _, old_path in entries[GLOW_PREVIEW_CACHE_MAX_FILES:]:
+                if old_path != target:
+                    try:
+                        old_path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+    except OSError:
+        pass
+    return preview_id
+
+
+def _load_pil_font(image_font_mod: Any, font_size: int) -> Any:
+    for font_path in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/System/Library/Fonts/Helvetica.ttc",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    ):
+        try:
+            if Path(font_path).is_file():
+                return image_font_mod.truetype(font_path, font_size)
+        except Exception:
+            continue
+    try:
+        return image_font_mod.load_default(size=font_size)
+    except TypeError:
+        return image_font_mod.load_default()
+
+
+def _build_watermarked_preview(hd_bytes: bytes, hd_mime: str) -> Tuple[str, str, str, int]:
+    """Return (preview_b64, preview_mime, preview_data_url, preview_bytes_len).
+
+    Uses Pillow to downscale (<=480px wide) and burn a visible diagonal tiled watermark
+    into JPEG quality 65 bytes when available; otherwise returns a watermarked SVG data URI
+    so saving the preview image never yields a clean raw HD photo.
+    """
+    try:
+        from PIL import Image, ImageDraw, ImageFont  # type: ignore[import-not-found]
+    except ImportError:
+        Image = None  # type: ignore[assignment]
+        ImageDraw = None  # type: ignore[assignment]
+        ImageFont = None  # type: ignore[assignment]
+
+    if Image is not None and ImageDraw is not None and ImageFont is not None:
+        try:
+            with Image.open(io.BytesIO(hd_bytes)) as src_im:
+                im = src_im.convert("RGBA")
+                w, h = im.size
+                if w > PREVIEW_MAX_WIDTH:
+                    new_h = max(1, int(round(h * (float(PREVIEW_MAX_WIDTH) / float(w)))))
+                    resample_cls = getattr(Image, "Resampling", Image)
+                    resample = getattr(resample_cls, "LANCZOS", getattr(Image, "BICUBIC", 3))
+                    im = im.resize((PREVIEW_MAX_WIDTH, new_h), resample)
+                    w, h = im.size
+
+                diag = int(math.ceil(math.hypot(w, h))) + 160
+                overlay = Image.new("RGBA", (diag, diag), (0, 0, 0, 0))
+                draw = ImageDraw.Draw(overlay)
+                font_size = max(13, int(round(w * 0.04)))
+                font = _load_pil_font(ImageFont, font_size)
+                if hasattr(draw, "textbbox"):
+                    bbox = draw.textbbox((0, 0), PREVIEW_WATERMARK_TEXT, font=font)
+                    tw = max(120, int(bbox[2] - bbox[0]))
+                    th = max(16, int(bbox[3] - bbox[1]))
+                else:
+                    tw, th = 220, 20
+
+                step_x = tw + 44
+                step_y = max(th * 4, 68)
+                row_idx = 0
+                for y in range(-step_y, diag + step_y, step_y):
+                    x_off = (step_x // 2) if (row_idx % 2 == 1) else 0
+                    for x in range(-step_x, diag + step_x, step_x):
+                        draw.text((x + x_off + 1, y + 1), PREVIEW_WATERMARK_TEXT, font=font, fill=(0, 0, 0, 96))
+                        draw.text((x + x_off, y), PREVIEW_WATERMARK_TEXT, font=font, fill=(255, 255, 255, 136))
+                    row_idx += 1
+
+                resample_cls = getattr(Image, "Resampling", Image)
+                rot_res = getattr(resample_cls, "BICUBIC", getattr(Image, "BICUBIC", 3))
+                rotated = overlay.rotate(30, resample=rot_res, expand=False)
+                left = (rotated.width - w) // 2
+                top = (rotated.height - h) // 2
+                wm_crop = rotated.crop((left, top, left + w, top + h))
+
+                composited = Image.alpha_composite(im, wm_crop).convert("RGB")
+                buf = io.BytesIO()
+                composited.save(buf, format="JPEG", quality=PREVIEW_JPEG_QUALITY, optimize=True)
+                out_bytes = buf.getvalue()
+                out_b64 = base64.b64encode(out_bytes).decode("ascii")
+                out_mime = "image/jpeg"
+                return out_b64, out_mime, f"data:{out_mime};base64,{out_b64}", len(out_bytes)
+        except Exception:
+            pass
+
+    # Fallback when Pillow is absent or input bytes cannot be decoded by Pillow:
+    # Wrap preview in a watermarked SVG data URI so right-click saving never yields a clean raw HD JPEG.
+    w, h = _sniff_image_dimensions(hd_bytes)
+    safe_mime, _ = _detect_mime_and_ext(hd_bytes, fallback_mime=hd_mime)
+    hd_b64 = base64.b64encode(hd_bytes).decode("ascii")
+    svg_markup = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+        "<defs>"
+        '<pattern id="glowWm" width="320" height="108" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)">'
+        '<text x="11" y="56" font-family="system-ui,-apple-system,Segoe UI,sans-serif" '
+        'font-size="14" font-weight="700" letter-spacing="1" fill="rgba(0,0,0,0.38)">'
+        f"{PREVIEW_WATERMARK_TEXT}</text>"
+        '<text x="10" y="55" font-family="system-ui,-apple-system,Segoe UI,sans-serif" '
+        'font-size="14" font-weight="700" letter-spacing="1" fill="rgba(255,255,255,0.52)">'
+        f"{PREVIEW_WATERMARK_TEXT}</text>"
+        "</pattern>"
+        "</defs>"
+        f'<image href="data:{safe_mime};base64,{hd_b64}" width="{w}" height="{h}" preserveAspectRatio="xMidYMid meet"/>'
+        f'<rect x="0" y="0" width="{w}" height="{h}" fill="url(#glowWm)"/>'
+        "</svg>"
+    )
+    svg_bytes = svg_markup.encode("utf-8")
+    svg_b64 = base64.b64encode(svg_bytes).decode("ascii")
+    svg_mime = "image/svg+xml"
+    return svg_b64, svg_mime, f"data:{svg_mime};base64,{svg_b64}", len(svg_bytes)
+
+
+def get_ai_glow_hd_download(
+    preview_id: str,
+    unlock_token: str,
+    *,
+    db_path: Path = DEFAULT_ROAS_DB,
+) -> Dict[str, Any]:
+    """Deliver clean watermark-free HD portrait from cache after verified paid unlock."""
+    db_path = Path(db_path)
+    tok = str(unlock_token or "").strip()
+    ver = verify_unlock_token(tok, slug="ai-glow-remix", db_path=db_path) if tok else {"valid": False, "reason": "missing_unlock_token"}
+    if not ver.get("valid"):
+        return {
+            "ok": False,
+            "http_status": 402,
+            "error": f"payment_required:{ver.get('reason') or 'invalid_unlock_token'}",
+            "checkout_endpoint": "/api/species/checkout",
+            "price_usd": 9,
+        }
+
+    clean_id = str(preview_id or "").strip().lower()
+    if not _HEX_PREVIEW_ID_RE.fullmatch(clean_id):
+        return {
+            "ok": False,
+            "http_status": 404,
+            "error": "invalid_preview_id",
+        }
+
+    cache_dir = (db_path.parent / GLOW_PREVIEW_CACHE_DIRNAME).resolve()
+    found_path: Optional[Path] = None
+    found_mime = "image/png"
+    for ext, mime in ((".jpg", "image/jpeg"), (".png", "image/png"), (".webp", "image/webp")):
+        cand = cache_dir / f"{clean_id}{ext}"
+        try:
+            resolved = cand.resolve()
+        except OSError:
+            continue
+        if resolved.parent == cache_dir and resolved.is_file() and not cand.is_symlink():
+            found_path = resolved
+            found_mime = mime
+            break
+
+    if found_path is None:
+        return {
+            "ok": False,
+            "http_status": 404,
+            "error": "preview_not_found",
+        }
+
+    try:
+        raw_bytes = found_path.read_bytes()
+    except OSError:
+        return {
+            "ok": False,
+            "http_status": 404,
+            "error": "preview_unreadable",
+        }
+
+    b64 = base64.b64encode(raw_bytes).decode("ascii")
+    tier_usd = int(ver.get("tier_usd") or 9)
+    tier_cap = _tier_render_quota(tier_usd)
+    used = _count_paid_renders(db_path, str(ver.get("order_id") or ""))
+    return {
+        "ok": True,
+        "http_status": 200,
+        "preview_id": clean_id,
+        "mime_type": found_mime,
+        "image_base64": b64,
+        "image_data_url": f"data:{found_mime};base64,{b64}",
+        "bytes_len": len(raw_bytes),
+        "paid_hd_unlocked": True,
+        "watermark_applied": False,
+        "tier_usd": tier_usd,
+        "renders_remaining": max(0, tier_cap - used),
+        "renders_cap": tier_cap,
+    }
 
 
 def execute_ai_glow_remix_request(
@@ -65,7 +408,8 @@ def execute_ai_glow_remix_request(
     session_key: str = "anon",
     ai_generator: Any = None,
 ) -> Dict[str, Any]:
-    """Process `POST /api/species/ai-glow/remix` with real generative AI & honest fallback."""
+    """Process `POST /api/species/ai-glow/remix` with watermark protection, tier quotas, and honest fallback."""
+    db_path = Path(db_path)
     style_id = str(payload.get("style_id") or "tokyo").strip().lower()
     if style_id not in AI_GLOW_STYLES:
         style_id = "tokyo"
@@ -78,8 +422,12 @@ def execute_ai_glow_remix_request(
     ver = verify_unlock_token(unlock_token, slug="ai-glow-remix", db_path=db_path) if unlock_token else {"valid": False}
     is_paid = bool(ver.get("valid"))
     order_id = str(ver.get("order_id") or "") if is_paid else ""
+    tier_usd = int(ver.get("tier_usd") or 9) if is_paid else 0
+    paid_cap = _tier_render_quota(tier_usd) if is_paid else 0
     clean_sess = str(session_key or "anon").strip()[:64]
+    today_utc = _utc_day()
 
+    used = 0
     conn = _init_glow_audit_db(db_path)
     try:
         if is_paid:
@@ -89,23 +437,30 @@ def execute_ai_glow_remix_request(
                     (order_id,),
                 ).fetchone()[0]
             )
-            if used >= PAID_AI_REMIX_CAP_PER_ORDER:
+            if used >= paid_cap:
                 return {
                     "ok": False,
                     "http_status": 429,
                     "ai_generated": False,
-                    "error": f"order_ai_quota_reached:{PAID_AI_REMIX_CAP_PER_ORDER}",
+                    "paid_hd_unlocked": True,
+                    "tier_usd": tier_usd,
+                    "renders_remaining": 0,
+                    "renders_cap": paid_cap,
+                    "error": f"order_ai_quota_reached:{paid_cap}",
                 }
         else:
-            # Free tier: allow up to FREE_AI_PREVIEWS_PER_SESSION real AI previews per session key,
-            # then require $9 Creem / Base USDC unlock for HD pack!
+            # Daily 24h free quota keyed by (session_key, YYYY-MM-DD) instead of permanent IP lockout.
             used = int(
                 conn.execute(
-                    "SELECT COUNT(*) FROM ai_glow_renders WHERE paid = 0 AND session_key = ? AND ai_generated = 1",
-                    (clean_sess,),
+                    """
+                    SELECT COUNT(*) FROM ai_glow_renders
+                    WHERE paid = 0 AND session_key = ? AND ai_generated = 1
+                      AND substr(created_at_utc, 1, 10) = ?
+                    """,
+                    (clean_sess, today_utc),
                 ).fetchone()[0]
             )
-            if used >= FREE_AI_PREVIEWS_PER_SESSION:
+            if used >= FREE_AI_PREVIEWS_PER_DAY:
                 return {
                     "ok": False,
                     "http_status": 402,
@@ -113,6 +468,7 @@ def execute_ai_glow_remix_request(
                     "error": "free_ai_preview_limit_reached",
                     "checkout_endpoint": "/api/species/checkout",
                     "price_usd": 9,
+                    "window_utc_day": today_utc,
                 }
     finally:
         conn.close()
@@ -127,7 +483,18 @@ def execute_ai_glow_remix_request(
         allow_treg=True,
     )
 
-    ai_ok = bool(res.get("ok") and res.get("ai_generated"))
+    raw_b64, res_mime = _strip_data_url(
+        str(res.get("image_base64") or ""),
+        fallback_mime=str(res.get("mime_type") or "image/png"),
+    )
+    hd_bytes = b""
+    if bool(res.get("ok") and res.get("ai_generated")) and raw_b64:
+        try:
+            hd_bytes = base64.b64decode(raw_b64)
+        except Exception:
+            hd_bytes = b""
+
+    ai_ok = bool(res.get("ok") and res.get("ai_generated") and len(hd_bytes) > 0)
     conn = _init_glow_audit_db(db_path)
     try:
         conn.execute(
@@ -144,7 +511,7 @@ def execute_ai_glow_remix_request(
                 1 if ai_ok else 0,
                 str(res.get("provider") or "none")[:80],
                 str(res.get("model") or "none")[:80],
-                int(res.get("bytes_len") or 0),
+                len(hd_bytes) if ai_ok else int(res.get("bytes_len") or 0),
                 _utc_now(),
             ),
         )
@@ -153,32 +520,57 @@ def execute_ai_glow_remix_request(
         conn.close()
 
     if ai_ok:
+        hd_mime, _ = _detect_mime_and_ext(hd_bytes, fallback_mime=res_mime)
+        used_after = used + 1
+        if is_paid:
+            hd_b64 = base64.b64encode(hd_bytes).decode("ascii")
+            return {
+                "ok": True,
+                "http_status": 200,
+                "ai_generated": True,
+                "paid_hd_unlocked": True,
+                "watermark_applied": False,
+                "tier_usd": tier_usd,
+                "renders_remaining": max(0, paid_cap - used_after),
+                "renders_cap": paid_cap,
+                "mode": res.get("mode") or ("img2img_ai" if image_b64 else "text2img_ai"),
+                "style_id": style_id,
+                "style_name": res.get("style_name") or AI_GLOW_STYLES[style_id]["name"],
+                "mime_type": hd_mime,
+                "image_data_url": f"data:{hd_mime};base64,{hd_b64}",
+                "image_base64": hd_b64,
+                "bytes_len": len(hd_bytes),
+            }
+
+        # Free preview: save clean HD render to bounded cache and return visibly watermarked preview only.
+        preview_id = _save_hd_preview_cache(hd_bytes, hd_mime, db_path=db_path)
+        prev_b64, prev_mime, prev_data_url, prev_len = _build_watermarked_preview(hd_bytes, hd_mime)
         return {
             "ok": True,
             "http_status": 200,
             "ai_generated": True,
-            "paid_hd_unlocked": is_paid,
-            "watermark_applied": not is_paid,
-            "provider": res.get("provider"),
-            "model": res.get("model"),
+            "paid_hd_unlocked": False,
+            "watermark_applied": True,
+            "preview_id": preview_id,
             "mode": res.get("mode") or ("img2img_ai" if image_b64 else "text2img_ai"),
             "style_id": style_id,
             "style_name": res.get("style_name") or AI_GLOW_STYLES[style_id]["name"],
-            "mime_type": res.get("mime_type") or "image/png",
-            "image_base64": res.get("image_base64") or "",
-            "bytes_len": int(res.get("bytes_len") or 0),
-            "sha256": res.get("sha256") or "",
+            "mime_type": prev_mime,
+            "image_data_url": prev_data_url,
+            "image_base64": prev_b64,
+            "bytes_len": prev_len,
+            "free_previews_remaining": max(0, FREE_AI_PREVIEWS_PER_DAY - used_after),
         }
 
-    # Honest fallback: NEVER claim local Canvas grading is AI!
+    # Honest fallback: clearly distinguish instant color grading from AI portraits.
     return {
         "ok": False,
         "http_status": 503,
         "ai_generated": False,
         "fallback_mode": "client_lut_studio",
         "honest_notice": (
-            "Upstream generative AI image model is currently rate-limited or busy. "
-            "You can still use the On-Device LUT Color Studio below (clearly labeled non-AI) or retry shortly."
+            "Our AI portrait studio is briefly at peak demand. "
+            "You can fine-tune the Instant Color Studio controls below or retry in a moment."
         ),
         "style_id": style_id,
         "error": str(res.get("error") or "upstream_ai_unavailable"),
@@ -186,51 +578,98 @@ def execute_ai_glow_remix_request(
 
 
 def render_ai_glow_remix(live_bundle: Mapping[str, Any] | None = None, *, lang: str = "en") -> str:
-    apple_apps = ((live_bundle or {}).get("apple_feed") or {}).get("apps") or []
-    top_app = apple_apps[0]["name"] if apple_apps else "US Top Photo Charts"
+    _ = live_bundle  # Reserved for shared species renderer interface
     caps = inspect_ai_and_mail_capabilities()
     ai_ready = bool(caps.get("gemini_text_ready") or caps.get("treg_image_and_tiktok_ready"))
     ai_status_label = (
-        "Live Generative AI Vision Engine Online (Gemini 3.1 Image / FLUX)"
+        "AI Cinema Portrait Studio Ready · 2 Free Daily Previews"
         if ai_ready
-        else "On-Device Color Grading Studio Ready"
+        else "Instant Color Grading Studio Ready"
+    )
+
+    extra_head = (
+        "<style>"
+        ".glow-stage{position:relative;width:100%;aspect-ratio:3/4;max-height:540px;background:radial-gradient(circle at 30% 20%,#262B3A,#10110F 72%);"
+        "border-radius:12px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;cursor:ew-resize}"
+        ".glow-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}"
+        ".glow-after-clip{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;will-change:clip-path}"
+        ".glow-divider{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.92);box-shadow:0 0 12px rgba(0,0,0,.55);"
+        "transform:translateX(-1px);pointer-events:none;z-index:4}"
+        ".glow-knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:999px;"
+        "background:#fff;color:#10110F;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;"
+        "box-shadow:0 4px 14px rgba(0,0,0,.35)}"
+        ".glow-tag{position:absolute;top:10px;z-index:5;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;"
+        "letter-spacing:.03em;background:rgba(16,17,15,.68);color:#fff;backdrop-filter:blur(6px);pointer-events:none}"
+        ".glow-tag-l{left:10px}.glow-tag-r{right:10px}"
+        ".glow-busy{position:absolute;inset:0;z-index:8;background:rgba(16,17,15,.74);backdrop-filter:blur(4px);"
+        "display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:20px}"
+        ".glow-spinner{width:38px;height:38px;border:3px solid rgba(255,255,255,.26);border-top-color:#34D399;border-radius:50%;"
+        "animation:glowSpin .85s linear infinite}"
+        "@keyframes glowSpin{to{transform:rotate(360deg)}}"
+        ".btn:disabled{opacity:.58;cursor:not-allowed}"
+        ".glow-unlocked-card{border:1.5px solid var(--acc);background:#F2FBF6;border-radius:12px;padding:14px;margin-top:14px}"
+        ".glow-upsell-bar{display:none;margin-top:10px;padding:12px;border-radius:10px;background:#F2FBF6;border:1px solid #B7E4CA}"
+        "</style>"
     )
 
     body_html = (
         "<div class='grid2'>"
         "<div class='panel'>"
         "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px'>"
-        "<strong>Live Photo Preview &amp; Real AI Output</strong>"
+        "<strong>Before &amp; After Portrait Studio</strong>"
         "<div style='display:flex;gap:8px;flex-wrap:wrap'>"
-        "<label class='btn sm' style='cursor:pointer'>Upload Photo<input id='glow-file' type='file' accept='image/*' style='display:none'></label>"
-        "<button type='button' class='btn sec sm' onclick='window.__loadStudioSample()'>Load Studio Sample</button>"
+        "<label class='btn sm' style='cursor:pointer'>Upload Your Photo<input id='glow-file' type='file' accept='image/*' style='display:none'></label>"
+        "<button type='button' class='btn sec sm' onclick='window.__loadStudioSample()'>Showcase Sample</button>"
         "</div></div>"
-        f"<div id='ai-mode-badge' class='surf' style='margin-bottom:10px;font-size:12px'><strong>Engine Status:</strong> {ai_status_label}. "
-        "Click <strong>Generate Real AI Remix</strong> for true neural image transformation (never disguised CSS filters).</div>"
-        "<div style='position:relative;background:#10110F;border-radius:10px;overflow:hidden;min-height:320px;display:flex;align-items:center;justify-content:center'>"
-        "<canvas id='glow-canvas' width='720' height='900' style='max-width:100%;height:auto;display:block'></canvas>"
-        "<img id='ai-result-img' alt='Real AI Style Remix Output' style='display:none;max-width:100%;height:auto;border-radius:10px'>"
+        f"<div id='ai-mode-badge' class='surf' style='margin-bottom:10px;font-size:12px'><strong>Studio Status:</strong> {ai_status_label}. "
+        "Drag the divider below to compare Before &amp; After, then click <strong>Generate Cinema Portrait</strong>.</div>"
+        "<div id='glow-stage' class='glow-stage' aria-label='Interactive Before and After Portrait Comparison'>"
+        "<canvas id='before-canvas' width='720' height='960' class='glow-layer'></canvas>"
+        "<div id='glow-after-clip' class='glow-after-clip' style='clip-path:inset(0 32% 0 0)'>"
+        "<canvas id='glow-canvas' width='720' height='960' class='glow-layer'></canvas>"
+        "<img id='ai-result-img' alt='AI Cinema Portrait Result' class='glow-layer' style='display:none'>"
+        "</div>"
+        "<div id='glow-divider' class='glow-divider' style='left:68%'><div class='glow-knob' aria-hidden='true'>&#8596;</div></div>"
+        "<span class='glow-tag glow-tag-l' id='glow-after-tag'>After &middot; Cinema Glow</span>"
+        "<span class='glow-tag glow-tag-r'>Before</span>"
+        "<div id='glow-busy-overlay' class='glow-busy'>"
+        "<div class='glow-spinner'></div>"
+        "<div id='glow-busy-text' style='font-weight:700;font-size:14px'>Generating your cinema portrait (~5s)...</div>"
+        "<div class='mut' style='color:rgba(255,255,255,.78)'>Please keep this tab open &mdash; crafting studio lighting &amp; bokeh</div>"
+        "</div>"
         "</div>"
         "<div style='margin-top:10px'>"
-        "<label class='fld' for='glow-split'>On-Device LUT Compare Split (<span id='split-pct'>100</span>% Graded)</label>"
-        "<input id='glow-split' type='range' min='0' max='100' value='100' oninput='window.__renderGlow()'>"
+        "<label class='fld' for='glow-split'>Before / After Wipe (<span id='split-pct'>68</span>% After)</label>"
+        "<input id='glow-split' type='range' min='0' max='100' value='68' oninput='window.__updateWipe(this.value)'>"
         "</div>"
+        "<div id='glow-preview-upsell' class='glow-upsell-bar'>"
+        "<div style='display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'>"
+        "<div style='font-size:13px'><strong>Your portrait is ready!</strong> Remove the watermark &amp; download the clean HD Studio photo immediately.</div>"
+        "<button type='button' class='btn sm' onclick='window.__startGlowCheckout(9)'>Unlock Clean HD ($9)</button>"
+        "</div></div>"
         "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px'>"
-        "<button type='button' id='btn-real-ai-remix' class='btn sm' onclick='window.__runRealAiRemix()'>Generate Real AI Remix</button>"
-        "<button type='button' class='btn sec sm' onclick='window.__toggleCanvasView()'>Show On-Device LUT</button>"
-        "<button type='button' id='btn-4k-export' class='btn sec sm' onclick='window.__export4kOrUnlock()'>Unlock HD AI Pack ($9)</button>"
-        "<button type='button' id='btn-batch-export' class='btn sec sm' onclick='window.__exportAllPresets()'>Export All 6 LUTs</button>"
+        "<button type='button' id='btn-real-ai-remix' class='btn sm js-glow-gen-btn' data-idle='Generate Cinema Portrait' onclick='window.__runRealAiRemix()'>Generate Cinema Portrait</button>"
+        "<button type='button' class='btn sec sm' onclick='window.__toggleCanvasView()'>Instant Color View</button>"
+        "<button type='button' id='btn-hd-export' class='btn sec sm' onclick='window.__exportHdOrUnlock()'>Unlock HD Studio ($9)</button>"
+        "<button type='button' id='btn-batch-export' class='btn sec sm' onclick='window.__exportAllPresets()'>Export All 6 Looks</button>"
         "<button type='button' id='btn-cube-export' class='btn sec sm' onclick='window.__exportCubeLut()'>Download .CUBE 3D LUT</button>"
         "</div>"
         "<div id='glow-msg' class='mut' style='margin-top:8px'></div>"
+        "<div style='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--bd)'>"
+        "<span class='mut' style='font-weight:700'>Share your look:</span>"
+        "<button type='button' class='btn sec sm' onclick='window.__shareGlow(\"x\")'>Share on X</button>"
+        "<button type='button' class='btn sec sm' onclick='window.__shareGlow(\"tg\")'>Share on Telegram</button>"
+        "<button type='button' class='btn sec sm' onclick='window.__shareGlow(\"copy\")'>Copy Invite Link</button>"
+        "</div>"
+        "<div id='glow-share-status' class='mut' style='margin-top:4px'></div>"
         "</div>"
         "<div class='panel'>"
-        "<h3>1. Choose Real AI Transformation Style</h3>"
+        "<h3>1. Pick Your Cinema Portrait Style</h3>"
         "<div class='grid3' id='preset-grid' style='margin-bottom:12px'></div>"
-        "<label class='fld' for='ai-custom-prompt'>Optional AI Style Directive (Sent to Live Vision/Image Model)</label>"
-        "<input id='ai-custom-prompt' placeholder='e.g. neon rain reflections, soft golden bokeh, Vogue editorial lighting'>"
-        "<button type='button' class='btn full' style='margin-top:10px' onclick='window.__runRealAiRemix()'>Run Real Generative AI Transform Now</button>"
-        "<h3 style='margin-top:18px'>2. Companion On-Device Color Grade Controls (Instant Local LUT)</h3>"
+        "<label class='fld' for='ai-custom-prompt'>Optional Lighting Note</label>"
+        "<input id='ai-custom-prompt' placeholder='e.g. rain reflections, soft golden bokeh, magazine studio light'>"
+        "<button type='button' id='btn-real-ai-remix-main' class='btn full js-glow-gen-btn' data-idle='Generate Cinema Portrait Now' style='margin-top:10px' onclick='window.__runRealAiRemix()'>Generate Cinema Portrait Now</button>"
+        "<h3 style='margin-top:18px'>2. Instant Color Studio Sliders</h3>"
         "<label class='fld' for='sl-glow'>Halation Glow Bloom (<span id='v-glow'>45</span>%)</label>"
         "<input id='sl-glow' type='range' min='0' max='100' value='45' oninput='window.__renderGlow()'>"
         "<label class='fld' for='sl-warm'>Warmth / Skin Tone (<span id='v-warm'>18</span>)</label>"
@@ -241,163 +680,714 @@ def render_ai_glow_remix(live_bundle: Mapping[str, Any] | None = None, *, lang: 
         "<input id='sl-vig' type='range' min='0' max='80' value='28' oninput='window.__renderGlow()'>"
         "<label class='fld' for='sl-grain'>35mm Film Grain (<span id='v-grain'>12</span>%)</label>"
         "<input id='sl-grain' type='range' min='0' max='50' value='12' oninput='window.__renderGlow()'>"
-        "<div class='lock-box'>"
-        "<strong>Pro HD AI Pack ($9) Includes:</strong>"
+        "<div id='glow-lock-box' class='lock-box'>"
+        "<strong>HD Photo Pack ($9 One-Time) Includes:</strong>"
         "<ul class='mut' style='margin:6px 0 10px;padding-left:18px'>"
-        "<li>Up to 25 real server-side Generative AI image transformations (zero watermark, full 1K/HD download)</li>"
-        "<li>1-click batch render of all 6 viral TikTok looks</li>"
-        "<li>Real Adobe/CapCut-compatible <code>.cube</code> 3D LUT file exported from your exact sliders</li>"
+        "<li>15 watermark-free HD Studio AI portrait renders (instant clean download)</li>"
+        "<li>1 custom CapCut / Premiere / DaVinci <code>.CUBE</code> 3D LUT file</li>"
+        "<li>Upgrade anytime to Creator ($19 &middot; 50 renders + all 6 LUTs) or Studio Collector ($49 &middot; 200 renders)</li>"
         "</ul>"
-        "<button type='button' class='btn full' onclick='window.__openCheckout(9)'>Unlock HD AI Pack — $9 (Creem / Base USDC)</button>"
+        "<button type='button' class='btn full' onclick='window.__startGlowCheckout(9)'>Unlock HD Photo Pack &mdash; $9 (Card / Apple Pay / USDC)</button>"
+        "</div>"
+        "<div id='glow-unlocked-box' class='glow-unlocked-card' style='display:none'>"
+        "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap'>"
+        "<strong id='glow-unlocked-title'>HD Photo Pack Active</strong>"
+        "<span class='ok-badge'><span id='glow-renders-remaining'>15</span> HD renders left</span>"
+        "</div>"
+        "<p class='mut' style='margin:6px 0 8px'>Watermarks are removed. Save your pass token below to restore access on another device:</p>"
+        "<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'>"
+        "<code id='glow-unlock-token-display' style='flex:1;min-width:160px'></code>"
+        "<button type='button' class='btn sec sm' onclick='window.__copyUnlockToken()'>Copy Token</button>"
+        "</div>"
+        "<div id='glow-copy-tok-msg' class='mut' style='margin-top:6px'></div>"
         "</div>"
         "</div>"
         "</div>"
     )
 
-    app_script = (
-        "(function(){"
-        "const PRESETS=["
-        "{id:'tokyo',name:'Tokyo Neon',glow:58,warm:-8,con:24,vig:34,grain:14,r:1.08,g:0.96,b:1.18,lift:[12,4,22]},"
-        "{id:'golden',name:'Golden Silk',glow:52,warm:34,con:14,vig:24,grain:10,r:1.14,g:1.04,b:0.86,lift:[16,10,0]},"
-        "{id:'portra',name:'Portra 400',glow:28,warm:16,con:10,vig:18,grain:22,r:1.06,g:1.03,b:0.95,lift:[10,8,6]},"
-        "{id:'cyber',name:'Teal & Orange',glow:44,warm:22,con:32,vig:38,grain:12,r:1.16,g:0.98,b:1.06,lift:[0,16,22]},"
-        "{id:'noir',name:'Velvet Noir',glow:48,warm:0,con:42,vig:50,grain:26,r:1.0,g:1.0,b:1.0,lift:[6,6,6],mono:true},"
-        "{id:'seoul',name:'Seoul Glass',glow:66,warm:6,con:8,vig:14,grain:6,r:1.04,g:1.05,b:1.09,lift:[18,16,20]}"
-        "];"
-        "let activePreset=PRESETS[0];"
-        "let srcCanvas=document.createElement('canvas');"
-        "let unlocked=false;let lastAiDataUrl='';let lastAiMeta=null;"
-        "function buildPresetButtons(){const g=document.getElementById('preset-grid');if(!g)return;"
-        "g.innerHTML=PRESETS.map(p=>'<button type=\"button\" class=\"btn '+(p.id===activePreset.id?'':'sec ')+'sm\" onclick=\"window.__pickPreset(\\''+p.id+'\\')\">'+p.name+'</button>').join('');}"
-        "window.__pickPreset=function(id){const found=PRESETS.find(p=>p.id===id);if(!found)return;activePreset=found;"
-        "document.getElementById('sl-glow').value=found.glow;document.getElementById('sl-warm').value=found.warm;"
-        "document.getElementById('sl-con').value=found.con;document.getElementById('sl-vig').value=found.vig;"
-        "document.getElementById('sl-grain').value=found.grain;buildPresetButtons();window.__renderGlow();};"
-        "window.__toggleCanvasView=function(){document.getElementById('glow-canvas').style.display='block';"
-        "document.getElementById('ai-result-img').style.display='none';};"
-        "window.__loadStudioSample=function(){"
-        "const w=720,h=900;srcCanvas.width=w;srcCanvas.height=h;const c=srcCanvas.getContext('2d');"
-        "const bg=c.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#1D2948');bg.addColorStop(.5,'#5D3A58');bg.addColorStop(1,'#E08C68');c.fillStyle=bg;c.fillRect(0,0,w,h);"
-        "for(let i=0;i<18;i++){c.beginPath();c.fillStyle='rgba(255,215,170,'+(0.06+(i%4)*0.03)+')';"
-        "c.arc((i*97)%w,(i*131)%h,22+(i%5)*18,0,Math.PI*2);c.fill();}"
-        "const halo=c.createRadialGradient(w*0.5,h*0.36,30,w*0.5,h*0.36,280);halo.addColorStop(0,'rgba(255,235,205,0.85)');halo.addColorStop(1,'rgba(255,130,90,0)');"
-        "c.fillStyle=halo;c.fillRect(0,0,w,h);"
-        "c.fillStyle='#241D26';c.beginPath();c.ellipse(w*0.5,h*0.86,210,190,0,Math.PI,0);c.fill();"
-        "c.fillStyle='#E7B398';c.fillRect(w*0.44,h*0.50,w*0.12,115);"
-        "const face=c.createRadialGradient(w*0.47,h*0.34,20,w*0.5,h*0.38,145);face.addColorStop(0,'#F8D2BA');face.addColorStop(.75,'#E3A98C');face.addColorStop(1,'#BC7E64');"
-        "c.fillStyle=face;c.beginPath();c.ellipse(w*0.5,h*0.38,118,148,0,0,Math.PI*2);c.fill();"
-        "c.fillStyle='#1C1520';c.beginPath();c.ellipse(w*0.5,h*0.26,130,86,0,Math.PI,Math.PI*2);c.fill();"
-        "c.fillStyle='#231B24';c.beginPath();c.arc(w*0.43,h*0.37,10,0,Math.PI*2);c.arc(w*0.57,h*0.37,10,0,Math.PI*2);c.fill();"
-        "c.fillStyle='#FFFFFF';c.beginPath();c.arc(w*0.435,h*0.365,3.2,0,Math.PI*2);c.arc(w*0.575,h*0.365,3.2,0,Math.PI*2);c.fill();"
-        "c.strokeStyle='#A95555';c.lineWidth=6;c.lineCap='round';c.beginPath();c.arc(w*0.5,h*0.44,24,0.15*Math.PI,0.85*Math.PI);c.stroke();"
-        "window.__toggleCanvasView();window.__renderGlow();};"
-        "function applyGradeToCanvas(targetCanvas,preset,params,withWatermark){"
-        "const w=srcCanvas.width||720,h=srcCanvas.height||900;targetCanvas.width=w;targetCanvas.height=h;"
-        "const ctx=targetCanvas.getContext('2d');ctx.drawImage(srcCanvas,0,0,w,h);"
-        "const img=ctx.getImageData(0,0,w,h);const d=img.data;"
-        "const splitX=Math.floor(w*(params.split/100));"
-        "const conF=(259*(params.con*2.2+255))/(255*(259-params.con*2.2));"
-        "const warm=params.warm*0.9;const grain=params.grain*0.65;"
-        "for(let y=0;y<h;y++){for(let x=0;x<splitX;x++){"
-        "const i=(y*w+x)*4;let r=d[i],g=d[i+1],b=d[i+2];"
-        "r=conF*(r*preset.r+warm+preset.lift[0]-128)+128;"
-        "g=conF*(g*preset.g+warm*0.25+preset.lift[1]-128)+128;"
-        "b=conF*(b*preset.b-warm*0.85+preset.lift[2]-128)+128;"
-        "if(preset.mono){const lum=0.299*r+0.587*g+0.114*b;r=g=b=lum;}"
-        "if(grain>0){const n=(((x*374761393+y*668265263)^(x*y))&255)/255-0.5;r+=n*grain;g+=n*grain;b+=n*grain;}"
-        "d[i]=Math.max(0,Math.min(255,r));d[i+1]=Math.max(0,Math.min(255,g));d[i+2]=Math.max(0,Math.min(255,b));}}"
-        "ctx.putImageData(img,0,0);"
-        "if(params.glow>0&&splitX>0){ctx.save();ctx.beginPath();ctx.rect(0,0,splitX,h);ctx.clip();"
-        "ctx.globalCompositeOperation='screen';ctx.globalAlpha=Math.min(0.65,params.glow/130);"
-        "ctx.filter='blur('+Math.max(4,Math.round(w*0.018))+'px)';ctx.drawImage(targetCanvas,0,0);ctx.restore();}"
-        "if(params.vig>0&&splitX>0){ctx.save();ctx.beginPath();ctx.rect(0,0,splitX,h);ctx.clip();"
-        "const vg=ctx.createRadialGradient(w/2,h/2,w*0.25,w/2,h/2,w*0.78);"
-        "vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,'+(params.vig/100)+')');"
-        "ctx.fillStyle=vg;ctx.fillRect(0,0,w,h);ctx.restore();}"
-        "if(splitX>0&&splitX<w){ctx.strokeStyle='#FFFFFF';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(splitX,0);ctx.lineTo(splitX,h);ctx.stroke();}"
-        "if(withWatermark){ctx.save();ctx.translate(w/2,h/2);ctx.rotate(-0.45);ctx.font='700 '+Math.max(24,Math.round(w*0.055))+'px system-ui';"
-        "ctx.fillStyle='rgba(255,255,255,0.34)';ctx.textAlign='center';ctx.fillText('ON-DEVICE LUT PREVIEW',0,0);ctx.restore();}}"
-        "function readParams(){return{glow:Number(document.getElementById('sl-glow').value),warm:Number(document.getElementById('sl-warm').value),"
-        "con:Number(document.getElementById('sl-con').value),vig:Number(document.getElementById('sl-vig').value),"
-        "grain:Number(document.getElementById('sl-grain').value),split:Number(document.getElementById('glow-split').value)};}"
-        "window.__renderGlow=function(){const p=readParams();"
-        "document.getElementById('v-glow').textContent=p.glow;document.getElementById('v-warm').textContent=p.warm;"
-        "document.getElementById('v-con').textContent=p.con;document.getElementById('v-vig').textContent=p.vig;"
-        "document.getElementById('v-grain').textContent=p.grain;document.getElementById('split-pct').textContent=p.split;"
-        "applyGradeToCanvas(document.getElementById('glow-canvas'),activePreset,p,!unlocked);};"
-        "function triggerDownload(url,filename){const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();}"
-        "window.__runRealAiRemix=async function(){"
-        "const btn=document.getElementById('btn-real-ai-remix');const msg=document.getElementById('glow-msg');const badge=document.getElementById('ai-mode-badge');"
-        "if(btn)btn.disabled=true;if(msg)msg.textContent='Sending photo to live Generative AI vision model (Gemini Image / FLUX)...';"
-        "window.__trackClick('ai_glow_real_ai_remix');"
-        "try{"
-        "const scaled=document.createElement('canvas');const ratio=Math.min(1,768/Math.max(srcCanvas.width||720,srcCanvas.height||900));"
-        "scaled.width=Math.max(256,Math.round((srcCanvas.width||720)*ratio));scaled.height=Math.max(256,Math.round((srcCanvas.height||900)*ratio));"
-        "scaled.getContext('2d').drawImage(srcCanvas,0,0,scaled.width,scaled.height);"
-        "const dataUrl=scaled.toDataURL('image/jpeg',0.86);"
-        "const u=window.__getSpeciesUnlock();"
-        "const r=await fetch('/api/species/ai-glow/remix',{method:'POST',headers:{'Content-Type':'application/json'},"
-        "body:JSON.stringify({style_id:activePreset.id,custom_prompt:(document.getElementById('ai-custom-prompt').value||'').trim(),"
-        "image_base64:dataUrl,image_mime:'image/jpeg',aspect_ratio:'3:4',unlock_token:(u&&u.unlock_token)||''})});"
-        "const d=await r.json();"
-        "if(r.status===402){if(msg)msg.textContent='Free AI previews used — unlock $9 HD AI Pack for 25 clean neural renders.';window.__openCheckout(9);return;}"
-        "if(d.ok&&d.ai_generated&&d.image_base64){"
-        "lastAiDataUrl='data:'+(d.mime_type||'image/png')+';base64,'+d.image_base64;lastAiMeta=d;"
-        "const imgEl=document.getElementById('ai-result-img');imgEl.src=lastAiDataUrl;imgEl.style.display='block';"
-        "document.getElementById('glow-canvas').style.display='none';"
-        "if(badge)badge.innerHTML='<strong>REAL AI GENERATED:</strong> Model <code>'+d.model+'</code> via <code>'+d.provider+'</code> · '+(d.paid_hd_unlocked?'HD Clean Unlocked':'Free Preview (Unlock $9 for Clean HD Pack)')+'.';"
-        "if(msg)msg.textContent='Real Generative AI render complete ('+Math.round((d.bytes_len||0)/1024)+' KB, sha256 '+String(d.sha256||'').slice(0,12)+').';"
-        "}else{"
-        "window.__toggleCanvasView();"
-        "if(badge)badge.innerHTML='<strong>HONEST NON-AI FALLBACK:</strong> Upstream AI model busy ('+(d.error||'rate_limited')+'). Showing transparent On-Device LUT Color Studio instead.';"
-        "if(msg)msg.textContent=d.honest_notice||('Upstream AI unavailable: '+(d.error||'retry shortly'));"
-        "}}catch(e){window.__toggleCanvasView();if(msg)msg.textContent='AI request error: '+e;}finally{if(btn)btn.disabled=false;}};"
-        "window.__export4kOrUnlock=function(){if(!unlocked){window.__openCheckout(9);return;}"
-        "if(lastAiDataUrl){triggerDownload(lastAiDataUrl,'ai-glow-neural-hd-'+activePreset.id+'.png');"
-        "document.getElementById('glow-msg').textContent='Downloaded real Generative AI HD PNG!';return;}"
-        "const out=document.createElement('canvas');const p=readParams();p.split=100;applyGradeToCanvas(out,activePreset,p,false);"
-        "triggerDownload(out.toDataURL('image/png'),'ai-glow-4k-'+activePreset.id+'.png');"
-        "document.getElementById('glow-msg').textContent='Exported full native-res watermark-free PNG!';};"
-        "window.__exportAllPresets=function(){if(!unlocked){window.__openCheckout(19);return;}"
-        "const out=document.createElement('canvas');"
-        "PRESETS.forEach((pr,idx)=>{setTimeout(()=>{applyGradeToCanvas(out,pr,{glow:pr.glow,warm:pr.warm,con:pr.con,vig:pr.vig,grain:pr.grain,split:100},false);"
-        "triggerDownload(out.toDataURL('image/png'),'ai-glow-pack-'+pr.id+'.png');},idx*260);});"
-        "document.getElementById('glow-msg').textContent='Batch exporting all 6 full-resolution LUT looks...';};"
-        "window.__exportCubeLut=function(){if(!unlocked){window.__openCheckout(9);return;}"
-        "const p=readParams();const N=17;const conF=(259*(p.con*2.2+255))/(255*(259-p.con*2.2));"
-        "const lines=['TITLE \"AI_Glow_'+activePreset.id+'\"','LUT_3D_SIZE '+N,'DOMAIN_MIN 0.0 0.0 0.0','DOMAIN_MAX 1.0 1.0 1.0'];"
-        "for(let b=0;b<N;b++){for(let g=0;g<N;g++){for(let r=0;r<N;r++){"
-        "let rv=(r/(N-1))*255,gv=(g/(N-1))*255,bv=(b/(N-1))*255;"
-        "rv=conF*(rv*activePreset.r+p.warm*0.9+activePreset.lift[0]-128)+128;"
-        "gv=conF*(gv*activePreset.g+p.warm*0.22+activePreset.lift[1]-128)+128;"
-        "bv=conF*(bv*activePreset.b-p.warm*0.76+activePreset.lift[2]-128)+128;"
-        "if(activePreset.mono){const l=0.299*rv+0.587*gv+0.114*bv;rv=gv=bv=l;}"
-        "lines.push((Math.max(0,Math.min(255,rv))/255).toFixed(5)+' '+(Math.max(0,Math.min(255,gv))/255).toFixed(5)+' '+(Math.max(0,Math.min(255,bv))/255).toFixed(5));}}}"
-        "const blob=new Blob([lines.join('\\n')+'\\n'],{type:'text/plain'});"
-        "triggerDownload(URL.createObjectURL(blob),'ai-glow-'+activePreset.id+'.cube');"
-        "document.getElementById('glow-msg').textContent='Exported CapCut/Premiere/Resolve .cube 3D LUT!';};"
-        "window.__onSpeciesUnlocked=function(){unlocked=true;const b=document.getElementById('btn-4k-export');"
-        "if(b)b.textContent='Download HD Clean PNG';window.__renderGlow();};"
-        "document.getElementById('glow-file').addEventListener('change',function(ev){const f=ev.target.files&&ev.target.files[0];if(!f)return;"
-        "const rd=new FileReader();rd.onload=function(e){const im=new Image();im.onload=function(){"
-        "const scale=Math.min(1,2160/Math.max(im.width,im.height));srcCanvas.width=Math.round(im.width*scale);srcCanvas.height=Math.round(im.height*scale);"
-        "srcCanvas.getContext('2d').drawImage(im,0,0,srcCanvas.width,srcCanvas.height);window.__toggleCanvasView();window.__renderGlow();};im.src=e.target.result;};rd.readAsDataURL(f);});"
-        "buildPresetButtons();window.__loadStudioSample();"
-        "})();"
-    )
+    app_script = r"""(function(){
+const STATE_KEY='zb_glow_state_v1';
+const SHOWCASE_URL='/app/creatives/ai-glow-remix_ad_v1.png';
+const PRESETS=[
+  {id:'tokyo',name:'Tokyo Neon',glow:58,warm:-8,con:24,vig:34,grain:14,r:1.08,g:0.96,b:1.18,lift:[12,4,22]},
+  {id:'golden',name:'Golden Silk',glow:52,warm:34,con:14,vig:24,grain:10,r:1.14,g:1.04,b:0.86,lift:[16,10,0]},
+  {id:'portra',name:'Portra 400',glow:28,warm:16,con:10,vig:18,grain:22,r:1.06,g:1.03,b:0.95,lift:[10,8,6]},
+  {id:'cyber',name:'Teal & Orange',glow:44,warm:22,con:32,vig:38,grain:12,r:1.16,g:0.98,b:1.06,lift:[0,16,22]},
+  {id:'noir',name:'Velvet Noir',glow:48,warm:0,con:42,vig:50,grain:26,r:1.0,g:1.0,b:1.0,lift:[6,6,6],mono:true},
+  {id:'seoul',name:'Seoul Glass',glow:66,warm:6,con:8,vig:14,grain:6,r:1.04,g:1.05,b:1.09,lift:[18,16,20]}
+];
+let activePreset=PRESETS[0];
+let srcCanvas=document.createElement('canvas');
+let hasUserPhoto=false;
+let uploadedThumbDataUrl='';
+let unlocked=false;
+let unlockedTier=0;
+let unlockedToken='';
+let rendersRemaining=null;
+let lastAiDataUrl='';
+let lastAiMime='image/png';
+let lastAiPaidClean=false;
+let lastPreviewId='';
+let fetchedHdPreviewId='';
+let fetchingHdPreviewId='';
+let isGenerating=false;
+let progressTimers=[];
+const hookEmitted=new Set();
+
+function tierQuota(tier){
+  const t=Number(tier)||9;
+  if(t>=49)return 200;
+  if(t>=19)return 50;
+  return 15;
+}
+function tierLabel(tier){
+  const t=Number(tier)||9;
+  if(t>=49)return 'Studio Collector ($49)';
+  if(t>=19)return 'Creator 6-Style Pack ($19)';
+  return 'HD Photo Pack ($9)';
+}
+function emitHookOnce(key,styleId){
+  if(hookEmitted.has(key))return;
+  hookEmitted.add(key);
+  if(typeof window.__postSpeciesEvent==='function'){
+    window.__postSpeciesEvent('hook_complete','ai_glow_preview',styleId);
+  }
+}
+function makeThumbDataUrl(canvas){
+  try{
+    if(!canvas||!canvas.width||!canvas.height)return '';
+    const maxDim=400;
+    const sc=Math.min(1,maxDim/Math.max(canvas.width,canvas.height));
+    const tc=document.createElement('canvas');
+    tc.width=Math.max(120,Math.round(canvas.width*sc));
+    tc.height=Math.max(120,Math.round(canvas.height*sc));
+    tc.getContext('2d').drawImage(canvas,0,0,tc.width,tc.height);
+    return tc.toDataURL('image/jpeg',0.72);
+  }catch(_){return '';}
+}
+function loadGlowState(){
+  try{
+    const raw=sessionStorage.getItem(STATE_KEY);
+    return raw?JSON.parse(raw):null;
+  }catch(_){return null;}
+}
+function saveGlowState(){
+  const promptEl=document.getElementById('ai-custom-prompt');
+  const state={
+    preview_id:lastPreviewId||'',
+    style_id:activePreset.id,
+    custom_prompt:promptEl?(promptEl.value||'').trim().slice(0,300):'',
+    thumb_data_url:hasUserPhoto?(uploadedThumbDataUrl||makeThumbDataUrl(srcCanvas)):'',
+    is_user_photo:!!hasUserPhoto,
+    saved_at:Date.now()
+  };
+  try{
+    sessionStorage.setItem(STATE_KEY,JSON.stringify(state));
+  }catch(_){
+    try{
+      state.thumb_data_url='';
+      sessionStorage.setItem(STATE_KEY,JSON.stringify(state));
+    }catch(__){}
+  }
+}
+function updateUnlockUi(){
+  const lockBox=document.getElementById('glow-lock-box');
+  const unBox=document.getElementById('glow-unlocked-box');
+  const upsell=document.getElementById('glow-preview-upsell');
+  const titleEl=document.getElementById('glow-unlocked-title');
+  const remEl=document.getElementById('glow-renders-remaining');
+  const tokEl=document.getElementById('glow-unlock-token-display');
+  const hdBtn=document.getElementById('btn-hd-export');
+  if(unlocked){
+    if(lockBox)lockBox.style.display='none';
+    if(unBox)unBox.style.display='block';
+    if(upsell)upsell.style.display='none';
+    if(titleEl)titleEl.textContent=tierLabel(unlockedTier)+' Active';
+    if(remEl)remEl.textContent=String(rendersRemaining===null?tierQuota(unlockedTier):rendersRemaining);
+    if(tokEl)tokEl.textContent=unlockedToken||'';
+    if(hdBtn)hdBtn.textContent='Download Clean HD Portrait';
+  }else{
+    if(lockBox)lockBox.style.display='block';
+    if(unBox)unBox.style.display='none';
+    if(hdBtn)hdBtn.textContent='Unlock HD Studio ($9)';
+  }
+}
+function setGeneratingUi(busy){
+  isGenerating=!!busy;
+  const btns=document.querySelectorAll('.js-glow-gen-btn');
+  btns.forEach(function(b){
+    b.disabled=isGenerating;
+    b.textContent=isGenerating?'Generating (~5s)...':(b.getAttribute('data-idle')||'Generate Cinema Portrait');
+  });
+  const ov=document.getElementById('glow-busy-overlay');
+  const txt=document.getElementById('glow-busy-text');
+  progressTimers.forEach(function(t){clearTimeout(t);});
+  progressTimers=[];
+  if(ov)ov.style.display=isGenerating?'flex':'none';
+  if(isGenerating){
+    if(txt)txt.textContent='Generating your cinema portrait (~5s)...';
+    progressTimers.push(setTimeout(function(){
+      if(isGenerating&&txt)txt.textContent='Sculpting studio lighting & bokeh...';
+    },3200));
+    progressTimers.push(setTimeout(function(){
+      if(isGenerating&&txt)txt.textContent='Finalizing HD portrait details...';
+    },7500));
+  }
+}
+window.__updateWipe=function(val){
+  const pct=Math.max(0,Math.min(100,Number(val)));
+  const rightInset=(100-pct).toFixed(2);
+  const clip=document.getElementById('glow-after-clip');
+  const div=document.getElementById('glow-divider');
+  const lbl=document.getElementById('split-pct');
+  const rng=document.getElementById('glow-split');
+  if(clip){
+    clip.style.clipPath='inset(0 '+rightInset+'% 0 0)';
+    clip.style.webkitClipPath='inset(0 '+rightInset+'% 0 0)';
+  }
+  if(div)div.style.left=pct.toFixed(2)+'%';
+  if(lbl)lbl.textContent=String(Math.round(pct));
+  if(rng&&Math.round(Number(rng.value))!==Math.round(pct))rng.value=String(Math.round(pct));
+};
+function syncStageAspect(w,h){
+  const st=document.getElementById('glow-stage');
+  if(!st||!w||!h)return;
+  const ratio=Math.max(0.55,Math.min(1.45,w/h));
+  st.style.aspectRatio=ratio.toFixed(3);
+}
+function drawBeforeCanvas(){
+  const bc=document.getElementById('before-canvas');
+  if(!bc||!srcCanvas.width||!srcCanvas.height)return;
+  bc.width=srcCanvas.width;
+  bc.height=srcCanvas.height;
+  const ctx=bc.getContext('2d');
+  ctx.save();
+  if(!hasUserPhoto){
+    ctx.filter='saturate(0.38) contrast(0.88) brightness(0.92)';
+  }else{
+    ctx.filter='none';
+  }
+  ctx.drawImage(srcCanvas,0,0,bc.width,bc.height);
+  ctx.restore();
+}
+function drawEditorialFallback(){
+  const w=720,h=960;
+  srcCanvas.width=w;srcCanvas.height=h;
+  const c=srcCanvas.getContext('2d');
+  const bg=c.createLinearGradient(0,0,w,h);
+  bg.addColorStop(0,'#0E1528');
+  bg.addColorStop(0.45,'#2C1F3E');
+  bg.addColorStop(1,'#C46D4E');
+  c.fillStyle=bg;c.fillRect(0,0,w,h);
+  for(let i=0;i<16;i++){
+    const bx=(i*113+60)%w,by=(i*157+40)%h,br=26+(i%5)*22;
+    const g=c.createRadialGradient(bx,by,2,bx,by,br);
+    g.addColorStop(0,i%2===0?'rgba(56,189,248,0.22)':'rgba(251,191,36,0.24)');
+    g.addColorStop(1,'rgba(0,0,0,0)');
+    c.fillStyle=g;c.beginPath();c.arc(bx,by,br,0,Math.PI*2);c.fill();
+  }
+  const rim=c.createRadialGradient(w*0.5,h*0.36,36,w*0.5,h*0.38,290);
+  rim.addColorStop(0,'rgba(255,228,196,0.68)');
+  rim.addColorStop(0.55,'rgba(232,121,249,0.22)');
+  rim.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle=rim;c.fillRect(0,0,w,h);
+  c.fillStyle='rgba(16,18,28,0.86)';
+  c.beginPath();c.ellipse(w*0.5,h*0.92,235,210,0,Math.PI,0);c.fill();
+  c.beginPath();c.ellipse(w*0.5,h*0.37,108,142,0,0,Math.PI*2);c.fill();
+  const key=c.createLinearGradient(w*0.36,h*0.24,w*0.64,h*0.52);
+  key.addColorStop(0,'rgba(255,220,185,0.45)');
+  key.addColorStop(0.5,'rgba(56,189,248,0.12)');
+  key.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle=key;
+  c.beginPath();c.ellipse(w*0.48,h*0.37,104,138,0,0,Math.PI*2);c.fill();
+  syncStageAspect(w,h);
+  drawBeforeCanvas();
+  if(!lastAiDataUrl)window.__toggleCanvasView();
+  window.__renderGlow();
+}
+function loadImageIntoSource(srcUrl,userFlag,onFail){
+  const im=new Image();
+  if(/^https?:|^\//.test(srcUrl))im.crossOrigin='anonymous';
+  im.onload=function(){
+    if(!im.naturalWidth||!im.naturalHeight){if(onFail)onFail();return;}
+    const scale=Math.min(1,1080/Math.max(im.naturalWidth,im.naturalHeight));
+    srcCanvas.width=Math.max(240,Math.round(im.naturalWidth*scale));
+    srcCanvas.height=Math.max(240,Math.round(im.naturalHeight*scale));
+    srcCanvas.getContext('2d').drawImage(im,0,0,srcCanvas.width,srcCanvas.height);
+    hasUserPhoto=!!userFlag;
+    if(hasUserPhoto){
+      uploadedThumbDataUrl=makeThumbDataUrl(srcCanvas);
+      saveGlowState();
+    }
+    syncStageAspect(srcCanvas.width,srcCanvas.height);
+    drawBeforeCanvas();
+    if(!lastAiDataUrl)window.__toggleCanvasView();
+    window.__renderGlow();
+  };
+  im.onerror=function(){if(onFail)onFail();};
+  im.src=srcUrl;
+}
+function buildPresetButtons(){
+  const g=document.getElementById('preset-grid');
+  if(!g)return;
+  g.innerHTML=PRESETS.map(function(p){
+    return '<button type="button" class="btn '+(p.id===activePreset.id?'':'sec ')+'sm" onclick="window.__pickPreset(\''+p.id+'\')">'+p.name+'</button>';
+  }).join('');
+}
+function applyPresetSliders(preset){
+  document.getElementById('sl-glow').value=preset.glow;
+  document.getElementById('sl-warm').value=preset.warm;
+  document.getElementById('sl-con').value=preset.con;
+  document.getElementById('sl-vig').value=preset.vig;
+  document.getElementById('sl-grain').value=preset.grain;
+}
+window.__pickPreset=function(id){
+  const found=PRESETS.find(function(p){return p.id===id;});
+  if(!found)return;
+  activePreset=found;
+  applyPresetSliders(found);
+  buildPresetButtons();
+  saveGlowState();
+  window.__toggleCanvasView();
+  window.__renderGlow();
+  emitHookOnce('preset:'+found.id,found.id);
+};
+window.__toggleCanvasView=function(){
+  const cv=document.getElementById('glow-canvas');
+  const img=document.getElementById('ai-result-img');
+  const tag=document.getElementById('glow-after-tag');
+  if(cv)cv.style.display='block';
+  if(img)img.style.display='none';
+  if(tag)tag.textContent='After \u00b7 '+activePreset.name;
+};
+function showAiResultInStage(dataUrl,isCleanHd){
+  const cv=document.getElementById('glow-canvas');
+  const img=document.getElementById('ai-result-img');
+  const tag=document.getElementById('glow-after-tag');
+  const upsell=document.getElementById('glow-preview-upsell');
+  if(img){
+    img.src=dataUrl;
+    img.style.display='block';
+    img.oncontextmenu=function(){return !!unlocked&&!!isCleanHd;};
+  }
+  if(cv)cv.style.display='none';
+  if(tag)tag.textContent=(isCleanHd?'After \u00b7 HD Studio':'After \u00b7 AI Preview');
+  if(upsell)upsell.style.display=(!unlocked&&!isCleanHd&&lastPreviewId)?'block':'none';
+  const rng=document.getElementById('glow-split');
+  window.__updateWipe(rng?rng.value:72);
+}
+window.__loadStudioSample=function(){
+  hasUserPhoto=false;
+  uploadedThumbDataUrl='';
+  lastAiDataUrl='';
+  lastAiPaidClean=false;
+  loadImageIntoSource(SHOWCASE_URL,false,drawEditorialFallback);
+};
+function applyGradeToCanvas(targetCanvas,preset,params,withWatermark){
+  const w=srcCanvas.width||720,h=srcCanvas.height||960;
+  targetCanvas.width=w;targetCanvas.height=h;
+  const ctx=targetCanvas.getContext('2d');
+  ctx.drawImage(srcCanvas,0,0,w,h);
+  try{
+    const img=ctx.getImageData(0,0,w,h);
+    const d=img.data;
+    const conF=(259*(params.con*2.2+255))/(255*(259-params.con*2.2));
+    const warm=params.warm*0.9;
+    const grain=params.grain*0.65;
+    for(let y=0;y<h;y++){
+      for(let x=0;x<w;x++){
+        const i=(y*w+x)*4;
+        let r=d[i],g=d[i+1],b=d[i+2];
+        r=conF*(r*preset.r+warm+preset.lift[0]-128)+128;
+        g=conF*(g*preset.g+warm*0.25+preset.lift[1]-128)+128;
+        b=conF*(b*preset.b-warm*0.85+preset.lift[2]-128)+128;
+        if(preset.mono){const lum=0.299*r+0.587*g+0.114*b;r=g=b=lum;}
+        if(grain>0){
+          const n=(((x*374761393+y*668265263)^(x*y))&255)/255-0.5;
+          r+=n*grain;g+=n*grain;b+=n*grain;
+        }
+        d[i]=Math.max(0,Math.min(255,r));
+        d[i+1]=Math.max(0,Math.min(255,g));
+        d[i+2]=Math.max(0,Math.min(255,b));
+      }
+    }
+    ctx.putImageData(img,0,0);
+  }catch(_){}
+  if(params.glow>0){
+    ctx.save();
+    ctx.globalCompositeOperation='screen';
+    ctx.globalAlpha=Math.min(0.62,params.glow/135);
+    ctx.filter='blur('+Math.max(4,Math.round(w*0.018))+'px)';
+    ctx.drawImage(targetCanvas,0,0);
+    ctx.restore();
+  }
+  if(params.vig>0){
+    ctx.save();
+    const vg=ctx.createRadialGradient(w/2,h/2,w*0.25,w/2,h/2,w*0.78);
+    vg.addColorStop(0,'rgba(0,0,0,0)');
+    vg.addColorStop(1,'rgba(0,0,0,'+(params.vig/100)+')');
+    ctx.fillStyle=vg;ctx.fillRect(0,0,w,h);
+    ctx.restore();
+  }
+  if(withWatermark){
+    ctx.save();
+    ctx.translate(w/2,h/2);
+    ctx.rotate(-0.48);
+    ctx.font='700 '+Math.max(18,Math.round(w*0.04))+'px system-ui,-apple-system,sans-serif';
+    ctx.textAlign='center';
+    for(let row=-2;row<=2;row++){
+      ctx.fillStyle='rgba(0,0,0,0.22)';
+      ctx.fillText('GLOW STUDIO PREVIEW \u00b7 UNLOCK HD',1,row*120+1);
+      ctx.fillStyle='rgba(255,255,255,0.34)';
+      ctx.fillText('GLOW STUDIO PREVIEW \u00b7 UNLOCK HD',0,row*120);
+    }
+    ctx.restore();
+  }
+}
+function readParams(){
+  return{
+    glow:Number(document.getElementById('sl-glow').value),
+    warm:Number(document.getElementById('sl-warm').value),
+    con:Number(document.getElementById('sl-con').value),
+    vig:Number(document.getElementById('sl-vig').value),
+    grain:Number(document.getElementById('sl-grain').value)
+  };
+}
+window.__renderGlow=function(){
+  const p=readParams();
+  document.getElementById('v-glow').textContent=p.glow;
+  document.getElementById('v-warm').textContent=p.warm;
+  document.getElementById('v-con').textContent=p.con;
+  document.getElementById('v-vig').textContent=p.vig;
+  document.getElementById('v-grain').textContent=p.grain;
+  applyGradeToCanvas(document.getElementById('glow-canvas'),activePreset,p,!unlocked);
+  const rng=document.getElementById('glow-split');
+  window.__updateWipe(rng?rng.value:68);
+};
+function triggerDownload(url,filename){
+  const a=document.createElement('a');
+  a.href=url;a.download=filename;
+  document.body.appendChild(a);a.click();a.remove();
+}
+function fileExtForMime(mime){
+  const m=String(mime||'').toLowerCase();
+  if(m.indexOf('jpeg')>=0||m.indexOf('jpg')>=0)return 'jpg';
+  if(m.indexOf('webp')>=0)return 'webp';
+  return 'png';
+}
+window.__startGlowCheckout=function(usd){
+  saveGlowState();
+  if(typeof window.__openCheckout==='function')window.__openCheckout(usd||9);
+};
+if(typeof window.__launchCreemCheckout==='function'){
+  const origLaunch=window.__launchCreemCheckout;
+  window.__launchCreemCheckout=function(){
+    saveGlowState();
+    return origLaunch.apply(this,arguments);
+  };
+}
+async function fetchCleanHdFromPreview(pid,tok,autoStatus){
+  if(!pid||!tok)return false;
+  if(fetchingHdPreviewId===pid)return false;
+  fetchingHdPreviewId=pid;
+  const msg=document.getElementById('glow-msg');
+  const badge=document.getElementById('ai-mode-badge');
+  if(autoStatus&&msg)msg.textContent='Unlock verified! Loading your watermark-free HD Studio portrait...';
+  try{
+    const r=await fetch('/api/species/ai-glow/download',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({preview_id:pid,unlock_token:tok})
+    });
+    const d=await r.json();
+    if(r.ok&&d.ok&&d.image_data_url){
+      lastAiDataUrl=d.image_data_url;
+      lastAiMime=d.mime_type||'image/png';
+      lastAiPaidClean=true;
+      fetchedHdPreviewId=pid;
+      if(typeof d.renders_remaining==='number')rendersRemaining=d.renders_remaining;
+      if(typeof d.tier_usd==='number'&&d.tier_usd>0)unlockedTier=d.tier_usd;
+      updateUnlockUi();
+      showAiResultInStage(lastAiDataUrl,true);
+      if(badge)badge.innerHTML='<strong>HD Studio Unlocked:</strong> Watermark removed. Drag the wipe slider to inspect, or click <strong>Download Clean HD Portrait</strong>.';
+      if(msg)msg.textContent='Your clean watermark-free HD Studio portrait is ready to download!';
+      return true;
+    }
+    if(autoStatus&&msg){
+      msg.textContent='Your HD Studio pass is active! Click Generate Cinema Portrait to create a fresh watermark-free HD photo.';
+    }
+    return false;
+  }catch(_){
+    return false;
+  }finally{
+    if(fetchingHdPreviewId===pid)fetchingHdPreviewId='';
+  }
+}
+window.__runRealAiRemix=async function(){
+  if(isGenerating)return;
+  const msg=document.getElementById('glow-msg');
+  const badge=document.getElementById('ai-mode-badge');
+  setGeneratingUi(true);
+  if(msg)msg.textContent='Generating your cinema portrait (~5s)...';
+  if(typeof window.__trackClick==='function')window.__trackClick('ai_glow_cinema_portrait');
+  try{
+    let dataUrl='';
+    try{
+      const scaled=document.createElement('canvas');
+      const ratio=Math.min(1,768/Math.max(srcCanvas.width||720,srcCanvas.height||960));
+      scaled.width=Math.max(256,Math.round((srcCanvas.width||720)*ratio));
+      scaled.height=Math.max(256,Math.round((srcCanvas.height||960)*ratio));
+      scaled.getContext('2d').drawImage(srcCanvas,0,0,scaled.width,scaled.height);
+      dataUrl=scaled.toDataURL('image/jpeg',0.86);
+    }catch(_){dataUrl='';}
+    const u=typeof window.__getSpeciesUnlock==='function'?window.__getSpeciesUnlock():null;
+    const r=await fetch('/api/species/ai-glow/remix',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        style_id:activePreset.id,
+        custom_prompt:(document.getElementById('ai-custom-prompt').value||'').trim(),
+        image_base64:dataUrl,
+        image_mime:'image/jpeg',
+        aspect_ratio:'3:4',
+        unlock_token:(u&&u.unlock_token)||unlockedToken||''
+      })
+    });
+    const d=await r.json();
+    if(r.status===402){
+      if(msg)msg.textContent='Your 2 free daily previews are used — unlock the $9 HD Photo Pack for 15 clean HD renders (or return tomorrow for fresh free previews).';
+      window.__startGlowCheckout(9);
+      return;
+    }
+    if(r.status===429){
+      if(typeof d.renders_remaining==='number'){rendersRemaining=d.renders_remaining;updateUnlockUi();}
+      if(msg)msg.textContent='You have used all HD renders in this pack. Upgrade to Creator ($19 · 50 renders) or Studio Collector ($49 · 200 renders).';
+      window.__startGlowCheckout(unlockedTier<19?19:49);
+      return;
+    }
+    const outUrl=d.image_data_url||(d.image_base64?('data:'+(d.mime_type||'image/png')+';base64,'+d.image_base64):'');
+    if(d.ok&&d.ai_generated&&outUrl){
+      lastAiDataUrl=outUrl;
+      lastAiMime=d.mime_type||'image/png';
+      lastAiPaidClean=!!d.paid_hd_unlocked;
+      if(d.preview_id){
+        lastPreviewId=d.preview_id;
+        fetchedHdPreviewId='';
+      }
+      if(typeof d.renders_remaining==='number'){
+        rendersRemaining=d.renders_remaining;
+        if(typeof d.tier_usd==='number'&&d.tier_usd>0)unlockedTier=d.tier_usd;
+        updateUnlockUi();
+      }
+      saveGlowState();
+      showAiResultInStage(lastAiDataUrl,lastAiPaidClean);
+      emitHookOnce('ai:'+activePreset.id,activePreset.id);
+      if(badge){
+        badge.innerHTML=lastAiPaidClean
+          ?('<strong>HD Studio Portrait Ready:</strong> '+activePreset.name+' · Clean watermark-free HD ('+String(rendersRemaining!==null?rendersRemaining:tierQuota(unlockedTier))+' renders left).')
+          :('<strong>Free Preview Ready:</strong> '+activePreset.name+' · Drag the wipe slider to compare, then unlock HD ($9) for the clean portrait.');
+      }
+      if(msg){
+        if(lastAiPaidClean){
+          msg.textContent='Clean HD Studio portrait complete! Click Download Clean HD Portrait to save.';
+        }else{
+          const remTxt=typeof d.free_previews_remaining==='number'?(' · '+d.free_previews_remaining+' free preview'+(d.free_previews_remaining===1?'':'s')+' left today'):'';
+          msg.textContent='Preview ready ('+activePreset.name+remTxt+'). Unlock $9 to download this exact photo without watermarks.';
+        }
+      }
+    }else{
+      window.__toggleCanvasView();
+      if(badge)badge.innerHTML='<strong>Instant Color Studio Active:</strong> AI portrait queue is momentarily busy — showing instant studio color grade below.';
+      if(msg)msg.textContent=d.honest_notice||'AI portrait queue is briefly busy. Please try again in a moment.';
+    }
+  }catch(_){
+    window.__toggleCanvasView();
+    if(msg)msg.textContent='Connection interrupted — please check your network and try again.';
+  }finally{
+    setGeneratingUi(false);
+  }
+};
+window.__exportHdOrUnlock=async function(){
+  if(!unlocked){
+    window.__startGlowCheckout(9);
+    return;
+  }
+  const msg=document.getElementById('glow-msg');
+  if(lastAiDataUrl&&lastAiPaidClean){
+    triggerDownload(lastAiDataUrl,'ai-glow-hd-'+activePreset.id+'.'+fileExtForMime(lastAiMime));
+    if(msg)msg.textContent='Downloaded clean HD Studio portrait!';
+    return;
+  }
+  if(lastPreviewId&&unlockedToken){
+    const ok=await fetchCleanHdFromPreview(lastPreviewId,unlockedToken,true);
+    if(ok&&lastAiDataUrl){
+      triggerDownload(lastAiDataUrl,'ai-glow-hd-'+activePreset.id+'.'+fileExtForMime(lastAiMime));
+      if(msg)msg.textContent='Downloaded clean HD Studio portrait!';
+      return;
+    }
+  }
+  const out=document.createElement('canvas');
+  applyGradeToCanvas(out,activePreset,readParams(),false);
+  triggerDownload(out.toDataURL('image/png'),'ai-glow-hd-studio-'+activePreset.id+'.png');
+  if(msg)msg.textContent='Downloaded watermark-free HD Studio image!';
+};
+window.__exportAllPresets=function(){
+  if(!unlocked||unlockedTier<19){
+    const msg=document.getElementById('glow-msg');
+    if(unlocked&&unlockedTier<19&&msg){
+      msg.textContent='All-6 batch export unlocks with the Creator 6-Style Pack ($19 · 50 HD renders + all 6 LUTs).';
+    }
+    window.__startGlowCheckout(19);
+    return;
+  }
+  const out=document.createElement('canvas');
+  PRESETS.forEach(function(pr,idx){
+    setTimeout(function(){
+      applyGradeToCanvas(out,pr,{glow:pr.glow,warm:pr.warm,con:pr.con,vig:pr.vig,grain:pr.grain},false);
+      triggerDownload(out.toDataURL('image/png'),'ai-glow-pack-'+pr.id+'.png');
+    },idx*240);
+  });
+  document.getElementById('glow-msg').textContent='Exporting all 6 HD Studio looks...';
+};
+window.__exportCubeLut=function(){
+  if(!unlocked){
+    window.__startGlowCheckout(9);
+    return;
+  }
+  const p=readParams();
+  const N=17;
+  const conF=(259*(p.con*2.2+255))/(255*(259-p.con*2.2));
+  const lines=['TITLE "AI_Glow_'+activePreset.id+'"','LUT_3D_SIZE '+N,'DOMAIN_MIN 0.0 0.0 0.0','DOMAIN_MAX 1.0 1.0 1.0'];
+  for(let b=0;b<N;b++){
+    for(let g=0;g<N;g++){
+      for(let r=0;r<N;r++){
+        let rv=(r/(N-1))*255,gv=(g/(N-1))*255,bv=(b/(N-1))*255;
+        rv=conF*(rv*activePreset.r+p.warm*0.9+activePreset.lift[0]-128)+128;
+        gv=conF*(gv*activePreset.g+p.warm*0.22+activePreset.lift[1]-128)+128;
+        bv=conF*(bv*activePreset.b-p.warm*0.76+activePreset.lift[2]-128)+128;
+        if(activePreset.mono){const l=0.299*rv+0.587*gv+0.114*bv;rv=gv=bv=l;}
+        lines.push((Math.max(0,Math.min(255,rv))/255).toFixed(5)+' '+(Math.max(0,Math.min(255,gv))/255).toFixed(5)+' '+(Math.max(0,Math.min(255,bv))/255).toFixed(5));
+      }
+    }
+  }
+  const blob=new Blob([lines.join('\n')+'\n'],{type:'text/plain'});
+  triggerDownload(URL.createObjectURL(blob),'ai-glow-'+activePreset.id+'.cube');
+  document.getElementById('glow-msg').textContent='Exported CapCut / Premiere / DaVinci .CUBE 3D LUT!';
+};
+window.__copyUnlockToken=function(){
+  const msg=document.getElementById('glow-copy-tok-msg');
+  if(!unlockedToken)return;
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(unlockedToken).then(function(){
+      if(msg)msg.textContent='Copied your HD Studio pass token.';
+    }).catch(function(){
+      if(msg)msg.textContent='Select and copy the token above.';
+    });
+  }else if(msg){
+    msg.textContent='Select and copy the token above.';
+  }
+};
+window.__shareGlow=function(channel){
+  const msg='Transformed my portrait with '+activePreset.name+' cinema lighting on AI Glow Studio — try your own selfie free:';
+  if(typeof window.__shareViral==='function'){
+    window.__shareViral(channel,msg,'glow-share-status');
+  }
+};
+window.__onSpeciesUnlocked=async function(rec){
+  const r=rec||(typeof window.__getSpeciesUnlock==='function'?window.__getSpeciesUnlock():null)||{};
+  unlocked=true;
+  unlockedTier=Number(r.tier_usd)||9;
+  unlockedToken=String(r.unlock_token||'');
+  if(rendersRemaining===null)rendersRemaining=tierQuota(unlockedTier);
+  updateUnlockUi();
+  window.__renderGlow();
+  const saved=loadGlowState();
+  const pid=lastPreviewId||(saved&&saved.preview_id)||'';
+  if(pid&&unlockedToken&&pid!==fetchedHdPreviewId){
+    lastPreviewId=pid;
+    await fetchCleanHdFromPreview(pid,unlockedToken,true);
+  }
+};
+(function bindStageWipe(){
+  const stage=document.getElementById('glow-stage');
+  if(!stage)return;
+  let dragging=false;
+  function moveFromClientX(clientX){
+    const rect=stage.getBoundingClientRect();
+    if(!rect.width)return;
+    const pct=((clientX-rect.left)/rect.width)*100;
+    window.__updateWipe(pct);
+  }
+  stage.addEventListener('pointerdown',function(ev){
+    if(isGenerating)return;
+    dragging=true;
+    if(stage.setPointerCapture)try{stage.setPointerCapture(ev.pointerId);}catch(_){}
+    moveFromClientX(ev.clientX);
+  });
+  stage.addEventListener('pointermove',function(ev){
+    if(!dragging)return;
+    moveFromClientX(ev.clientX);
+  });
+  function stopDrag(){dragging=false;}
+  stage.addEventListener('pointerup',stopDrag);
+  stage.addEventListener('pointercancel',stopDrag);
+})();
+document.getElementById('glow-file').addEventListener('change',function(ev){
+  const f=ev.target.files&&ev.target.files[0];
+  if(!f)return;
+  const rd=new FileReader();
+  rd.onload=function(e){
+    lastPreviewId='';
+    lastAiDataUrl='';
+    lastAiPaidClean=false;
+    loadImageIntoSource(e.target.result,true,drawEditorialFallback);
+  };
+  rd.readAsDataURL(f);
+});
+const promptInput=document.getElementById('ai-custom-prompt');
+if(promptInput){
+  promptInput.addEventListener('input',function(){saveGlowState();});
+}
+window.addEventListener('pagehide',function(){saveGlowState();});
+(function initStudio(){
+  const saved=loadGlowState();
+  if(saved){
+    if(saved.style_id){
+      const match=PRESETS.find(function(p){return p.id===saved.style_id;});
+      if(match){activePreset=match;applyPresetSliders(match);}
+    }
+    if(saved.custom_prompt&&promptInput)promptInput.value=saved.custom_prompt;
+    if(saved.preview_id)lastPreviewId=saved.preview_id;
+  }
+  buildPresetButtons();
+  window.__updateWipe(68);
+  if(saved&&saved.thumb_data_url){
+    uploadedThumbDataUrl=saved.thumb_data_url;
+    loadImageIntoSource(saved.thumb_data_url,!!saved.is_user_photo,function(){
+      loadImageIntoSource(SHOWCASE_URL,false,drawEditorialFallback);
+    });
+  }else{
+    loadImageIntoSource(SHOWCASE_URL,false,drawEditorialFallback);
+  }
+})();
+})();"""
 
     return render_app_shell(
         slug="ai-glow-remix",
-        title="AI Glow Studio — Real Generative AI Photo Style Remix & 3D LUTs",
-        badge=f"Real Generative AI Photo Studio · Trending Alongside {top_app}",
-        headline="Transform Any Selfie with Real Generative AI Cinema Lighting",
-        lead="Upload any photo and run live server-side Gemini Vision / FLUX neural style transformation (never fake CSS filters), paired with instant on-device color grading and CapCut/Premiere .CUBE 3D LUT exports.",
+        title="AI Glow Studio — Cinema Portrait Lighting & 3D LUTs",
+        badge="AI Cinema Portrait Studio · Instant Before & After",
+        headline="Turn Any Selfie Into a Cinema-Grade Studio Portrait",
+        lead=(
+            "Upload any portrait to preview magazine-grade cinema lighting in seconds, "
+            "compare Before & After with a live wipe slider, and export CapCut or Premiere .CUBE 3D LUTs."
+        ),
         body_html=body_html,
         tiers=(
-            (9, "HD AI Pack", "25 Neural Renders + .CUBE"),
-            (19, "Creator 6-Style", "HD AI + All 6 LUTs"),
-            (49, "Studio Pass", "Priority AI + All Drops"),
+            (9, "HD Photo Pack", "15 watermark-free HD renders + 1 .CUBE LUT"),
+            (19, "Creator 6-Style Pack", "50 HD renders + all 6 .CUBE LUTs"),
+            (49, "Studio Collector", "200 HD renders + full LUT library (one-time)"),
         ),
         app_script=app_script,
         lang=lang,
+        extra_head=extra_head,
     )

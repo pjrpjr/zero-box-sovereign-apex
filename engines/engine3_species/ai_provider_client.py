@@ -27,6 +27,7 @@ import sqlite3
 import sys
 import time
 from typing import Any, Dict, List, Mapping, Optional, Tuple
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -46,6 +47,8 @@ TREG_API_BASE = os.environ.get("TREG_BASE_URL", "https://treg.to").rstrip("/")
 AGENTMAIL_API_BASE = "https://api.agentmail.to/v0"
 AGENTMAIL_DEFAULT_INBOX = os.environ.get("AGENTMAIL_INBOX", "register-anything-pjrpjr@agentmail.to")
 RESEND_API_URL = "https://api.resend.com/emails"
+RESEND_DEFAULT_FROM = "Consumer Notice Desk <notices@fastmesh.dev>"
+RESEND_DEFAULT_FROM_ADDR = "notices@fastmesh.dev"
 
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,24}$")
 _BLOCKED_EMAIL_FRAGMENTS = (
@@ -228,13 +231,33 @@ def _load_mail_creds(
     rs_key = (
         os.environ.get("RESEND_API_KEY")
         or _read_env_file_key(Path("/etc/fastmesh/.env"), "RESEND_API_KEY")
-        or _read_vault_api_key(("resend.com",), vault_path=vault_path)
+        or ""
+    ).strip()
+    if not rs_key:
+        for fpath in (Path("/etc/fastmesh/resend_api_key"),):
+            try:
+                if fpath.is_file():
+                    val = fpath.read_text(encoding="utf-8").strip()
+                    if val:
+                        rs_key = val
+                        break
+            except OSError:
+                pass
+    if not rs_key:
+        rs_key = _read_vault_api_key(("resend.com", "api.resend.com"), vault_path=vault_path)
+
+    rs_from = (
+        os.environ.get("STATUTORY_NOTICE_FROM")
+        or os.environ.get("RESEND_FROM_EMAIL")
+        or _read_env_file_key(Path("/etc/fastmesh/.env"), "RESEND_FROM_EMAIL")
+        or RESEND_DEFAULT_FROM
     ).strip()
 
     return {
         "agentmail_key": am_key,
         "agentmail_inbox": os.environ.get("AGENTMAIL_INBOX", AGENTMAIL_DEFAULT_INBOX).strip(),
         "resend_key": rs_key,
+        "resend_from": rs_from,
     }
 
 
@@ -249,8 +272,10 @@ def inspect_ai_and_mail_capabilities(vault_path: Path = DEFAULT_VAULT_DB) -> Dic
         "openai_compat_provider": oai_name if oai_key else None,
         "treg_image_and_tiktok_ready": bool(treg_tok),
         "treg_org": treg_org or None,
+        "resend_primary_ready": bool(mail["resend_key"]),
         "agentmail_dispatch_ready": bool(mail["agentmail_key"]),
         "resend_fallback_ready": bool(mail["resend_key"]),
+        "sender_identity": RESEND_DEFAULT_FROM_ADDR if mail["resend_key"] else (mail["agentmail_inbox"] or RESEND_DEFAULT_FROM_ADDR),
         "telegram_bot_bound": bool(os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()),
     }
 
@@ -804,29 +829,180 @@ def build_rfc5322_eml(
     body_text: str,
     reply_to: str = "",
 ) -> str:
-    """Build a standards-compliant RFC-5322 .eml notice ready to open in Apple Mail / Outlook / Thunderbird."""
+    """Build a standards-compliant .eml notice ready to open in Apple Mail / Outlook / Thunderbird."""
     msg = EmailMessage()
-    msg["From"] = from_email or "consumer@zerobox.fastmesh.dev"
+    msg["From"] = from_email or RESEND_DEFAULT_FROM_ADDR
     msg["To"] = to_email or "billing@merchant.example"
     if reply_to:
         msg["Reply-To"] = reply_to
     msg["Subject"] = subject
     msg["Date"] = formatdate(usegmt=True)
-    msg["Message-ID"] = make_msgid(domain="zerobox.fastmesh.dev")
+    msg["Message-ID"] = make_msgid(domain="fastmesh.dev")
     msg["X-Notice-Class"] = "Consumer-Statutory-Cancellation-Refund-Demand"
     msg.set_content(body_text, charset="utf-8")
     return msg.as_string()
 
 
+_PDF_UNICODE_REPLACEMENTS: Dict[str, str] = {
+    "\u2014": "--",   # em dash
+    "\u2015": "--",   # horizontal bar
+    "\u2013": "-",    # en dash
+    "\u2012": "-",    # figure dash
+    "\u2010": "-",    # hyphen
+    "\u2011": "-",    # non-breaking hyphen
+    "\u2212": "-",    # minus sign
+    "\u2018": "'",    # left single curly quote
+    "\u2019": "'",    # right single curly quote
+    "\u201a": "'",    # single low-9 quote
+    "\u201b": "'",    # single high-reversed-9 quote
+    "\u2032": "'",    # prime
+    "\u201c": '"',    # left double curly quote
+    "\u201d": '"',    # right double curly quote
+    "\u201e": '"',    # double low-9 quote
+    "\u201f": '"',    # double high-reversed-9 quote
+    "\u2033": '"',    # double prime
+    "\u00ab": '"',    # left guillemet
+    "\u00bb": '"',    # right guillemet
+    "\u300c": '"',    # CJK corner bracket open
+    "\u300d": '"',    # CJK corner bracket close
+    "\u300e": '"',    # CJK white corner bracket open
+    "\u300f": '"',    # CJK white corner bracket close
+    "\u3001": ", ",   # ideographic comma
+    "\u3002": ". ",   # ideographic full stop
+    "\u3000": " ",    # ideographic space
+    "\u30fc": "-",    # katakana prolonged sound mark
+    "\u2026": "...",  # ellipsis
+    "\u2022": "*",    # bullet
+    "\u25e6": "-",    # white bullet
+    "\u2023": ">",    # triangular bullet
+    "\u00a0": " ",    # NBSP
+    "\u202f": " ",    # narrow NBSP
+    "\u2002": " ",    # en space
+    "\u2003": " ",    # em space
+    "\u2009": " ",    # thin space
+    "\u200b": "",     # zero-width space
+    "\u200c": "",     # ZWNJ
+    "\u200d": "",     # ZWJ
+    "\ufeff": "",     # BOM
+    "\u2122": "(TM)", # trademark
+    "\u20ac": "EUR ", # euro
+    "\u2192": "->",   # right arrow
+    "\u2190": "<-",   # left arrow
+    "\u2194": "<->",  # left-right arrow
+    "\u2264": "<=",   # less-or-equal
+    "\u2265": ">=",   # greater-or-equal
+    "\u2260": "!=",   # not-equal
+    "\u2248": "~",    # approx
+    # Special Latin-Extended letters not decomposed by NFKD
+    "\u0141": "L", "\u0142": "l",
+    "\u0110": "D", "\u0111": "d",
+    "\u0126": "H", "\u0127": "h",
+    "\u0131": "i",
+    "\u0152": "OE", "\u0153": "oe",
+    "\u1e9e": "SS",
+    "\u0166": "T", "\u0167": "t",
+    "\u014a": "N", "\u014b": "n",
+    # Cyrillic transliteration
+    "\u0410": "A", "\u0430": "a", "\u0411": "B", "\u0431": "b",
+    "\u0412": "V", "\u0432": "v", "\u0413": "G", "\u0433": "g",
+    "\u0414": "D", "\u0434": "d", "\u0415": "E", "\u0435": "e",
+    "\u0401": "Yo", "\u0451": "yo", "\u0416": "Zh", "\u0436": "zh",
+    "\u0417": "Z", "\u0437": "z", "\u0418": "I", "\u0438": "i",
+    "\u0419": "Y", "\u0439": "y", "\u041a": "K", "\u043a": "k",
+    "\u041b": "L", "\u043b": "l", "\u041c": "M", "\u043c": "m",
+    "\u041d": "N", "\u043d": "n", "\u041e": "O", "\u043e": "o",
+    "\u041f": "P", "\u043f": "p", "\u0420": "R", "\u0440": "r",
+    "\u0421": "S", "\u0441": "s", "\u0422": "T", "\u0442": "t",
+    "\u0423": "U", "\u0443": "u", "\u0424": "F", "\u0444": "f",
+    "\u0425": "Kh", "\u0445": "kh", "\u0426": "Ts", "\u0446": "ts",
+    "\u0427": "Ch", "\u0447": "ch", "\u0428": "Sh", "\u0448": "sh",
+    "\u0429": "Shch", "\u0449": "shch", "\u042a": "", "\u044a": "",
+    "\u042b": "Y", "\u044b": "y", "\u042c": "", "\u044c": "",
+    "\u042d": "E", "\u044d": "e", "\u042e": "Yu", "\u044e": "yu",
+    "\u042f": "Ya", "\u044f": "ya", "\u0404": "Ye", "\u0454": "ye",
+    "\u0406": "I", "\u0456": "i", "\u0407": "Yi", "\u0457": "yi",
+    # Greek transliteration
+    "\u0391": "A", "\u03b1": "a", "\u0392": "B", "\u03b2": "b",
+    "\u0393": "G", "\u03b3": "g", "\u0394": "D", "\u03b4": "d",
+    "\u0395": "E", "\u03b5": "e", "\u0396": "Z", "\u03b6": "z",
+    "\u0397": "E", "\u03b7": "e", "\u0398": "Th", "\u03b8": "th",
+    "\u0399": "I", "\u03b9": "i", "\u039a": "K", "\u03ba": "k",
+    "\u039b": "L", "\u03bb": "l", "\u039c": "M", "\u03bc": "m",
+    "\u039d": "N", "\u03bd": "n", "\u039e": "X", "\u03be": "x",
+    "\u039f": "O", "\u03bf": "o", "\u03a0": "P", "\u03c0": "p",
+    "\u03a1": "R", "\u03c1": "r", "\u03a3": "S", "\u03c3": "s", "\u03c2": "s",
+    "\u03a4": "T", "\u03c4": "t", "\u03a5": "Y", "\u03c5": "y",
+    "\u03a6": "Ph", "\u03c6": "ph", "\u03a7": "Ch", "\u03c7": "ch",
+    "\u03a8": "Ps", "\u03c8": "ps", "\u03a9": "O", "\u03c9": "o",
+}
+
+
+def _transliterate_non_latin_char(ch: str) -> str:
+    """Best-effort transliteration for characters outside Latin-1 so PDF output never prints '?'."""
+    mapped = _PDF_UNICODE_REPLACEMENTS.get(ch)
+    if mapped is not None:
+        return mapped
+    # Decompose accented Latin-Extended and fullwidth ASCII/punctuation via NFKD
+    decomposed = unicodedata.normalize("NFKD", ch)
+    kept: List[str] = []
+    for c in decomposed:
+        if unicodedata.combining(c):
+            continue
+        m2 = _PDF_UNICODE_REPLACEMENTS.get(c)
+        if m2 is not None:
+            kept.append(m2)
+            continue
+        code = ord(c)
+        if (32 <= code <= 126) or (160 <= code <= 255):
+            kept.append(c)
+    if kept:
+        return "".join(kept)
+    # Hiragana / Katakana syllable romanization via Unicode character name
+    uname = unicodedata.name(ch, "")
+    if uname.startswith(("HIRAGANA LETTER ", "KATAKANA LETTER ")):
+        tok = uname.split()[-1].lower()
+        if tok.isascii() and tok.isalpha():
+            return tok
+    cat = unicodedata.category(ch)
+    if cat.startswith("Z"):
+        return " "
+    return ""
+
+
+def _normalize_pdf_text(text: str) -> str:
+    """Normalize Unicode punctuation and non-Latin scripts into clean WinAnsi/Latin-1 text (zero '?' corruption)."""
+    out: List[str] = []
+    for ch in str(text or ""):
+        if ch in ("\n", "\r"):
+            out.append(ch)
+            continue
+        if ch == "\t":
+            out.append("    ")
+            continue
+        mapped = _PDF_UNICODE_REPLACEMENTS.get(ch)
+        if mapped is not None:
+            out.append(mapped)
+            continue
+        code = ord(ch)
+        if (32 <= code <= 126) or (160 <= code <= 255):
+            out.append(ch)
+        elif code > 255:
+            out.append(_transliterate_non_latin_char(ch))
+    return "".join(out)
+
+
 def _pdf_escape_text(text: str) -> str:
-    ascii_safe = text.encode("latin-1", errors="replace").decode("latin-1")
-    return ascii_safe.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    normalized = _normalize_pdf_text(text)
+    latin1_safe = normalized.encode("latin-1", errors="ignore").decode("latin-1")
+    return latin1_safe.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
 def build_minimal_pdf_bytes(*, title: str, body_text: str) -> bytes:
     """Pure stdlib valid PDF 1.4 generator for formal statutory demand letters (zero third-party deps)."""
+    clean_title = _normalize_pdf_text(title)
+    clean_body = _normalize_pdf_text(body_text)
     wrapped: List[str] = []
-    for raw_line in (f"{title}\n" + "=" * 72 + "\n\n" + body_text).splitlines():
+    for raw_line in (f"{clean_title}\n" + "=" * 72 + "\n\n" + clean_body).splitlines():
         line = raw_line.rstrip()
         if not line:
             wrapped.append("")
@@ -843,7 +1019,7 @@ def build_minimal_pdf_bytes(*, title: str, body_text: str) -> bytes:
     pages = [wrapped[i : i + lines_per_page] for i in range(0, max(1, len(wrapped)), lines_per_page)]
 
     objects: List[bytes] = []
-    # 1: Catalog, 2: Pages, 3: Font
+    # 1: Catalog, 2: Pages, 3: Font (WinAnsiEncoding aligns 0xA0-0xFF glyphs like section sign)
     page_obj_ids: List[int] = []
     content_obj_ids: List[int] = []
     next_id = 4
@@ -855,7 +1031,9 @@ def build_minimal_pdf_bytes(*, title: str, body_text: str) -> bytes:
     objects.append(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
     kids = " ".join(f"{pid} 0 R" for pid in page_obj_ids)
     objects.append(f"2 0 obj\n<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>\nendobj\n".encode("ascii"))
-    objects.append(b"3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n")
+    objects.append(
+        b"3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n"
+    )
 
     for p_idx, page_lines in enumerate(pages):
         pid = page_obj_ids[p_idx]
@@ -868,7 +1046,7 @@ def build_minimal_pdf_bytes(*, title: str, body_text: str) -> bytes:
             else:
                 stream_cmds.append(f"T* ({esc}) Tj")
         stream_cmds.append("ET")
-        stream_bytes = ("\n".join(stream_cmds) + "\n").encode("latin-1", errors="replace")
+        stream_bytes = ("\n".join(stream_cmds) + "\n").encode("latin-1", errors="ignore")
         objects.append(
             f"{pid} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
             f"/Resources << /Font << /F1 3 0 R >> >> /Contents {cid} 0 R >>\nendobj\n".encode("ascii")
@@ -904,13 +1082,16 @@ def dispatch_statutory_letter_email(
     dry_run: bool = False,
     vault_path: Path = DEFAULT_VAULT_DB,
 ) -> Dict[str, Any]:
-    """Dispatch a verified paid statutory cancellation/refund demand letter via live AgentMail (or Resend fallback)."""
+    """Dispatch a verified paid statutory cancellation/refund notice via verified DKIM Resend (`notices@fastmesh.dev`), falling back to AgentMail only if unavailable."""
     ok_email, clean_to_or_err = validate_recipient_email(to_email)
     if not ok_email:
         return {"ok": False, "dispatched": False, "error": clean_to_or_err}
     clean_to = clean_to_or_err
+    clean_reply_to = reply_to.strip() if (reply_to and validate_recipient_email(reply_to)[0]) else ""
 
     creds = _load_mail_creds(vault_path=vault_path)
+    rs_key = creds["resend_key"]
+    rs_from = creds.get("resend_from") or RESEND_DEFAULT_FROM
     am_key = creds["agentmail_key"]
     inbox = creds["agentmail_inbox"]
 
@@ -919,16 +1100,56 @@ def dispatch_statutory_letter_email(
             "ok": True,
             "dispatched": False,
             "dry_run": True,
-            "provider": "agentmail" if am_key else "eml_pdf_export",
+            "provider": "resend" if rs_key else ("agentmail" if am_key else "eml_pdf_export"),
+            "from": rs_from if rs_key else (inbox or RESEND_DEFAULT_FROM_ADDR),
             "inbox_id": inbox,
             "to": clean_to,
+            "reply_to": clean_reply_to,
             "subject": subject,
         }
 
     errors: List[str] = []
 
+    # Primary: Verified DKIM Resend (`notices@fastmesh.dev`) with consumer Reply-To
+    if rs_key:
+        try:
+            payload: Dict[str, Any] = {
+                "from": rs_from,
+                "to": [clean_to],
+                "subject": subject[:200],
+                "text": body_text,
+            }
+            if clean_reply_to:
+                payload["reply_to"] = clean_reply_to
+            rec = fetch_json_with_receipt(
+                RESEND_API_URL,
+                method="POST",
+                headers={
+                    "Authorization": f"Bearer {rs_key}",
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                },
+                json_body=payload,
+                timeout_s=20,
+            )
+            resp = rec["json"] if isinstance(rec["json"], dict) else {}
+            return {
+                "ok": True,
+                "dispatched": True,
+                "provider": "resend",
+                "from": RESEND_DEFAULT_FROM_ADDR,
+                "to": clean_to,
+                "reply_to": clean_reply_to,
+                "message_id": str(resp.get("id") or ""),
+                "http_status": int(rec["http_status"]),
+                "raw_http_sha256": rec["raw_http_sha256"],
+                "sent_at_utc": _utc_now(),
+            }
+        except Exception as exc:
+            errors.append(f"resend:{str(exc)[:140]}")
+
+    # Fallback: AgentMail only if Resend is unavailable or errors out
     if am_key:
-        # Resolve live inbox_id if default is unset
         active_inbox = inbox
         if not active_inbox:
             try:
@@ -950,8 +1171,8 @@ def dispatch_statutory_letter_email(
                 "subject": subject[:200],
                 "text": body_text,
             }
-            if reply_to and validate_recipient_email(reply_to)[0]:
-                send_body["reply_to"] = [reply_to.strip()]
+            if clean_reply_to:
+                send_body["reply_to"] = [clean_reply_to]
             try:
                 rec = fetch_json_with_receipt(
                     send_url,
@@ -970,8 +1191,10 @@ def dispatch_statutory_letter_email(
                     "ok": True,
                     "dispatched": True,
                     "provider": "agentmail",
+                    "from": active_inbox,
                     "inbox_id": active_inbox,
                     "to": clean_to,
+                    "reply_to": clean_reply_to,
                     "message_id": msg_id,
                     "http_status": int(rec["http_status"]),
                     "raw_http_sha256": rec["raw_http_sha256"],
@@ -979,42 +1202,6 @@ def dispatch_statutory_letter_email(
                 }
             except Exception as exc:
                 errors.append(f"agentmail_send:{str(exc)[:140]}")
-
-    rs_key = creds["resend_key"]
-    if rs_key:
-        try:
-            payload: Dict[str, Any] = {
-                "from": "Zero-Box Consumer Desk <onboarding@resend.dev>",
-                "to": [clean_to],
-                "subject": subject[:200],
-                "text": body_text,
-            }
-            if reply_to and validate_recipient_email(reply_to)[0]:
-                payload["reply_to"] = reply_to.strip()
-            rec = fetch_json_with_receipt(
-                RESEND_API_URL,
-                method="POST",
-                headers={
-                    "Authorization": f"Bearer {rs_key}",
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
-                },
-                json_body=payload,
-                timeout_s=20,
-            )
-            resp = rec["json"] if isinstance(rec["json"], dict) else {}
-            return {
-                "ok": True,
-                "dispatched": True,
-                "provider": "resend",
-                "to": clean_to,
-                "message_id": str(resp.get("id") or ""),
-                "http_status": int(rec["http_status"]),
-                "raw_http_sha256": rec["raw_http_sha256"],
-                "sent_at_utc": _utc_now(),
-            }
-        except Exception as exc:
-            errors.append(f"resend:{str(exc)[:140]}")
 
     return {
         "ok": False,

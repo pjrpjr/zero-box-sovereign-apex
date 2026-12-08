@@ -37,7 +37,12 @@ from engines.engine1_governor.factoring_clearing_portal import handle_governor_r
 from engines.engine1_governor.live_governor_executor import run_live_governor_cycle
 from engines.engine1_governor.real_factoring_universe import load_or_refresh_factoring_universe
 from engines.engine2_precog.detonator_bundle import handle_precog_request
+from engines.engine3_species.creem_usdc_rail import (
+    dispatch_paid_whale_alerts,
+    reconcile_pending_creem_orders,
+)
 from engines.engine3_species.species_router import (
+    ALLOWED_PUBLIC_EVENT_TYPES,
     handle_species_request,
     refresh_engine3_live_cache,
 )
@@ -311,9 +316,11 @@ def run_single_apex_cycle(
             "governor_live_ok": bool(governor_live.get("ok")),
         },
     }
-    # Refresh Engine 3 hydrated feed cache cleanly
+    # Refresh Engine 3 hydrated feed cache cleanly & trigger paid whale alert dispatch
     try:
-        refresh_engine3_live_cache(state_dir=state_dir)
+        live_e3_bundle = refresh_engine3_live_cache(state_dir=state_dir)
+        if isinstance(live_e3_bundle, dict) and live_e3_bundle.get("ok"):
+            dispatch_paid_whale_alerts(live_e3_bundle, db_path=roas_db)
     except Exception:
         pass
     gc.collect()
@@ -636,7 +643,7 @@ def make_handler(state_dir: Path):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, HEAD")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Admin-Token, creem-signature, X-Payment, Payment-Signature, X-Telegram-Bot-Api-Secret-Token, X-Unlock-Token")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Admin-Token, creem-signature, X-Payment, Payment-Signature, X-Telegram-Bot-Api-Secret-Token, X-Unlock-Token, X-ZeroBox-Internal")
             self.end_headers()
             if not head_only:
                 self.wfile.write(body)
@@ -874,13 +881,28 @@ def make_handler(state_dir: Path):
                 return
 
             if path == "/api/species/event":
+                norm_hdrs = {str(k).lower(): str(v) for k, v in hdrs.items()}
+                if norm_hdrs.get("x-zerobox-internal", "").strip().lower() in ("1", "true", "yes"):
+                    self._send_json(200, {"ok": True, "skipped": "internal_probe"})
+                    return
+                ev_type = str(body.get("event_type") or "").strip().lower()
+                if ev_type not in ALLOWED_PUBLIC_EVENT_TYPES:
+                    self._send_json(
+                        403,
+                        {
+                            "ok": False,
+                            "error": f"forbidden_public_event_type:{ev_type or 'missing'}",
+                            "allowed_event_types": sorted(ALLOWED_PUBLIC_EVENT_TYPES),
+                        },
+                    )
+                    return
                 try:
                     out = record_attribution_event(
                         slug=str(body["slug"]),
-                        event_type=str(body["event_type"]),
-                        amount_micros=int(body.get("amount_micros") or 0),
-                        source_channel=str(body.get("source_channel") or "organic"),
-                        external_ref=str(body.get("external_ref") or ""),
+                        event_type=ev_type,
+                        amount_micros=0,
+                        source_channel=str(body.get("source_channel") or "organic")[:64],
+                        external_ref=str(body.get("external_ref") or "")[:180],
                         db_path=roas_db,
                     )
                     self._send_json(200, out)
@@ -1006,8 +1028,24 @@ def main() -> None:
                     ef.write(f"[{_utc_now()}] cycle_error: {exc}\n")
             stop_ev.wait(max(120, int(args.interval_sec)))
 
+    def _reconcile_creem_loop() -> None:
+        roas_db_path = state_dir / "species_roas.sqlite3"
+        while not stop_ev.is_set():
+            try:
+                reconcile_pending_creem_orders(roas_db_path)
+            except Exception as exc:
+                try:
+                    err_p = state_dir / "daemon_errors.log"
+                    with err_p.open("a", encoding="utf-8") as ef:
+                        ef.write(f"[{_utc_now()}] creem_reconcile_error: {exc}\n")
+                except OSError:
+                    pass
+            stop_ev.wait(60)
+
     t = threading.Thread(target=_loop, daemon=True)
     t.start()
+    t_reconcile = threading.Thread(target=_reconcile_creem_loop, daemon=True)
+    t_reconcile.start()
     srv = ThreadingHTTPServer((args.host, args.port), make_handler(state_dir))
     if not args.no_public_register:
         reg = register_public_route(args.port)
