@@ -939,6 +939,18 @@ dynamically underwritten via exact <code>Fraction</code> math against the live B
   <div class='card'><div class='mut'>Submitted Clearing Deals</div><div class='kpi'>{ledger['deals_count']}</div><div class='mut'>SHA-256 Chain Valid: <code>{str(ledger['chain_valid']).lower()}</code></div></div>
 </div>
 
+<div class='card' style='margin:18px 0;border-left:4px solid var(--acc)'>
+  <span class='tag'>Commercial Factoring &amp; Trade Finance Desk Access · One-Time Licensing</span>
+  <h3 style='margin:6px 0'>Instant Underwriting Deal Tape or Zero-Retainer 50–150 bps Co-Brokering</h3>
+  <p class='mut' style='margin:0 0 12px'>Acquire immediate full CSV/JSON underwriting access across all 39 verified USASpending Federal Prompt-Pay (31 U.S.C. § 3901) &amp; SEC EDGAR debtor pools (100% one-time license, no subscription, 14-day refund guarantee), or email your credit box for zero-retainer co-brokering.</p>
+  <div class='row'>
+    <button type='button' onclick="buyFactoring(249,'precog-pro','factoring_tape_249')">Full 39-Name Underwriting Tape &amp; API ($249 One-Time)</button>
+    <button type='button' style='background:#0F172A' onclick="buyFactoring(2500,'institutional-underwriting','factoring_syndication_2500')">Exclusive Federal &amp; SEC Receivables Syndication Pack ($2,500 One-Time)</button>
+    <a class='btn' style='background:#fff;color:var(--ink);border:1px solid var(--bd)' href='mailto:register-anything-pjrpjr@agentmail.to?subject=GovCon%20Factoring%20Co-Brokering%20Inquiry'>Zero-Retainer Co-Brokering Inquiry</a>
+  </div>
+  <div id='factPayOut' class='mut' style='margin-top:8px'>Base Mainnet USDC (<code>eip155:8453</code>) direct settlement: <code>0x3A12566500467fa34987BB54791E450680Aa4d7B</code> · Desk: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a></div>
+</div>
+
 <h2>Live Statutory &amp; Corporate Receivables Pipeline ({len(targets)} Real Targets · <code>GET /api/factoring/pipeline</code>)</h2>
 <div class='row'>
   <button type='button' class='sec' onclick="filterPipe('all')">All ({len(targets)})</button>
@@ -998,6 +1010,26 @@ dynamically underwritten via exact <code>Fraction</code> math against the live B
 </table>
 
 <script>
+async function buyFactoring(amountUsd, slug, tier) {{
+  const out = document.getElementById('factPayOut');
+  out.textContent = 'Creating dedicated one-time checkout session ($' + amountUsd + ')...';
+  try {{
+    const r = await fetch('/api/bank/checkout', {{
+      method: 'POST',
+      headers: {{ 'Content-Type': 'application/json' }},
+      body: JSON.stringify({{ amount_usd: amountUsd, slug: slug, tier: tier }})
+    }});
+    const d = await r.json();
+    if (d && d.ok && d.checkout_url) {{
+      out.innerHTML = 'One-time checkout ready — redirecting... <a href="' + d.checkout_url + '" target="_blank" rel="noopener">Open Checkout -&gt;</a>';
+      window.location.href = d.checkout_url;
+    }} else {{
+      out.textContent = 'Unable to create checkout session: ' + (d && d.error ? d.error : 'please email register-anything-pjrpjr@agentmail.to');
+    }}
+  }} catch (e) {{
+    out.textContent = 'Checkout error: ' + e;
+  }}
+}}
 const DEFAULTS = {json.dumps({k: {"d": v["default_discount_pct"], "t": v["default_settlement_days"], "p": v["default_win_prob"]} for k, v in RECEIVABLE_ASSET_CLASSES.items()})};
 function filterPipe(src) {{
   document.querySelectorAll('#pipeBody tr[data-src]').forEach(tr => {{

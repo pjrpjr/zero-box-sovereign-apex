@@ -582,8 +582,8 @@ def render_precog_explorer_html(
       <div class="sub">Full-Universe Symbolic Z3 SMT ({z3_ver}) · {audited_ciks:,} SEC Issuers × Form 4 × PTAB × ClinicalTrials × OpenFDA × DefiLlama Oracles × Polymarket/Kalshi × Freight Cliffs × Base Mainnet Flash Hunter · Updated {gen_at}</div>
     </div>
     <div>
-      <span class="ok-pill">ZeroBoxFlashArb.sol ({sol_bytes}B · {sol_sha})</span>
-      <span class="gate-pill">Gate G-40: Live Capital &amp; US Options Broker Required · 0 Paper-Trading</span>
+      <span class="ok-pill">DigiCert RFC-3161 Timestamped · Z3 SMT Verified</span>
+      <span class="gate-pill">Primary-Source SEC EDGAR Math · Non-Advisory</span>
     </div>
   </header>
   <main>
@@ -595,6 +595,22 @@ def render_precog_explorer_html(
       <div class="kpi"><div class="val">{flash_sum.get("unique_borrowers_audited", 0)}</div><div class="lbl">Base Aave V3 Borrowers</div></div>
       <div class="kpi"><div class="val">{flash_sum.get("at_risk_borrowers_hf_lt_115_count", 0)}</div><div class="lbl">Aave Borrowers HF &lt; 1.15</div></div>
       <div class="kpi"><div class="val">{flash_sum.get("best_dex_net_spread_bps", "—")}</div><div class="lbl">Best Base DEX Net bps</div></div>
+    </section>
+
+    <section class="panel" style="border-color:rgba(16,185,129,0.45)">
+      <h2>
+        <span>Institutional Data Licensing &amp; Exclusive Desk Buyout (One-Time · Card / Apple Pay / Base USDC)</span>
+        <a class="btn-sm" href="mailto:register-anything-pjrpjr@agentmail.to?subject=Zero-Box%20Z3%20Institutional%20Desk%20Inquiry">Contact Quant Desk</a>
+      </h2>
+      <div class="sub" style="margin-bottom:12px">
+        Instant one-time licensing (no recurring subscription). Every checkout issues an invoice and delivers full raw JSON + SMT-LIB2 machine proofs + DigiCert <code>.tsr</code> receipts + Form 4 XML ledger. 14-day refund guarantee (<a href="/refund" style="color:#6ee7b7">Refund Policy</a>).
+      </div>
+      <div class="controls" style="gap:10px;flex-wrap:wrap">
+        <button class="btn-sm" style="background:#10b981;color:#052e16;font-weight:700;padding:10px 14px" onclick="buyInstitutional(249,'precog-pro','precog_onetime_249')">Unlock Full Dossier &amp; Repro Pack — $249 One-Time</button>
+        <button class="btn-sm" style="background:#38bdf8;color:#082f49;font-weight:700;padding:10px 14px" onclick="buyInstitutional(1495,'precog-institutional','precog_onetime_1495')">14,656-Issuer Z3 Forensic Vault — $1,495 One-Time</button>
+        <button class="btn-sm" style="background:#f59e0b;color:#451a03;font-weight:700;padding:10px 14px" onclick="buyInstitutional(4950,'institutional-embargo','precog_onetime_4950')">30-Day Exclusive Desk Embargo — $4,950 One-Time</button>
+      </div>
+      <div id="instPayStatus" class="sub" style="margin-top:8px">Base Mainnet USDC (<code>eip155:8453</code>, USDC <code>0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913</code>) direct settlement: <code>0x3A12566500467fa34987BB54791E450680Aa4d7B</code> · Desk: <a href="mailto:register-anything-pjrpjr@agentmail.to" style="color:#93c5fd">register-anything-pjrpjr@agentmail.to</a></div>
     </section>
 
     <section class="panel">
@@ -679,8 +695,35 @@ def render_precog_explorer_html(
         <ul class="feed">{poly_html}</ul>
       </section>
     </div>
+    <footer style="margin-top:28px;padding-top:16px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap">
+      <span>Zero-Box Sovereign Apex · Primary-Source SEC EDGAR Mathematical Proofs (Informational Only)</span>
+      <a href="/terms" style="color:var(--muted)">Terms of Service</a>
+      <a href="/privacy" style="color:var(--muted)">Privacy Policy</a>
+      <a href="/refund" style="color:var(--muted)">Refund Policy</a>
+      <a href="mailto:register-anything-pjrpjr@agentmail.to" style="color:var(--muted)">register-anything-pjrpjr@agentmail.to</a>
+    </footer>
   </main>
   <script>
+    async function buyInstitutional(amountUsd, slug, tier) {{
+      const st = document.getElementById('instPayStatus');
+      st.textContent = 'Creating dedicated one-time checkout session ($' + amountUsd + ')...';
+      try {{
+        const r = await fetch('/api/bank/checkout', {{
+          method: 'POST',
+          headers: {{ 'Content-Type': 'application/json' }},
+          body: JSON.stringify({{ amount_usd: amountUsd, slug: slug, tier: tier }})
+        }});
+        const d = await r.json();
+        if (d && d.ok && d.checkout_url) {{
+          st.innerHTML = 'One-time checkout ready — redirecting... <a href="' + d.checkout_url + '" target="_blank" rel="noopener" style="color:#6ee7b7;font-weight:700">Open Checkout -&gt;</a>';
+          window.location.href = d.checkout_url;
+        }} else {{
+          st.textContent = 'Unable to create checkout session: ' + (d && d.error ? d.error : 'please email register-anything-pjrpjr@agentmail.to');
+        }}
+      }} catch (e) {{
+        st.textContent = 'Checkout error: ' + e;
+      }}
+    }}
     let _precogCache = null;
     async function loadPrecog() {{
       if (!_precogCache) {{
