@@ -791,7 +791,7 @@ def handle_precog_request(
         flash_doc = _load_flash_live_state(eff_flash_path, refresh=refresh_flag)
         return 200, "application/json; charset=utf-8", json.dumps(flash_doc, ensure_ascii=False).encode("utf-8")
 
-    if verb == "GET" and clean_path == "/api/precog/z3":
+    if verb == "GET" and clean_path in ("/api/precog/z3", "/api/precog/anomalies"):
         doc = _load_verified_state(eff_state_path)
         qs = parse_qs(parsed.query)
         target_filter = (qs.get("target") or [""])[0].strip().upper()

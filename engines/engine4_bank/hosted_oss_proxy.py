@@ -757,10 +757,16 @@ def _verify_payment_proof(
 
 
 def _client_fingerprint(headers: Mapping[str, str]) -> str:
+    """Bind daily free demo allowance strictly to client IP (never User-Agent)."""
     hdr = {str(k).lower(): str(v).strip() for k, v in (headers or {}).items()}
-    raw_ip = hdr.get("x-forwarded-for", "").split(",")[0].strip() or hdr.get("x-real-ip", "") or hdr.get("remote-addr", "direct")
-    ua = hdr.get("user-agent", "")[:80]
-    return hashlib.sha256(f"{raw_ip}|{ua}".encode("utf-8")).hexdigest()[:24]
+    raw_ip = (
+        hdr.get("cf-connecting-ip", "")
+        or hdr.get("x-forwarded-for", "").split(",")[0].strip()
+        or hdr.get("x-real-ip", "")
+        or hdr.get("remote-addr", "direct")
+    )
+    norm_ip = raw_ip.strip().lower() or "direct"
+    return hashlib.sha256(f"ip:{norm_ip}".encode("utf-8")).hexdigest()[:24]
 
 
 # ---------------------------------------------------------------------------

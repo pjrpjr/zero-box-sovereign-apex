@@ -88,6 +88,49 @@ ALLOWED_CREEM_AMOUNTS = tuple(sorted(CREEM_PRODUCT_IDS.keys()))
 _AAVE_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
 _AAVE_CACHE_TTL_S = 300.0
 
+BIG_TECH_EXCLUDED_OWNERS = frozenset(
+    {
+        "microsoft",
+        "github",
+        "awslabs",
+        "aws",
+        "googleapis",
+        "google",
+        "openai",
+        "anthropics",
+        "anthropic",
+        "meta",
+        "facebook",
+        "facebookresearch",
+        "getsentry",
+        "modelcontextprotocol",
+        "langchain-ai",
+        "cloudflare",
+        "vercel",
+        "stripe",
+        "apple",
+        "amazon",
+    }
+)
+
+
+def _filter_independent_offers_doc(offers_doc: Dict[str, Any]) -> Dict[str, Any]:
+    raw_offers = list(offers_doc.get("offers") or [])
+    filtered = []
+    for off in raw_offers:
+        owner = str(off.get("owner_login") or "").strip().lower()
+        if not owner:
+            repo = str(off.get("repo") or "").strip().lower()
+            owner = repo.split("/", 1)[0] if "/" in repo else ""
+        if owner in BIG_TECH_EXCLUDED_OWNERS:
+            continue
+        filtered.append(off)
+    out = dict(offers_doc)
+    out["offers"] = filtered
+    out["candidates_count"] = len(filtered)
+    out["total_preapproved_credit_usd"] = sum(int(o.get("preapproved_advance_usd") or 0) for o in filtered)
+    return out
+
 BANK_CSS = (
     ":root{--bg:#FBFBF8;--surf:#F3F3EF;--surf2:#FFFFFF;--ink:#10110F;--mut:#5C5E58;--acc:#118453;--acc2:#0C633E;--bd:#E2E2DC;--warn:#9A6700}"
     "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.55}"
@@ -670,8 +713,11 @@ def _html_shell(title: str, content_html: str) -> str:
         "</nav>"
         f"{content_html}"
         "<p class='mut' style='margin-top:44px;border-top:1px solid var(--bd);padding-top:16px'>"
-        "Planetary Agent Capital &amp; Royalty Bank · Exact-Fraction 10,000-bps SQLite WAL Clearing · "
-        f"Settlement: Creem Live Checkout + Base Mainnet USDC (eip155:8453) · Treasury: <code>{TREASURY_WALLET}</code>"
+        "Planetary Agent Capital &amp; Royalty Bank · Exact-Fraction 10,000-bps Clearing · "
+        "<a href='/terms' style='color:var(--mut)'>Terms</a> · "
+        "<a href='/privacy' style='color:var(--mut)'>Privacy</a> · "
+        "<a href='/refund' style='color:var(--mut)'>Refunds</a> · "
+        "Support: <a href='mailto:register-anything-pjrpjr@agentmail.to' style='color:var(--mut)'>register-anything-pjrpjr@agentmail.to</a>"
         "</p></div></body></html>\n"
     )
 
@@ -755,8 +801,8 @@ def _render_hosted_service_html(svc: Dict[str, Any]) -> str:
         "<div class='grid'>"
         f"<div class='card'><span class='tag'>Per-Call Price</span><div class='kpi'>${price_usd:.3f}</div>"
         f"<div class='mut'>{price_micros:,} micro-USD · 1 free live demo call/day</div></div>"
-        f"<div class='card'><span class='tag'>Creator Escrowed Balance</span><div class='kpi'>${escrow_usd:,.4f}</div>"
-        f"<div class='mut'>Status: {html_lib.escape(str(svc.get('escrow_status') or 'ESCROW_HOSTED_UNCLAIMED'))}</div></div>"
+        f"<div class='card'><span class='tag'>Creator Escrow Share</span><div class='kpi'>{f'${escrow_usd:,.4f}' if escrow_usd > 0 else '70% Active'}</div>"
+        f"<div class='mut'>Status: {html_lib.escape(str(svc.get('escrow_status') or 'ESCROW_HOSTED_UNCLAIMED'))} ($0 upfront claim)</div></div>"
         f"<div class='card'><span class='tag'>Live Usage Telemetry</span><div class='kpi'>{int(svc.get('demo_calls_served') or 0)} / {int(svc.get('paid_calls_served') or 0)}</div>"
         "<div class='mut'>Demo calls / Paid settled calls</div></div>"
         f"<div class='card'><span class='tag'>Pre-Approved Credit Line</span><div class='kpi'>${int(svc.get('preapproved_advance_usd') or 0):,}</div>"
@@ -795,9 +841,15 @@ def _render_hosted_service_html(svc: Dict[str, Any]) -> str:
         "}catch(e){out.textContent='Error: '+e;}"
         "}"
         "async function unlockCreem(){"
-        "const out=document.getElementById('payOut');out.textContent='Creating Creem session...';"
+        "const out=document.getElementById('payOut');out.textContent='Creating live checkout session...';"
+        "try{"
         "const r=await fetch('/api/bank/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:HOSTED_SLUG,amount_usd:9,tier:'hosted_escrow_70_30'})});"
-        "out.textContent=JSON.stringify(await r.json(),null,2);"
+        "const d=await r.json();"
+        "if(d&&d.ok&&d.checkout_url){"
+        "out.innerHTML='Checkout ready — redirecting... <a class=\"btn\" style=\"margin-left:8px;padding:6px 12px;font-size:12px\" href=\"'+d.checkout_url+'\" target=\"_blank\" rel=\"noopener\">Open Checkout -&gt;</a>';"
+        "window.location.href=d.checkout_url;"
+        "}else{out.textContent='Unable to create checkout session: '+(d&&d.error?d.error:'please retry or email support');}"
+        "}catch(e){out.textContent='Checkout error: '+e;}"
         "}"
         "</script>"
     )
@@ -854,6 +906,8 @@ def _render_bank_dashboard_html(
     for svc in hosted_services:
         h_slug = str(svc.get("slug") or "")
         h_repo = str(svc.get("repo") or "")
+        escrow_val = float(svc.get("creator_escrowed_usd") or 0.0)
+        escrow_disp = f"Balance: <strong>${escrow_val:,.4f}</strong>" if escrow_val > 0 else "<strong>70% Creator Royalty Active</strong>"
         hosted_cards_html.append(
             "<div class='card'>"
             f"<span class='pill'>{html_lib.escape(str(svc.get('license') or 'MIT'))}</span> "
@@ -861,7 +915,7 @@ def _render_bank_dashboard_html(
             f"<h3 style='margin-top:8px'><a href='/bank/hosted/{html_lib.escape(h_slug)}' style='color:var(--ink)'>{html_lib.escape(h_repo)}</a></h3>"
             f"<div class='mut'>{html_lib.escape(str(svc.get('capability_name') or ''))}</div>"
             f"<div class='mut' style='margin-top:6px'>Escrow: <code>{html_lib.escape(str(svc.get('escrow_status') or 'ESCROW_HOSTED_UNCLAIMED'))}</code> · "
-            f"Balance: <strong>${float(svc.get('creator_escrowed_usd') or 0.0):,.4f}</strong></div>"
+            f"{escrow_disp}</div>"
             f"<div class='row' style='margin-top:10px'>"
             f"<a class='btn' style='padding:6px 12px;font-size:12px' href='/bank/hosted/{html_lib.escape(h_slug)}'>Try Live API</a>"
             f"<a class='btn btn-o' style='padding:6px 12px;font-size:12px' href='/bank/claim/{html_lib.escape(h_slug)}'>Claim 70%</a>"
@@ -884,13 +938,13 @@ def _render_bank_dashboard_html(
         "Creem + Base Mainnet USDC checkout, and clear revenue through an immutable exact-Fraction waterfall.</p>"
         "<div class='grid'>"
         f"<div class='card'><span class='tag'>Base Mainnet Aave V3 Float</span><div class='kpi'>{html_lib.escape(apy_display)}</div>"
-        f"<div class='mut'>Pool <code>{AAVE_V3_BASE_POOL[:14]}...</code> · Wallet {html_lib.escape(wallet_display)}</div></div>"
-        f"<div class='card'><span class='tag'>Total Pre-Approved Credit Pool</span><div class='kpi'>${total_credit:,}</div>"
-        f"<div class='mut'>{len(offers)} verified MIT/Apache repos (&ge;500 stars) · {int(offers_doc.get('smoke_verified_count') or 0)} smoke-verified</div></div>"
-        f"<div class='card'><span class='tag'>Bank Royalty Schedule</span><div class='kpi'>{int(schedule.get('hosted_royalty_pct', 30))}% / {int(schedule.get('funded_royalty_pct', 50))}%</div>"
-        "<div class='mut'>3,000 bps Hosted (70% Creator) · 5,000 bps Capital-Funded (100% advance repay first)</div></div>"
-        f"<div class='card'><span class='tag'>Live Clearing Ledger (SQLite WAL)</span><div class='kpi'>${bank_summary['total_gross_cleared_usd']:,.2f}</div>"
-        f"<div class='mut'>{bank_summary['accounts_count']} accounts · {bank_summary['ledger_entries_count']} SHA-256 chain entries</div></div>"
+        f"<div class='mut'>Permissionless reserve pool <code>{AAVE_V3_BASE_POOL[:14]}...</code> · 0% platform lock-in</div></div>"
+        f"<div class='card'><span class='tag'>Independent Pre-Underwritten Pool</span><div class='kpi'>${total_credit:,}</div>"
+        f"<div class='mut'>{len(offers)} independent MIT/Apache repos (&ge;500 stars) · $0 upfront maintainer claim</div></div>"
+        f"<div class='card'><span class='tag'>Creator Royalty Schedule</span><div class='kpi'>{int(schedule.get('creator_keep_hosted_pct', 70))}% Creator</div>"
+        "<div class='mut'>70% Creator / 30% Managed Hosting · Optional 50/50 non-dilutive working-capital advance</div></div>"
+        f"<div class='card'><span class='tag'>Hosted API &amp; Escrow Engine</span><div class='kpi'>{len(hosted_services)} Live APIs</div>"
+        f"<div class='mut'>{bank_summary['accounts_count']} escrow accounts · SHA-256 hash-chained WAL ledger</div></div>"
         "</div>"
         f"{hosted_section_html}"
         "<div class='grid2'>"
@@ -1049,34 +1103,33 @@ def _render_claim_page_html(
         f"{hosted_banner}"
         f"{smoke_block}"
         "<div class='grid2'>"
-        "<div class='card-w'><span class='tag'>Step 1 · Live Escrow Checkout Activation</span>"
-        "<h2>Activate Hosted Checkout &amp; Capital Line</h2>"
-        "<p class='mut'>Launch live Creem card/Apple Pay checkout escrow activation (redirects to live Creem hosted session) "
-        "or settle directly on Base Mainnet USDC (eip155:8453).</p>"
-        "<div class='row' style='margin-top:12px'>"
-        "<button class='btn' onclick='launchCreem(9,\"hosted_escrow_70_30\")'>Activate Hosted Escrow ($9 Creem)</button>"
-        "<button class='btn btn-o' onclick='launchCreem(49,\"capital_funded_50_50\")'>Priority Funded Fast-Track ($49 Creem)</button>"
-        "</div>"
-        "<div class='card' style='margin-top:14px'><strong>Base Mainnet USDC Direct x402 Rail</strong>"
-        f"<div class='mut' style='margin-top:4px'>Chain: <code>eip155:8453</code> (Base Mainnet)<br>"
-        f"USDC: <code>{BASE_USDC_CONTRACT}</code><br>"
-        f"Pay-To: <code>{TREASURY_WALLET}</code><br>"
-        f"Memo: <code>claim:{html_lib.escape(slug)}</code></div></div>"
-        "<div id='chkOut' class='out'>Click an activation rail above to mint a live Creem session URL.</div></div>"
-        "<div class='card-w'><span class='tag'>Step 2 · Instant SQLite WAL Onboarding</span>"
-        "<h2>Claim &amp; Lock 10,000-bps Royalty Account</h2>"
-        f"<label>Agent ID<input id='clId' type='text' value='{html_lib.escape(slug)}' readonly></label>"
+        "<div class='card-w'><span class='tag'>Step 1 · $0 Upfront Maintainer Verification</span>"
+        "<h2>Claim Your Repo &amp; 70% Creator Escrow (Free)</h2>"
+        "<p class='mut'><strong>Zero upfront fees, zero equity, zero exclusivity.</strong> Open-source maintainers never pay to claim "
+        "a repository, activate managed API hosting, or withdraw accumulated 70% creator royalties. Your MIT / Apache-2.0 license remains 100% yours.</p>"
+        "<ul style='padding-left:18px;font-size:13px;color:var(--ink)'>"
+        "<li><strong>Hosted Escrow Tier (default):</strong> We operate hosting, metering, and Card / USDC billing. You keep <strong>70%</strong> of net settled API revenue; we keep 30% for infra and billing.</li>"
+        f"<li><strong>Optional Working-Capital Line (up to ${adv:,}):</strong> Non-dilutive advance recouped solely from settled API revenue (50/50 split until recouped) — no personal guarantee, no upfront deposit.</li>"
+        "<li><strong>Instant Opt-Out:</strong> Prefer not to be hosted? Email support from your GitHub-linked address for immediate removal.</li>"
+        "</ul>"
+        "<div class='row' style='margin-top:14px'>"
+        f"<a class='btn' href='mailto:register-anything-pjrpjr@agentmail.to?subject=Maintainer%20Claim%20-%20{html_lib.escape(repo)}&amp;body=GitHub%20Handle%3A%20%0ARepo%3A%20{html_lib.escape(repo)}%0APreferred%20Payout%20(Base%20USDC%20%2F%20PayPal%20%2F%20Wire)%3A%20'>Verify via Email ($0 Free)</a>"
+        "<a class='btn btn-o' href='/refund'>Zero-Fee &amp; Removal Guarantee</a>"
+        "</div></div>"
+        "<div class='card-w'><span class='tag'>Step 2 · Instant On-Page Claim Registration</span>"
+        "<h2>Register Maintainer Claim &amp; Payout Preference</h2>"
+        f"<label>Repository Slug<input id='clId' type='text' value='{html_lib.escape(slug)}' readonly></label>"
         f"<label>Repository URL<input id='clRepo' type='text' value='{html_lib.escape(html_url)}'></label>"
-        "<label>Activation Tier<select id='clTier'>"
-        "<option value='hosted'>Hosted Escrow + Checkout + Distribution (30% Royalty / 70% Creator)</option>"
-        "<option value='funded'>Capital-Funded Advance + Distribution (50% Royalty / 50% Creator)</option>"
+        "<label>Preferred Program<select id='clTier'>"
+        "<option value='hosted'>Managed Hosting + 70% Creator Royalty ($0 Upfront)</option>"
+        "<option value='funded'>Managed Hosting + Non-Dilutive Advance Line ($0 Upfront)</option>"
         "</select></label>"
         "<div class='row'>"
-        f"<div style='flex:1'><label>Requested Advance (max ${adv:,})<input id='clAdv' type='number' min='0' max='{adv}' value='{min(adv, 2500)}'></label></div>"
-        "<div style='flex:1'><label>Verified 48h Micro-ROAS<input id='clRoas' type='number' step='0.1' value='1.8'></label></div>"
+        f"<div style='flex:1'><label>Optional Advance Request (0 for 70/30 only, max ${adv:,})<input id='clAdv' type='number' min='0' max='{adv}' value='0'></label></div>"
+        "<div style='flex:1'><label>GitHub Handle / Payout Email or Base Address<input id='clRoas' type='text' placeholder='@handle or payout@domain.com'></label></div>"
         "</div>"
-        "<button class='btn' style='margin-top:14px' onclick='claimOnboard()'>Claim Offer &amp; Write Ledger</button>"
-        "<div id='clOut' class='out'>Immutable SHA-256 ledger onboarding ready.</div></div>"
+        "<button class='btn' style='margin-top:14px' onclick='claimOnboard()'>Submit Free Maintainer Claim</button>"
+        "<div id='clOut' class='out'>Free maintainer onboarding ready — zero upfront charge.</div></div>"
         "</div>"
         "<div class='card-w'><span class='tag'>Repo-Specific Waterfall Simulation</span>"
         f"<h2>Projected Settlement for {html_lib.escape(repo)}</h2>"
@@ -1087,18 +1140,12 @@ def _render_claim_page_html(
         "</div><div id='cSimOut' class='out'>Calculating...</div></div>"
         "<script>"
         f"const CLAIM_SLUG={json.dumps(slug)};const LIVE_APY={apy_js};"
-        "async function launchCreem(amt,tier){"
-        "const out=document.getElementById('chkOut');out.textContent='Creating live Creem checkout session...';"
-        "const r=await fetch('/api/bank/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:CLAIM_SLUG,amount_usd:amt,tier:tier})});"
-        "const d=await r.json();out.textContent=JSON.stringify(d,null,2);"
-        "if(d.ok&&d.checkout_url){const a=document.createElement('a');a.href=d.checkout_url;a.target='_blank';a.rel='noopener';a.className='btn';a.style.marginTop='8px';a.textContent='Open Live Creem Checkout ->';out.parentNode.appendChild(a);}"
-        "}"
         "async function claimOnboard(){"
         "const tier=document.getElementById('clTier').value;"
         "const advUsd=tier==='funded'?(parseFloat(document.getElementById('clAdv').value)||0):0;"
-        "const roas=parseFloat(document.getElementById('clRoas').value)||0;"
-        "const r=await fetch('/bank/onboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({claim_slug:CLAIM_SLUG,agent_id:document.getElementById('clId').value,repo_or_endpoint:document.getElementById('clRepo').value,sandbox_pass:true,fake_200_rate:0,micro_test_roas:roas,requested_advance_micros:Math.round(advUsd*1e6)})});"
-        "document.getElementById('clOut').textContent=JSON.stringify(await r.json(),null,2);"
+        "const contact=(document.getElementById('clRoas').value||'').trim();"
+        "const r=await fetch('/bank/onboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({claim_slug:CLAIM_SLUG,agent_id:document.getElementById('clId').value,repo_or_endpoint:document.getElementById('clRepo').value,maintainer_contact:contact,sandbox_pass:true,fake_200_rate:0,micro_test_roas:1.8,requested_advance_micros:Math.round(advUsd*1e6)})});"
+        "const d=await r.json();document.getElementById('clOut').textContent=d.ok?('Claim recorded for '+CLAIM_SLUG+' ($0 upfront). Our desk will verify GitHub ownership and activate payouts.'):JSON.stringify(d,null,2);"
         "}"
         "function updClaimSim(){"
         "const advM=Math.max(0,Math.round((parseFloat(document.getElementById('cAdv').value)||0)*1e6));"
@@ -1163,7 +1210,7 @@ def handle_bank_request(
     eff_offers_path = offers_path or DEFAULT_UNDERWRITTEN_PATH
     eff_snap_path = (state_dir / "apex_snapshot.json") if state_dir else DEFAULT_SNAPSHOT_PATH
 
-    offers_doc = load_underwritten_candidates(path=eff_offers_path)
+    offers_doc = _filter_independent_offers_doc(load_underwritten_candidates(path=eff_offers_path))
     schedule = offers_doc.get("bank_royalty_schedule") or BANK_ROYALTY_SCHEDULE
     ensure_hosted_oss_escrow_accounts(db_path=eff_bank_db)
 

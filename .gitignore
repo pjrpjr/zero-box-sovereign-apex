@@ -17,6 +17,7 @@ LIVE_LEDGER.json
 tools/
 AMBITION_CONTRACT.json
 CARD_STATE.json
+HANDOFF.md
 engines/*/state/*.sqlite3
 engines/*/state/*.sqlite3-wal
 engines/*/state/*.sqlite3-shm

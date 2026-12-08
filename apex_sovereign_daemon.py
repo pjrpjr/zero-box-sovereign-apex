@@ -95,6 +95,111 @@ HUB_CSS = (
 )
 
 
+BIG_TECH_EXCLUDED_OWNERS = frozenset(
+    {
+        "microsoft",
+        "github",
+        "awslabs",
+        "aws",
+        "googleapis",
+        "google",
+        "openai",
+        "anthropics",
+        "anthropic",
+        "meta",
+        "facebook",
+        "facebookresearch",
+        "getsentry",
+        "modelcontextprotocol",
+        "langchain-ai",
+        "cloudflare",
+        "vercel",
+        "stripe",
+        "apple",
+        "amazon",
+    }
+)
+
+
+def _is_independent_offer(off: Mapping[str, Any]) -> bool:
+    owner = str(off.get("owner_login") or "").strip().lower()
+    if not owner:
+        repo = str(off.get("repo") or "").strip().lower()
+        owner = repo.split("/", 1)[0] if "/" in repo else ""
+    return bool(owner) and owner not in BIG_TECH_EXCLUDED_OWNERS
+
+
+def _render_legal_page_html(kind: str) -> str:
+    k = kind.strip().lower()
+    if k == "privacy":
+        title = "Privacy Policy — Zero-Box Sovereign Apex"
+        heading = "Privacy Policy"
+        sections = (
+            "<p class='mut'>Effective Date: December 2026 · Support: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a></p>"
+            "<h2>1. Information We Collect</h2>"
+            "<p>We collect only the minimum information required to deliver requested API responses, institutional research feeds, "
+            "receivables origination dossiers, and creator payout onboarding: (a) IP addresses for API rate-limiting and abuse prevention; "
+            "(b) email addresses or payout wallet details voluntarily submitted by customers or open-source maintainers; and "
+            "(c) payment confirmation metadata processed by our merchant-of-record (Creem) or public Base Mainnet USDC transaction receipts.</p>"
+            "<h2>2. How We Use Information</h2>"
+            "<p>Submitted details are used solely to fulfill data/API access, deliver purchased reports, verify GitHub repository ownership "
+            "for zero-fee creator royalty payouts, and respond to support or refund inquiries. We never sell personal data to third-party brokers.</p>"
+            "<h2>3. Payment Security &amp; Retention</h2>"
+            "<p>Card and Apple Pay details are handled directly by Creem; Zero-Box servers never see or store raw card numbers. "
+            "Request deletion or export of any submitted contact or payout record at any time by emailing "
+            "<a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a>.</p>"
+        )
+    elif k == "refund":
+        title = "Refund & Cancellation Policy — Zero-Box Sovereign Apex"
+        heading = "Refund &amp; Cancellation Policy"
+        sections = (
+            "<p class='mut'>Effective Date: December 2026 · Billing Support: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a></p>"
+            "<h2>1. 14-Day Straightforward Refund Guarantee</h2>"
+            "<p>All card/Apple Pay purchases made via Creem are eligible for a full refund within 14 calendar days if the delivered feed, "
+            "API credits, or dossier does not work as described or was purchased in error. Email "
+            "<a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a> with your checkout receipt ID "
+            "and we will issue a full refund within 2 business days.</p>"
+            "<h2>2. Zero Upfront Fees for Open-Source Maintainers</h2>"
+            "<p>Open-source maintainers claiming a hosted API or escrow royalty account pay <strong>$0 upfront</strong>. "
+            "There are no application fees, verification fees, or advance fees of any kind.</p>"
+            "<h2>3. Subscriptions &amp; On-Chain Settlements</h2>"
+            "<p>Any recurring subscription may be cancelled immediately before the next billing cycle via your Creem receipt link or by emailing support. "
+            "On-chain Base Mainnet USDC transfers are settled directly on-chain; if a duplicate or erroneous USDC transfer occurs, contact support with your transaction hash for manual reconciliation.</p>"
+        )
+    else:
+        title = "Terms of Service — Zero-Box Sovereign Apex"
+        heading = "Terms of Service"
+        sections = (
+            "<p class='mut'>Effective Date: December 2026 · Legal &amp; Support: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a></p>"
+            "<h2>1. Scope of Services</h2>"
+            "<p>Zero-Box Sovereign Apex provides automated quantitative forensic data tooling (reproducible Z3 SMT checks over official public SEC EDGAR, "
+            "USASpending, and OpenFDA feeds), hosted open-source API infrastructure under upstream MIT/Apache-2.0 licenses, and consumer web applications.</p>"
+            "<h2>2. Informational &amp; Non-Advisory Notice</h2>"
+            "<p>All SEC XBRL mathematical anomaly proofs, Form 4 summaries, and USASpending receivables tapes are strictly informational and derived from "
+            "primary public government datasets. Nothing on this site constitutes investment advice, legal advice, a solicitation to buy or sell securities, "
+            "or an allegation of wrongdoing by any issuer. Users are responsible for independent verification using the provided primary-source reproduction scripts.</p>"
+            "<h2>3. Open-Source Attribution &amp; Maintainer Control</h2>"
+            "<p>Hosted MIT and Apache-2.0 tools preserve upstream attribution and licenses. Verified repository owners may claim 70% of settled hosted API revenue "
+            "at zero upfront cost or request immediate takedown of a hosted proxy at any time by emailing "
+            "<a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a>.</p>"
+            "<h2>4. Refunds &amp; Support</h2>"
+            "<p>See our <a href='/refund'>Refund Policy</a> and <a href='/privacy'>Privacy Policy</a>. Direct inquiries to "
+            "<a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a>.</p>"
+        )
+    return (
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        f"<title>{html_lib.escape(title)}</title><style>{HUB_CSS}</style></head><body><div class='wrap'>"
+        "<nav><a href='/'>Home</a><a href='/precog'>Forensic Z3 Feed</a><a href='/factoring'>Factoring Tape</a>"
+        "<a href='/bank'>Creator Capital</a><a href='/terms'>Terms</a><a href='/privacy'>Privacy</a><a href='/refund'>Refunds</a></nav>"
+        f"<h1>{heading}</h1>{sections}"
+        "<p class='mut' style='margin-top:36px;border-top:1px solid var(--bd);padding-top:14px'>"
+        "Zero-Box Sovereign Apex · <a href='/terms'>Terms</a> · <a href='/privacy'>Privacy</a> · <a href='/refund'>Refunds</a> · "
+        "Support: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a>"
+        "</p></div></body></html>\n"
+    )
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -289,15 +394,17 @@ def _render_root_hub_html(snap: Mapping[str, Any], state_dir: Path) -> str:
     flash_pos_routes = pm["flash_pos_routes"]
     factoring_targets = int(factoring_doc.get("targets_count") or len(factoring_doc.get("targets") or []) or 0)
 
-    offers_list: List[Dict[str, Any]] = list(bank_offers_doc.get("offers") or [])
+    offers_list: List[Dict[str, Any]] = [
+        o for o in (bank_offers_doc.get("offers") or []) if _is_independent_offer(o)
+    ]
     if not offers_list:
-        offers_list = list(((snap.get("agent_capital_bank") or {}).get("offers_summary") or {}).get("top_offers") or [])
-    bank_count = int(bank_offers_doc.get("candidates_count") or len(offers_list))
-    credit_pool_usd = int(
-        bank_offers_doc.get("total_preapproved_credit_usd")
-        or ((snap.get("agent_capital_bank") or {}).get("offers_summary") or {}).get("total_preapproved_credit_usd")
-        or 0
-    )
+        offers_list = [
+            o
+            for o in (((snap.get("agent_capital_bank") or {}).get("offers_summary") or {}).get("top_offers") or [])
+            if _is_independent_offer(o)
+        ]
+    bank_count = len(offers_list)
+    credit_pool_usd = sum(int(o.get("preapproved_advance_usd") or 0) for o in offers_list)
     aave_apy = (
         (e3_cache.get("base_aave_v3") or {}).get("supply_apy_pct")
         or ((snap.get("agent_capital_bank") or {}).get("aave_v3_base_float") or {}).get("supply_apy_pct")
@@ -387,6 +494,9 @@ def _render_root_hub_html(snap: Mapping[str, Any], state_dir: Path) -> str:
         "Factoring Pipeline: <code>GET /api/factoring/pipeline</code> · "
         "Hosted OSS Bank: <code>GET /api/bank/hosted</code> · "
         f"<a href='{GITHUB_REPO_URL}'>GitHub Repo</a> · <a href='{GITHUB_PAGES_URL}'>Static Mirror</a></p>"
+        "<p class='mut' style='margin-top:24px;border-top:1px solid var(--bd);padding-top:14px'>"
+        "<a href='/terms'>Terms of Service</a> · <a href='/privacy'>Privacy Policy</a> · <a href='/refund'>Refund Policy</a> · "
+        "Support: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a></p>"
         "</div></body></html>\n"
     )
 
@@ -542,7 +652,10 @@ def make_handler(state_dir: Path):
             return self.rfile.read(min(n, 8_388_608))
 
         def _headers_dict(self) -> Dict[str, str]:
-            return {k: v for k, v in self.headers.items()}
+            d = {k: v for k, v in self.headers.items()}
+            if "remote-addr" not in {k.lower() for k in d} and getattr(self, "client_address", None):
+                d["Remote-Addr"] = str(self.client_address[0])
+            return d
 
         def do_OPTIONS(self) -> None:
             routed = _dispatch_to_engines("OPTIONS", self.path, b"", self._headers_dict(), state_dir)
@@ -597,6 +710,10 @@ def make_handler(state_dir: Path):
                     },
                     head_only=head_only,
                 )
+                return
+            if path in ("/privacy", "/terms", "/refund"):
+                legal_html = _render_legal_page_html(path.lstrip("/")).encode("utf-8")
+                self._send_raw(200, "text/html; charset=utf-8", legal_html, head_only=head_only)
                 return
             if path == "/robots.txt":
                 txt = f"User-agent: *\nAllow: /\nSitemap: {PUBLIC_BASE_URL}/sitemap.xml\nSitemap: {PUBLIC_BASE_URL}/app/sitemap.xml\n"
@@ -673,7 +790,27 @@ def make_handler(state_dir: Path):
                                     {"name": "apex_precog_flash_live", "description": "Get live Base Mainnet Aave V3 low-health-factor borrowers, DEX spreads, and ZeroBoxFlashArb calldata.", "inputSchema": {"type": "object"}},
                                     {"name": "apex_bank_offers", "description": "Get 80+ pre-approved reverse-funded GitHub agent capital advance offers.", "inputSchema": {"type": "object"}},
                                     {"name": "apex_factoring_pipeline", "description": "Get 25+ real live USAspending federal, SEC EDGAR, and hosted-agent receivables factoring targets.", "inputSchema": {"type": "object"}},
-                                    {"name": "apex_factoring_price", "description": "Price a deterministic 40%-60% receivables buyout (US Federal 3901, Customs 1313, NSA IDR, Engine 4 ROAS).", "inputSchema": {"type": "object", "properties": {"claim_type": {"type": "string"}, "face_value_usd": {"type": "number"}, "days_to_settlement": {"type": "integer"}}}},
+                                    {
+                                        "name": "apex_factoring_price",
+                                        "description": "Price a deterministic 40%-60% receivables buyout (US Federal 3901, Customs 1313, NSA IDR, Engine 4 ROAS).",
+                                        "inputSchema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "claim_type": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "us_federal_prompt_pay_31usc3901",
+                                                        "us_customs_duty_drawback_19usc1313",
+                                                        "us_healthcare_nsa_idr",
+                                                        "engine4_verified_roas_advance",
+                                                    ],
+                                                },
+                                                "face_value_usd": {"type": "number"},
+                                                "days_to_settlement": {"type": "integer"},
+                                            },
+                                            "required": ["claim_type", "face_value_usd"],
+                                        },
+                                    },
                                 ]
                             },
                         },

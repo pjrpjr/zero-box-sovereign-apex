@@ -682,8 +682,11 @@ def _page_shell(title: str, active_path: str, body_html: str) -> bytes:
         f"<title>{html_lib.escape(title)}</title><style>{PORTAL_CSS}</style></head><body>"
         f"<div class='wrap'><nav>{nav_html}</nav>{body_html}"
         "<p class='mut' style='margin-top:36px;border-top:1px solid var(--bd);padding-top:14px'>"
-        f"Engine 1 Free-Energy Capital Governor · Base Mainnet USDC <code>{BASE_USDC_CONTRACT}</code> · "
-        f"Treasury <code>{TREASURY_WALLET}</code> · Zero Synthetic Constants."
+        "Zero-Box Sovereign Apex · Receivables Origination &amp; Allocation Desk · "
+        "<a href='/terms' style='color:var(--mut)'>Terms</a> · "
+        "<a href='/privacy' style='color:var(--mut)'>Privacy</a> · "
+        "<a href='/refund' style='color:var(--mut)'>Refunds</a> · "
+        "Support: <a href='mailto:register-anything-pjrpjr@agentmail.to' style='color:var(--mut)'>register-anything-pjrpjr@agentmail.to</a>"
         "</p></div></body></html>\n"
     )
     return doc.encode("utf-8")
@@ -756,22 +759,21 @@ def render_governor_html(*, state_dir: Path = DEFAULT_STATE_DIR) -> bytes:
     if not hl_rows:
         hl_rows = "<tr><td colspan='4' class='mut'>Live Hyperliquid vault snapshot pending daemon cycle.</td></tr>"
 
-    treasury_usd = disp.get("treasury_available_usd")
-    g00_ready = bool(disp.get("r0_g00_self_unlock_100usd_ready"))
-    g00_badge = "<span class='pill'>G-00 $100 READY</span>" if g00_ready else "<span class='pill warn'>ACCUMULATING FIRST $100</span>"
+    fact_doc = load_or_refresh_factoring_universe(state_dir=state_dir, force_refresh=False, allow_network=False)
+    fact_count = int(fact_doc.get("targets_count") or len(fact_doc.get("targets") or []) or 0)
+    fact_face = float((fact_doc.get("summary") or {}).get("total_face_value_usd") or 0.0)
 
     body = f"""
-<span class='tag'>Engine 1 · Free-Energy Capital Governor &amp; 1:100 OPM</span>
-<h1>Free-Energy Capital Governor &amp; 80/20 Allocator</h1>
-<p class='mut'>Exact-Fraction <code>$/day/$</code> cash-velocity router binding <code>omega-submit</code> compute priorities,
-Base Mainnet USDC treasury, Bazaar seller earnings (<code>{html_lib.escape(DEFAULT_BAZAAR_SELLER_ID)}</code>),
-48h zero-progress kill switch, and 1:100 permissionless OPM vaults.</p>
+<span class='tag'>Engine 1 · Quantitative Capital Allocation &amp; Receivables Clearing</span>
+<h1>Free-Energy Capital Allocator &amp; Statutory Receivables Infrastructure</h1>
+<p class='mut'>Exact-Fraction <code>$/day/$</code> capital routing architecture covering USASpending Federal Prompt-Pay receivables,
+SEC EDGAR statutory trade pools, Base Mainnet Aave V3 yield benchmarking, and ERC-4626 vault settlement.</p>
 
 <div class='grid'>
-  <div class='card'><div class='mut'>Base Mainnet USDC</div><div class='kpi'>{_fmt_usd((st.get('base_usdc') or {{}}).get('usdc_usd'))}</div><div class='mut'>Wallet <code>{TREASURY_WALLET[:10]}...</code></div></div>
-  <div class='card'><div class='mut'>Bazaar Verified Earnings</div><div class='kpi'>{_fmt_usd((st.get('bazaar_seller') or {{}}).get('verified_earnings_usd'))}</div><div class='mut'>Seller <code>{html_lib.escape(DEFAULT_BAZAAR_SELLER_ID)}</code></div></div>
+  <div class='card'><div class='mut'>Settlement Rail</div><div class='kpi'>Base Mainnet</div><div class='mut'>USDC <code>eip155:8453</code> + Card Checkout</div></div>
+  <div class='card'><div class='mut'>Named Receivables Tape</div><div class='kpi'>{fact_count} Targets</div><div class='mut'>${fact_face:,.0f} aggregate face value</div></div>
   <div class='card'><div class='mut'>Base Aave V3 Hurdle APY</div><div class='kpi'>{_fmt_pct(st.get('aave_v3_hurdle_apy_pct'))}</div><div class='mut'>Pool <code>{AAVE_V3_BASE_POOL[:10]}...</code></div></div>
-  <div class='card'><div class='mut'>Aggregate Governor Pool</div><div class='kpi'>{_fmt_usd(treasury_usd)}</div><div>{g00_badge}</div></div>
+  <div class='card'><div class='mut'>Allocator Engine</div><div class='kpi'>80/20 Live</div><div><span class='pill'>EXACT-FRACTION ACTIVE</span></div></div>
 </div>
 
 <h2>Live 80/20 Compute &amp; Capital Priority Allocation</h2>
@@ -1126,6 +1128,7 @@ def handle_governor_request(
         "/api/governor/bounties",
         "/api/governor/rebalance",
         "/api/factoring/pipeline",
+        "/api/factoring/targets",
         "/api/factoring/pipeline/refresh",
         "/api/factoring/price",
         "/api/factoring/submit",
@@ -1147,7 +1150,7 @@ def handle_governor_request(
             return _json_resp(200, build_governor_status_payload(state_dir=sdir))
         if clean_path == "/api/governor/bounties":
             return _json_resp(200, get_l0_bounty_strikes_payload(state_dir=sdir))
-        if clean_path == "/api/factoring/pipeline":
+        if clean_path in ("/api/factoring/pipeline", "/api/factoring/targets"):
             return _json_resp(
                 200,
                 load_or_refresh_factoring_universe(state_dir=sdir, force_refresh=False, allow_network=False),
