@@ -542,8 +542,6 @@ def handle_species_request(
         return (code, JSON_CT, res)
 
     if meth == "POST" and clean_path == "/api/species/event":
-        if _is_internal_probe(headers):
-            return (200, JSON_CT, {"ok": True, "skipped": "internal_probe"})
         payload, err = _parse_json_body(body)
         if err or payload is None:
             return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
@@ -558,6 +556,8 @@ def handle_species_request(
                     "allowed_event_types": sorted(ALLOWED_PUBLIC_EVENT_TYPES),
                 },
             )
+        if _is_internal_probe(headers):
+            return (200, JSON_CT, {"ok": True, "skipped": "internal_probe"})
         slug = str(payload.get("slug") or "").strip()
         if slug not in SPECIES_BY_SLUG:
             return (400, JSON_CT, {"ok": False, "error": f"unknown_species_slug:{slug}"})

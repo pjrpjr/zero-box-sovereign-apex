@@ -834,7 +834,7 @@ def process_creem_webhook(
 
     checkout_id = str(obj.get("id") or obj.get("checkout_id") or payload.get("checkout_id") or "").strip()
     topup_id = str(meta.get("topup_id") or payload.get("topup_id") or "").strip()
-    order_id = str(meta.get("order_id") or payload.get("order_id") or "").strip()
+    order_id = str(meta.get("order_id") or obj.get("request_id") or payload.get("order_id") or "").strip()
     slug = str(meta.get("slug") or payload.get("slug") or "").strip()
     source_channel = str(meta.get("source_channel") or "creem_live").strip()
 

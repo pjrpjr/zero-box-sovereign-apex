@@ -278,7 +278,7 @@ def render_app_shell(
         "const cs=(params.get('checkout_status')||'').toLowerCase();"
         "if(cs==='cancelled'||cs==='canceled'){showBanner('Checkout was cancelled — your progress is saved. Unlock anytime when ready.',true);return;}"
         "let savedOid='';try{savedOid=sessionStorage.getItem(LAST_ORDER_KEY)||'';}catch(_){}"
-        "const oid=params.get('zb_order_id')||params.get('order_id')||(cs==='success'?savedOid:'');"
+        "const oid=params.get('zb_order_id')||(cs==='success'?savedOid:'')||params.get('order_id')||'';"
         "if(!oid)return;"
         "const cur=getUnlock();if(cur&&cur.unlock_token&&cur.order_id===oid){return;}"
         "showBanner('Confirming your payment...',false);"

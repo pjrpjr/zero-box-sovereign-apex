@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -238,12 +239,38 @@ class TestZeroBoxSovereignApex(unittest.TestCase):
                     "/app/pulse-arena-pool",
                     "/app/yield-card-arb",
                     "/app/twist-drama-unlock",
+                    "/privacy",
+                    "/terms",
+                    "/refund",
                     "/sitemap.xml",
                     "/llms.txt",
                 ):
                     with urllib.request.urlopen(f"http://127.0.0.1:{port}{route}", timeout=25) as rr:
                         self.assertEqual(rr.status, 200, f"Expected 200 for {route}")
                         self.assertGreater(len(rr.read()), 80, f"Empty body for {route}")
+
+                # Verify POST /api/species/event rejects unauthenticated verified_revenue with HTTP 403
+                bad_ev_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/species/event",
+                    data=json.dumps({"slug": "ai-glow-remix", "event_type": "verified_revenue", "amount_micros": 99_000_000}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx_403:
+                    urllib.request.urlopen(bad_ev_req, timeout=5)
+                self.assertEqual(ctx_403.exception.code, 403)
+                ctx_403.exception.close()
+
+                # Verify X-ZeroBox-Internal: 1 skips telemetry recording
+                int_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/species/event",
+                    data=json.dumps({"slug": "ai-glow-remix", "event_type": "pageview"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "X-ZeroBox-Internal": "1"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(int_req, timeout=5) as r_int:
+                    self.assertEqual(r_int.status, 200)
+                    self.assertEqual(json.loads(r_int.read().decode("utf-8")).get("skipped"), "internal_probe")
 
                 req = urllib.request.Request(
                     f"http://127.0.0.1:{port}/mcp",

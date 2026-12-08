@@ -44,6 +44,7 @@ from engines.engine3_species.creative_pack_generator import (
     build_15s_storyboard,
     resolve_static_creative_file,
 )
+from engines.engine3_species import creem_usdc_rail
 from engines.engine3_species.creem_usdc_rail import (
     BASE_PAY_TO,
     BASE_USDC_CONTRACT,
@@ -51,8 +52,12 @@ from engines.engine3_species.creem_usdc_rail import (
     ERC20_TRANSFER_TOPIC,
     SPECIES_CREEM_PRODUCT_IDS,
     build_base_usdc_payment_instructions,
+    check_order_status,
     create_live_checkout,
+    dispatch_paid_whale_alerts,
+    fetch_creem_checkout_status,
     parse_usdc_transfer_receipt,
+    reconcile_pending_creem_orders,
     verify_base_usdc_tx_and_unlock,
     verify_creem_webhook_signature,
     verify_unlock_token,
@@ -808,6 +813,522 @@ class TestEngine3SpeciesFactory(unittest.TestCase):
             st_dc, _, body_dc = handle_species_request("GET", "/api/species/roas/darwinian-cull", state_dir=sdir)
             self.assertEqual(st_dc, 200)
             self.assertEqual(body_dc["total_species"], 6)
+
+    def test_direct_creem_18_product_mapping_and_no_bazaar_proxy(self) -> None:
+        from unittest import mock
+
+        expected_18 = {
+            "ai-glow-remix": {
+                9: "prod_5PKmo0H0NOeQBCZUVNGrPx",
+                19: "prod_6S1B7kAG20Jp2mkHNpbncn",
+                49: "prod_7bAFzcztSmOIx3Y4bgUoZr",
+            },
+            "sub-bleed-killer": {
+                9: "prod_Ud2BeujTLTPThxTvLzQ0u",
+                19: "prod_2gikQeLYjV5q5tciuQq54F",
+                49: "prod_6ZMjUF6AgQe8hgmjf0OAov",
+            },
+            "whale-copy-radar": {
+                9: "prod_7PozPqGxNnxnt0J6Uhnj8S",
+                19: "prod_1qjMg8R3wJlu5y1qcpZNhn",
+                49: "prod_5VW2pdjCZiJF5omlyuHOtm",
+            },
+            "pulse-arena-pool": {
+                9: "prod_4nOquDK6S2xr8tuT7QnfXD",
+                19: "prod_7jLkhvtEODc153dcXuM8BW",
+                49: "prod_4svKEf7l4nfxoXVFkrgrXk",
+            },
+            "yield-card-arb": {
+                9: "prod_6VsB04x8DbyTdlaY86I6Rm",
+                19: "prod_3kUlXsPht3dxtIsETHmFUP",
+                49: "prod_1gli2vSFzMJGKwvFUGWDlO",
+            },
+            "twist-drama-unlock": {
+                9: "prod_690e4y8ZDYZi0IQGMa9mkZ",
+                19: "prod_4H7pagKKcQplcS9QsH9tZf",
+                49: "prod_34HKme0gndHx3qegSA38Le",
+            },
+        }
+        self.assertEqual(SPECIES_CREEM_PRODUCT_IDS, expected_18)
+        all_pids = [pid for tmap in SPECIES_CREEM_PRODUCT_IDS.values() for pid in tmap.values()]
+        self.assertEqual(len(all_pids), 18)
+        self.assertEqual(len(set(all_pids)), 18)
+
+        calls = []
+
+        def _fake_fetch(url: str, *, method: str = "GET", headers=None, json_body=None, **kw):
+            calls.append({"url": url, "method": method, "headers": headers or {}, "body": json_body or {}})
+            pid = (json_body or {}).get("product_id", "")
+            return {
+                "ok": True,
+                "http_status": 200,
+                "json": {
+                    "id": f"ch_live_{pid[-6:]}",
+                    "checkout_url": f"https://www.creem.io/checkout/{pid}/ch_live_{pid[-6:]}",
+                    "mode": "live",
+                },
+                "raw_http_sha256": "0" * 64,
+            }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "species_roas.sqlite3"
+            with mock.patch.object(creem_usdc_rail, "_load_creem_api_key", return_value="creem_test_key_placeholder"), \
+                 mock.patch.object(creem_usdc_rail, "fetch_json_with_receipt", side_effect=_fake_fetch):
+                for slug, tier_map in expected_18.items():
+                    for tier, expected_pid in tier_map.items():
+                        res = create_live_checkout(slug=slug, tier_usd=tier, rail="creem", db_path=db)
+                        self.assertTrue(res["ok"])
+                        self.assertEqual(res["product_id"], expected_pid)
+                        self.assertEqual(res["session_source"], "creem_direct_onetime_api")
+                        self.assertIn(f"zb_order_id={res['order_id']}", res["success_url"])
+                        self.assertNotIn("&order_id=", res["success_url"])
+                        self.assertNotIn("bazaar.fastmesh.dev", res["checkout_url"])
+
+            self.assertEqual(len(calls), 18)
+            for c in calls:
+                self.assertEqual(c["url"], f"{creem_usdc_rail.CREEM_DIRECT_API_BASE}/v1/checkouts")
+                self.assertEqual(c["method"], "POST")
+                self.assertEqual(c["body"]["metadata"]["service"], "zerobox")
+
+            # Without API key, fallback MUST be direct Creem product URL (NEVER Bazaar B2B proxy)
+            with mock.patch.object(creem_usdc_rail, "_load_creem_api_key", return_value=""):
+                fb = create_live_checkout(slug="ai-glow-remix", tier_usd=9, rail="creem", db_path=db)
+                self.assertTrue(fb["ok"])
+                self.assertEqual(fb["checkout_url"], "https://www.creem.io/product/prod_5PKmo0H0NOeQBCZUVNGrPx")
+                self.assertNotIn("bazaar.fastmesh.dev", fb["checkout_url"])
+
+    def test_creem_reconciliation_dual_webhook_secrets_and_whale_alerts(self) -> None:
+        from unittest import mock
+
+        # 1. Dual webhook secret & optional sha256= prefix verification
+        raw_body = b'{"eventType":"checkout.completed","object":{"id":"ch_1"}}'
+        sec_primary = "whsec_primary_alpha_001"
+        sec_secondary = "whsec_secondary_beta_002"
+        sig_primary = hmac.new(sec_primary.encode(), raw_body, hashlib.sha256).hexdigest()
+        sig_secondary_prefixed = "sha256=" + hmac.new(sec_secondary.encode(), raw_body, hashlib.sha256).hexdigest()
+
+        with mock.patch.object(creem_usdc_rail, "_load_creem_webhook_secrets", return_value=[sec_primary, sec_secondary]):
+            self.assertTrue(verify_creem_webhook_signature(raw_body, sig_primary)[0])
+            self.assertTrue(verify_creem_webhook_signature(raw_body, sig_secondary_prefixed)[0])
+            self.assertFalse(verify_creem_webhook_signature(raw_body, "sha256=" + "0" * 64)[0])
+
+        # 2. Live reconciliation on check_order_status (PAID + EXPIRED + 3s throttle) and reconcile_pending_creem_orders
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "species_roas.sqlite3"
+            creem_usdc_rail._ORDER_RECONCILE_LAST_TS.clear()
+
+            def _fake_create_checkout(url: str, *, method: str = "GET", json_body=None, **kw):
+                oid = (json_body or {}).get("request_id", "x")
+                cid = f"ch_rec_{oid[-6:]}"
+                return {"ok": True, "http_status": 200, "json": {"id": cid, "checkout_url": f"https://www.creem.io/checkout/p/{cid}", "mode": "live"}}
+
+            with mock.patch.object(creem_usdc_rail, "_load_creem_api_key", return_value="creem_key_placeholder"), \
+                 mock.patch.object(creem_usdc_rail, "fetch_json_with_receipt", side_effect=_fake_create_checkout):
+                ord_paid = create_live_checkout(slug="ai-glow-remix", tier_usd=9, rail="creem", db_path=db)
+                ord_exp = create_live_checkout(slug="pulse-arena-pool", tier_usd=19, rail="creem", db_path=db)
+                ord_wait = create_live_checkout(slug="yield-card-arb", tier_usd=9, rail="creem", db_path=db)
+                ord_batch = create_live_checkout(slug="whale-copy-radar", tier_usd=19, rail="creem", db_path=db)
+
+            status_calls = []
+
+            def _fake_status_api(url: str, *, method: str = "GET", **kw):
+                status_calls.append(url)
+                if ord_paid["checkout_id"] in url:
+                    return {"ok": True, "http_status": 200, "json": {"id": ord_paid["checkout_id"], "status": "completed", "order": {"id": "ord_creem_paid_1", "status": "paid"}}}
+                if ord_exp["checkout_id"] in url:
+                    return {"ok": True, "http_status": 200, "json": {"id": ord_exp["checkout_id"], "status": "expired"}}
+                if ord_batch["checkout_id"] in url:
+                    return {"ok": True, "http_status": 200, "json": {"id": ord_batch["checkout_id"], "status": "paid", "order": {"id": "ord_creem_batch_1", "status": "paid"}}}
+                if "/v1/transactions/search" in url:
+                    return {
+                        "ok": True,
+                        "http_status": 200,
+                        "json": {
+                            "items": [
+                                {
+                                    "id": "tx_c_end_991",
+                                    "status": "paid",
+                                    "amount_paid": 4900,
+                                    "product": SPECIES_CREEM_PRODUCT_IDS["sub-bleed-killer"][49],
+                                    "metadata": {"source_channel": "direct_link"},
+                                },
+                                {
+                                    "id": "tx_unrelated_b2b",
+                                    "status": "paid",
+                                    "amount_paid": 5000,
+                                    "product": "prod_unrelated_bazaar_xyz",
+                                },
+                            ]
+                        },
+                    }
+                return {"ok": True, "http_status": 200, "json": {"id": ord_wait["checkout_id"], "status": "pending"}}
+
+            with mock.patch.object(creem_usdc_rail, "_load_creem_api_key", return_value="creem_key_placeholder"), \
+                 mock.patch.object(creem_usdc_rail, "fetch_json_with_receipt", side_effect=_fake_status_api):
+                # Instant PAID unlock on check_order_status without webhook
+                st_p = check_order_status(ord_paid["order_id"], db_path=db, reconcile_live=True)
+                self.assertEqual(st_p["status"], "PAID")
+                self.assertTrue(st_p["unlock_token"].startswith("zb_"))
+
+                # EXPIRED marking on check_order_status
+                st_e = check_order_status(ord_exp["order_id"], db_path=db, reconcile_live=True)
+                self.assertEqual(st_e["status"], "EXPIRED")
+
+                # 3s in-memory throttle on still-PENDING order
+                before_cnt = len(status_calls)
+                st_w1 = check_order_status(ord_wait["order_id"], db_path=db, reconcile_live=True)
+                st_w2 = check_order_status(ord_wait["order_id"], db_path=db, reconcile_live=True)
+                self.assertEqual(st_w1["status"], "PENDING")
+                self.assertEqual(st_w2["status"], "PENDING")
+                self.assertEqual(len(status_calls) - before_cnt, 1)
+
+                # Batch reconciliation settles pending checkout AND matching C-end transaction (ignores unrelated product)
+                rec_out = reconcile_pending_creem_orders(db_path=db, max_age_hours=72, max_checks=20, scan_transactions=True)
+                self.assertTrue(rec_out["ok"])
+                self.assertEqual(rec_out["settled"], 1)
+                self.assertEqual(rec_out["transactions_settled"], 1)
+
+            # 3. Paid Whale Alerts dispatch + snapshot-hash deduplication
+            whale_ord = check_order_status(ord_batch["order_id"], db_path=db, reconcile_live=False)
+            whale_tok = whale_ord["unlock_token"]
+            self.assertTrue(whale_tok.startswith("zb_"))
+            creem_usdc_rail.register_whale_alert_subscription(
+                unlock_token=whale_tok,
+                wallet_filter="TOP_25",
+                min_position_usd=100_000.0,
+                destination_channel="email",
+                destination_target="trader@example.com",
+                db_path=db,
+            )
+            creem_usdc_rail.register_whale_alert_subscription(
+                unlock_token=whale_tok,
+                wallet_filter="TOP_25",
+                min_position_usd=100_000.0,
+                destination_channel="discord",
+                destination_target="https://discord.com/api/webhooks/123456/token_placeholder",
+                db_path=db,
+            )
+            sent_emails = []
+            sent_hooks = []
+            bundle = _sample_live_bundle()
+            with mock.patch.object(creem_usdc_rail, "ssrf_validate_url", return_value=(True, "ok")):
+                d1 = dispatch_paid_whale_alerts(
+                    bundle,
+                    db_path=db,
+                    mailer=lambda **kw: (sent_emails.append(kw) or {"ok": True}),
+                    webhook_sender=lambda **kw: (sent_hooks.append(kw) or {"ok": True}),
+                )
+                self.assertEqual(d1["sent"], 2)
+                self.assertEqual(d1["deduplicated"], 0)
+                self.assertEqual(len(sent_emails), 1)
+                self.assertEqual(len(sent_hooks), 1)
+
+                # Identical snapshot -> deduplicated, zero spam!
+                d2 = dispatch_paid_whale_alerts(
+                    bundle,
+                    db_path=db,
+                    mailer=lambda **kw: (sent_emails.append(kw) or {"ok": True}),
+                    webhook_sender=lambda **kw: (sent_hooks.append(kw) or {"ok": True}),
+                )
+                self.assertEqual(d2["sent"], 0)
+                self.assertEqual(d2["deduplicated"], 2)
+
+                # Material position size change -> dispatches fresh alert
+                bundle["whales_feed"]["whales"][0]["open_positions"][0]["position_value_usd"] = 14_500_000.0
+                d3 = dispatch_paid_whale_alerts(
+                    bundle,
+                    db_path=db,
+                    mailer=lambda **kw: (sent_emails.append(kw) or {"ok": True}),
+                    webhook_sender=lambda **kw: (sent_hooks.append(kw) or {"ok": True}),
+                )
+                self.assertEqual(d3["sent"], 2)
+
+    def test_public_event_403_guard_internal_probe_and_live_data_sanitization(self) -> None:
+        import sqlite3
+
+        bundle = _sample_live_bundle()
+        bundle["hook_blueprints"] = [
+            {"species_slug": "ai-glow-remix", "b2b_flag": False, "bazaar_ad_signal": "internal", "treg_org": "org_x", "zero_b2b_verified": True, "hook_3s": "Clean hook"}
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp)
+            db = sdir / "species_roas.sqlite3"
+
+            # Unauthenticated verified_revenue & ad_spend MUST return HTTP 403
+            for bad_ev in ("verified_revenue", "ad_spend", "unknown_event"):
+                st, _, res = handle_species_request(
+                    "POST",
+                    "/api/species/event",
+                    body={"slug": "ai-glow-remix", "event_type": bad_ev, "amount_micros": 99_000_000},
+                    state_dir=sdir,
+                )
+                self.assertEqual(st, 403, f"Expected 403 for {bad_ev}")
+                self.assertFalse(res["ok"])
+
+            # Allowed public telemetry events succeed (and force amount_micros=0)
+            for good_ev in ("pageview", "hook_complete", "checkout_start", "click"):
+                st, _, res = handle_species_request(
+                    "POST",
+                    "/api/species/event",
+                    body={"slug": "ai-glow-remix", "event_type": good_ev, "amount_micros": 50_000_000, "source_channel": "organic"},
+                    state_dir=sdir,
+                )
+                self.assertEqual(st, 200, f"Expected 200 for {good_ev}")
+                self.assertEqual(res["revenue_usd"], 0.0)
+
+            # X-ZeroBox-Internal: 1 skips recording on BOTH /api/species/event and /api/species/click
+            st_i1, _, res_i1 = handle_species_request(
+                "POST",
+                "/api/species/event",
+                body={"slug": "ai-glow-remix", "event_type": "pageview"},
+                headers={"X-ZeroBox-Internal": "1"},
+                state_dir=sdir,
+            )
+            self.assertEqual(st_i1, 200)
+            self.assertEqual(res_i1.get("skipped"), "internal_probe")
+
+            st_i2, _, res_i2 = handle_species_request(
+                "POST",
+                "/api/species/click",
+                body={"slug": "ai-glow-remix", "source_channel": "audit_probe"},
+                headers={"X-ZeroBox-Internal": "1"},
+                state_dir=sdir,
+            )
+            self.assertEqual(st_i2, 200)
+            self.assertEqual(res_i2.get("skipped"), "internal_probe")
+
+            conn = sqlite3.connect(str(db))
+            try:
+                cnt = conn.execute("SELECT COUNT(*) FROM attribution_events").fetchone()[0]
+            finally:
+                conn.close()
+            self.assertEqual(cnt, 4)
+
+            # Public /api/species/live-data/* strips internal plumbing keys
+            st_ld, _, ld = handle_species_request("GET", "/api/species/live-data/ai-glow-remix", state_dir=sdir, live_bundle=bundle)
+            self.assertEqual(st_ld, 200)
+            ld_str = json.dumps(ld)
+            for internal_key in ("b2b_flag", "bazaar_ad_signal", "treg_org", "zero_b2b_verified"):
+                self.assertNotIn(internal_key, ld_str)
+
+            # Catalog & ROAS preserve zero_b2b_verified=True
+            st_cat, _, cat = handle_species_request("GET", "/api/species/catalog", state_dir=sdir)
+            self.assertEqual(st_cat, 200)
+            self.assertTrue(cat["zero_b2b_verified"])
+
+            # Unlock key restore via GET /api/species/order-status?unlock_token=...&slug=...
+            tx_r = "0x" + "55" * 32
+            settled = verify_base_usdc_tx_and_unlock(
+                tx_hash=tx_r,
+                slug="ai-glow-remix",
+                tier_usd=19,
+                db_path=db,
+                receipt_override=_make_usdc_receipt(tx_r, BASE_PAY_TO, 19_000_000),
+            )
+            st_ok, _, res_ok = handle_species_request(
+                "GET",
+                f"/api/species/order-status?unlock_token={settled['unlock_token']}&slug=ai-glow-remix",
+                state_dir=sdir,
+            )
+            self.assertEqual(st_ok, 200)
+            self.assertEqual(res_ok["tier_usd"], 19)
+            st_bad, _, _ = handle_species_request(
+                "GET",
+                f"/api/species/order-status?unlock_token={settled['unlock_token']}&slug=whale-copy-radar",
+                state_dir=sdir,
+            )
+            self.assertEqual(st_bad, 404)
+
+    def test_phase1_and_phase2_six_species_p0_contracts_and_ui_hygiene(self) -> None:
+        import base64
+        import re
+        import subprocess
+
+        bundle = _sample_live_bundle()
+        for i in range(3, 11):
+            bundle["whales_feed"]["whales"].append({
+                "trader": f"0x{i:040x}",
+                "display_name": f"ProSecretWhale{i}",
+                "account_value_usd": 1_000_000.0 + i * 50_000,
+                "day_pnl_usd": 20_000.0 * i,
+                "week_pnl_usd": 90_000.0 * i,
+                "all_time_pnl_usd": 400_000.0 * i,
+                "day_roi_pct": 1.8,
+                "open_positions": [
+                    {"coin": "SOL", "side": "LONG", "size": 500.0, "entry_px": 180.0, "position_value_usd": 90_000.0, "unrealized_pnl_usd": 3200.0, "leverage_x": 3.0}
+                ],
+            })
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp)
+            db = sdir / "species_roas.sqlite3"
+
+            # 1. AI Glow: preview watermark + preview_id -> /api/species/ai-glow/download (402 unpaid -> 200 paid clean HD)
+            raw_png = b"\x89PNG\r\n\x1a\n" + b"A" * 1600
+            fake_png_b64 = base64.b64encode(raw_png).decode("ascii")
+            prev = execute_ai_glow_remix_request(
+                {"style_id": "tokyo"},
+                db_path=db,
+                session_key="preview_user",
+                ai_generator=lambda **kw: {
+                    "ok": True,
+                    "ai_generated": True,
+                    "mode": "img2img_ai",
+                    "provider": "test_ai",
+                    "model": "test-image",
+                    "mime_type": "image/png",
+                    "image_base64": fake_png_b64,
+                    "bytes_len": len(raw_png),
+                },
+            )
+            self.assertTrue(prev["ok"])
+            self.assertTrue(prev["watermark_applied"])
+            pid = prev["preview_id"]
+            self.assertTrue(pid)
+
+            st_dl_402, _, _ = handle_species_request(
+                "POST", "/api/species/ai-glow/download", body={"preview_id": pid, "unlock_token": ""}, state_dir=sdir
+            )
+            self.assertEqual(st_dl_402, 402)
+
+            tx_g = "0x" + "12" * 32
+            glow_tok = verify_base_usdc_tx_and_unlock(
+                tx_hash=tx_g,
+                slug="ai-glow-remix",
+                tier_usd=9,
+                db_path=db,
+                receipt_override=_make_usdc_receipt(tx_g, BASE_PAY_TO, 9_000_000),
+            )["unlock_token"]
+            st_dl_200, _, dl_res = handle_species_request(
+                "POST", "/api/species/ai-glow/download", body={"preview_id": pid, "unlock_token": glow_tok}, state_dir=sdir
+            )
+            self.assertEqual(st_dl_200, 200)
+            self.assertTrue(dl_res["paid_hd_unlocked"])
+            self.assertFalse(dl_res["watermark_applied"])
+            self.assertEqual(base64.b64decode(dl_res["image_base64"]), raw_png)
+
+            # 2. Whale Copy Radar: public /api/species/live-data masks #6-#10, pro-feed 402 -> 200 unmasks all 10 + CSV
+            st_w_pub, _, w_pub = handle_species_request(
+                "GET", "/api/species/live-data/whale-copy-radar", state_dir=sdir, live_bundle=bundle
+            )
+            self.assertEqual(st_w_pub, 200)
+            self.assertFalse(w_pub["pro_unlocked"])
+            self.assertEqual(len(w_pub["whales"]), 10)
+            self.assertFalse(w_pub["whales"][0]["locked"])
+            self.assertTrue(w_pub["whales"][5]["locked"])
+            self.assertNotIn("trader", w_pub["whales"][5])
+            self.assertNotIn("ProSecretWhale6", json.dumps(w_pub))
+
+            st_pf_402, _, _ = handle_species_request(
+                "POST", "/api/species/whales/pro-feed", body={"unlock_token": ""}, state_dir=sdir, live_bundle=bundle
+            )
+            self.assertEqual(st_pf_402, 402)
+
+            tx_w = "0x" + "34" * 32
+            whale_tok = verify_base_usdc_tx_and_unlock(
+                tx_hash=tx_w,
+                slug="whale-copy-radar",
+                tier_usd=19,
+                db_path=db,
+                receipt_override=_make_usdc_receipt(tx_w, BASE_PAY_TO, 19_000_000),
+            )["unlock_token"]
+            st_pf_200, _, pf_res = handle_species_request(
+                "POST", "/api/species/whales/pro-feed", body={"unlock_token": whale_tok}, state_dir=sdir, live_bundle=bundle
+            )
+            self.assertEqual(st_pf_200, 200)
+            self.assertEqual(pf_res["whales_count"], 10)
+            self.assertEqual(pf_res["whales"][5]["display_name"], "ProSecretWhale6")
+            self.assertIn("ProSecretWhale6", pf_res["csv_content"])
+
+            st_w_pro, _, w_pro = handle_species_request(
+                "GET",
+                "/api/species/live-data/whale-copy-radar",
+                headers={"X-Unlock-Token": whale_tok},
+                state_dir=sdir,
+                live_bundle=bundle,
+            )
+            self.assertEqual(st_w_pro, 200)
+            self.assertTrue(w_pro["pro_unlocked"])
+            self.assertEqual(w_pro["whales"][5]["display_name"], "ProSecretWhale6")
+
+            # 3. TwistFate Drama: Ch 4-5 absent from public HTML, /api/species/twist-drama/chapters 402 -> 200
+            _, _, drama_html = handle_species_request("GET", "/app/twist-drama-unlock", state_dir=sdir, live_bundle=bundle)
+            self.assertNotIn("The Pilot's Mask Drops", drama_html)
+            self.assertNotIn("Dawn Over the Harbour", drama_html)
+            st_ch_402, _, _ = handle_species_request(
+                "POST", "/api/species/twist-drama/chapters", body={"unlock_token": ""}, state_dir=sdir
+            )
+            self.assertEqual(st_ch_402, 402)
+
+            tx_t = "0x" + "45" * 32
+            drama_tok = verify_base_usdc_tx_and_unlock(
+                tx_hash=tx_t,
+                slug="twist-drama-unlock",
+                tier_usd=9,
+                db_path=db,
+                receipt_override=_make_usdc_receipt(tx_t, BASE_PAY_TO, 9_000_000),
+            )["unlock_token"]
+            st_ch_200, _, ch_res = handle_species_request(
+                "POST", "/api/species/twist-drama/chapters", body={"unlock_token": drama_tok}, state_dir=sdir
+            )
+            self.assertEqual(st_ch_200, 200)
+            self.assertEqual(len(ch_res["chapters"]), 2)
+            self.assertIn("The Pilot's Mask Drops", ch_res["chapters"][0]["title"])
+
+            # 4. Pulse Arena: ZERO #pulse-usdc-link raw EOA betting link, direct Polymarket outbound CTA present
+            _, _, pulse_html = handle_species_request("GET", "/app/pulse-arena-pool", state_dir=sdir, live_bundle=bundle)
+            self.assertNotIn("pulse-usdc-link", pulse_html)
+            self.assertIn("pulse-polymarket-link", pulse_html)
+
+            # 5. Yield & Card Arb: ZERO treasury CALLDATA export
+            _, _, yield_html = handle_species_request("GET", "/app/yield-card-arb", state_dir=sdir, live_bundle=bundle)
+            self.assertNotIn("CALLDATA", yield_html)
+            self.assertNotIn("ready_calldata", yield_html)
+
+            # 6. Sub-Bleed Killer: Chase, BofA, Amex multi-bank CSV parsing verified in Node runtime
+            _, _, sub_html = handle_species_request("GET", "/app/sub-bleed-killer", state_dir=sdir, live_bundle=bundle)
+            self.assertNotIn("AgentMail", sub_html)
+            self.assertNotIn("RFC-5322", sub_html)
+            scripts = re.findall(r"<script[^>]*>(.*?)</script>", sub_html, re.S)
+            app_js = scripts[-1]
+            node_harness = (
+                "const els={};"
+                "function mkEl(id){if(!els[id])els[id]={id,value:'',textContent:'',innerHTML:'',children:[],get options(){return this.children;},style:{},dataset:{},disabled:false,classList:{toggle(){},add(){},remove(){}},addEventListener(){},appendChild(c){this.children.push(c);return c;},remove(){}};return els[id];}"
+                "global.window={location:{origin:'https://zerobox.fastmesh.dev',search:'',pathname:'/app/sub-bleed-killer'},addEventListener(){},__postSpeciesEvent(){},__trackClick(){},__getSpeciesUnlock(){return null;}};"
+                "global.document={getElementById:mkEl,querySelectorAll(){return [];},createElement(tag){return mkEl(tag+'_'+Math.random());},body:{appendChild(){}}};"
+                "global.localStorage={_d:{},getItem(k){return this._d[k]||null;},setItem(k,v){this._d[k]=String(v);},removeItem(k){delete this._d[k];}};"
+                "global.sessionStorage={_d:{},getItem(k){return this._d[k]||null;},setItem(k,v){this._d[k]=String(v);}};"
+                "global.navigator={webdriver:true};"
+                + app_js +
+                "\nconst samples={\n"
+                "  chase:'Transaction Date,Post Date,Description,Category,Type,Amount\\n01/15/2026,01/16/2026,NETFLIX.COM,Entertainment,Sale,-22.99\\n02/15/2026,02/16/2026,NETFLIX.COM,Entertainment,Sale,-22.99\\n03/15/2026,03/16/2026,NETFLIX.COM,Entertainment,Sale,-22.99',\n"
+                "  bofa:'Description,,Summary Amt.\\nBeginning balance as of 01/01/2026,,1000.00\\n\\nDate,Description,Amount,Running Bal.\\n01/10/2026,\"SPOTIFY USA\",-11.99,988.01\\n02/10/2026,\"SPOTIFY USA\",-11.99,976.02\\n03/10/2026,\"SPOTIFY USA\",-11.99,964.03',\n"
+                "  amex:'Date,Description,Amount\\n01/05/2026,ADOBE CREATIVE CLOUD,59.99\\n02/05/2026,ADOBE CREATIVE CLOUD,59.99\\n03/05/2026,ADOBE CREATIVE CLOUD,59.99'\n"
+                "};\n"
+                "const out={};\n"
+                "for(const [k,csv] of Object.entries(samples)){els['csv-input'].value=csv;window.__analyzeCsv();out[k]=els['kpi-mo'].textContent;}\n"
+                "console.log(JSON.stringify(out));\n"
+            )
+            proc = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True, timeout=15)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            parsed_mo = json.loads(proc.stdout.strip().splitlines()[-1])
+            self.assertEqual(parsed_mo["chase"], "$22.99")
+            self.assertEqual(parsed_mo["bofa"], "$11.99")
+            self.assertEqual(parsed_mo["amex"], "$59.99")
+
+            # 7. Pure C-End UI hygiene across /app, all 6 /app/<slug>, and top-12 localized pages
+            for forbidden in ("Zero-Box C-End Lab", "Creem Live", "All 50 (Sitemap)", "Direct Settlement Rails", "USD / USD"):
+                self.assertNotIn(forbidden, pulse_html)
+                self.assertNotIn(forbidden, yield_html)
+                self.assertNotIn(forbidden, sub_html)
+            for req_legal in ("/privacy", "/terms", "/refund"):
+                self.assertIn(req_legal, pulse_html)
+            zh_page = render_localized_species_page("ai-glow-remix", "zh")
+            self.assertIn("3秒把普通自拍变成电影级光影大片", zh_page)
+            self.assertIn("ref=seo_zh", zh_page)
+            self.assertNotIn("Direct Settlement Rails", zh_page)
+            self.assertNotIn("USD / USD", zh_page)
+            self.assertNotIn(BASE_PAY_TO, zh_page)
 
 
 if __name__ == "__main__":

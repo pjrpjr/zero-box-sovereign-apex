@@ -602,9 +602,9 @@ def render_creatives_gallery_html(
     return (
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<title>Consumer Launch Posters &amp; 15-Second Short-Form Video Scripts — Zero-Box C-End Lab</title>"
+        "<title>Consumer Launch Posters &amp; 15-Second Short-Form Video Scripts — Zero-Box Apps</title>"
         f"<style>{SHARED_CSS}</style></head><body><div class='wrap'>"
-        "<nav class='top'><a class='brand' href='/app'>Zero-Box C-End Lab</a>"
+        "<nav class='top'><a class='brand' href='/app'>Zero-Box Apps</a>"
         "<div class='nav-links'><a href='/app'>6 Live Apps</a><a href='/app/tg-miniapp'>Telegram Mini App</a>"
         "<a href='/app/creatives' class='active'>Launch Posters</a><a href='/api/species/creatives'>Manifest JSON</a></div></nav>"
         "<div class='hero'><span class='pill'>Pure Consumer Launch Kit · 9:16 AI Posters &amp; 15s Scripts</span>"
