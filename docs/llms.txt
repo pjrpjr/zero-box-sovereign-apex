@@ -1,11 +1,11 @@
-# Zero-Box Sovereign Apex
-> Four-engine capital allocator, Z3 causal pre-cognition cannon, 0% B2B consumer micro-species factory, and agent royalty bank.
+# Zero-Box Sovereign Apex v3.0
+> Four-engine live capital governor, 10k+ SEC Z3 pre-cognition & Base flash-arb hunter, 0% B2B AI consumer micro-species factory + Telegram Mini App, and agent royalty bank hosting live OSS APIs.
 
 - Live Cloud Hub: https://zerobox.fastmesh.dev/
-- Streamable HTTP MCP: https://zerobox.fastmesh.dev/mcp
-- Engine 1 Governor & Factoring: https://zerobox.fastmesh.dev/governor | https://zerobox.fastmesh.dev/factoring
-- Engine 2 Pre-Cognition Z3 Explorer: https://zerobox.fastmesh.dev/precog | https://zerobox.fastmesh.dev/api/precog/z3
-- Engine 3 Live Consumer Apps: https://zerobox.fastmesh.dev/app/whale-copy-radar | /app/sub-bleed-killer | /app/ai-glow-remix | /app/pulse-arena-pool | /app/yield-card-arb | /app/twist-drama-unlock
-- Engine 4 Capital Bank: https://zerobox.fastmesh.dev/bank | https://zerobox.fastmesh.dev/api/bank/offers
+- Streamable HTTP MCP (9 tools): https://zerobox.fastmesh.dev/mcp
+- Engine 1 Governor & Factoring: https://zerobox.fastmesh.dev/governor | https://zerobox.fastmesh.dev/factoring | https://zerobox.fastmesh.dev/api/factoring/pipeline | https://zerobox.fastmesh.dev/api/governor/bounties
+- Engine 2 10k+ SEC Z3 & Base Flash: https://zerobox.fastmesh.dev/precog | https://zerobox.fastmesh.dev/api/precog/z3 | https://zerobox.fastmesh.dev/api/precog/flash-live
+- Engine 3 Live Consumer AI Apps: https://zerobox.fastmesh.dev/app/tg-miniapp | https://zerobox.fastmesh.dev/app/creatives | /app/whale-copy-radar | /app/sub-bleed-killer | /app/ai-glow-remix | /app/pulse-arena-pool | /app/yield-card-arb | /app/twist-drama-unlock
+- Engine 4 Capital Bank & Hosted OSS: https://zerobox.fastmesh.dev/bank | https://zerobox.fastmesh.dev/bank/hosted | https://zerobox.fastmesh.dev/api/bank/hosted | https://zerobox.fastmesh.dev/api/bank/offers
 - Static Mirror: https://pjrpjr.github.io/zero-box-sovereign-apex/
 - Settlement Rail: Live Creem Checkout + Base Mainnet USDC (eip155:8453, 0x3A12566500467fa34987BB54791E450680Aa4d7B)

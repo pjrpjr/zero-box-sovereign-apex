@@ -185,7 +185,22 @@ class TestZeroBoxSovereignApex(unittest.TestCase):
             self.assertNotIn("/Users/" + "a1-6/", idx_text)
             self.assertNotIn("sslip" + ".io", idx_text)
 
-            srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), make_handler(tmp_path / "state"))
+            test_state = tmp_path / "state"
+            test_state.mkdir(parents=True, exist_ok=True)
+            for fname in (
+                "precog_10k_z3.json",
+                "precog_flash_live.json",
+                "factoring_universe_live.json",
+                "l0_bounty_strikes.json",
+                "opm_vault_create2_plan.json",
+                "engine1_governor_live.json",
+                "engine3_live_feeds_cache.json",
+            ):
+                src = ROOT / "state" / fname
+                if src.is_file():
+                    (test_state / fname).write_bytes(src.read_bytes())
+
+            srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), make_handler(test_state))
             port = srv.server_address[1]
             th = threading.Thread(target=srv.serve_forever, daemon=True)
             th.start()
@@ -201,10 +216,22 @@ class TestZeroBoxSovereignApex(unittest.TestCase):
                     "/",
                     "/governor",
                     "/factoring",
+                    "/api/factoring/pipeline",
+                    "/api/governor/bounties",
+                    "/api/opm/vault",
                     "/precog",
                     "/api/precog/z3",
+                    "/api/precog/flash-live",
                     "/bank",
+                    "/bank/hosted",
+                    "/bank/hosted/chrisleekr__binance-trading-bot",
+                    "/api/bank/hosted",
                     "/bank/claim/stickerdaniel__linkedin-mcp-server",
+                    "/app/tg-miniapp",
+                    "/app/creatives",
+                    "/app/creatives/whale-copy-radar_ad_v1.png",
+                    "/api/species/capabilities",
+                    "/api/species/telegram/status",
                     "/app/whale-copy-radar",
                     "/app/sub-bleed-killer",
                     "/app/ai-glow-remix",
@@ -226,7 +253,7 @@ class TestZeroBoxSovereignApex(unittest.TestCase):
                 )
                 with urllib.request.urlopen(req, timeout=5) as r2:
                     m = json.loads(r2.read().decode("utf-8"))
-                    self.assertGreaterEqual(len(m["result"]["tools"]), 6)
+                    self.assertGreaterEqual(len(m["result"]["tools"]), 9)
             finally:
                 srv.shutdown()
                 srv.server_close()

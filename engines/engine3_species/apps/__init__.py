@@ -9,11 +9,15 @@ from __future__ import annotations
 import html as html_lib
 from typing import Any, Callable, Dict, Mapping, Tuple
 
-from .ai_glow_remix import render_ai_glow_remix
+from .ai_glow_remix import execute_ai_glow_remix_request, render_ai_glow_remix
 from .pulse_arena_pool import render_pulse_arena_pool
 from .shared_ui import BASE_PAY_TO, SHARED_CSS
-from .sub_bleed_killer import generate_statutory_refund_letters, render_sub_bleed_killer
-from .twist_drama_unlock import render_twist_drama_unlock
+from .sub_bleed_killer import (
+    execute_sub_bleed_send_letter,
+    generate_statutory_refund_letters,
+    render_sub_bleed_killer,
+)
+from .twist_drama_unlock import generate_paid_drama_ending, render_twist_drama_unlock
 from .whale_copy_radar import render_whale_copy_radar
 from .yield_card_arb import render_yield_card_arb
 
@@ -25,7 +29,7 @@ SPECIES_CATALOG: Tuple[Dict[str, Any], ...] = (
         "short_name": "AI Glow Studio",
         "category": "consumer_photo_studio",
         "b2b_flag": False,
-        "hook": "Upload a photo or test our studio portrait on real HTML5 Canvas — unlock 4K clean exports & .CUBE LUTs.",
+        "hook": "Upload any photo for real Generative AI cinema style transformation + CapCut/Premiere .CUBE 3D LUTs.",
         "primary_tier_usd": 9,
         "tiers_usd": [9, 19, 49],
         "cta_label": "Launch Photo Studio ($9 4K Pack)",
@@ -59,7 +63,7 @@ SPECIES_CATALOG: Tuple[Dict[str, Any], ...] = (
         "short_name": "Sub-Bleed Killer",
         "category": "consumer_refund_utility",
         "b2b_flag": False,
-        "hook": "Drop any bank CSV locally in your browser to calculate exact annual waste -> unlock FTC/CFPB/EU refund letters.",
+        "hook": "Drop any bank CSV locally in your browser to expose annual waste -> fire FTC/CFPB/EU refund notices via live AgentMail, PDF & EML.",
         "primary_tier_usd": 9,
         "tiers_usd": [9, 19, 49],
         "cta_label": "Scan Subscriptions Free ($9 Kit)",
@@ -70,7 +74,7 @@ SPECIES_CATALOG: Tuple[Dict[str, Any], ...] = (
         "short_name": "TwistFate Drama",
         "category": "consumer_entertainment",
         "b2b_flag": False,
-        "hook": "Play Chapters 1-3 free with real branching consequences -> unlock Chapters 4-5 & Custom Ending Forge.",
+        "hook": "Play Chapters 1-3 free with branching consequences -> unlock Chapters 4-5 & live Gemini 2.5 Flash AI custom endings.",
         "primary_tier_usd": 9,
         "tiers_usd": [9, 19, 49],
         "cta_label": "Play Chapters 1-3 Free ($9 Season)",
@@ -141,6 +145,7 @@ def render_species_index(live_bundle: Mapping[str, Any] | None = None) -> str:
         f"<style>{SHARED_CSS}</style></head><body><div class='wrap'>"
         "<nav class='top'><a class='brand' href='/app'>Zero-Box C-End Lab</a>"
         "<div class='nav-links'><a href='/'>Hub</a><a href='/app' class='active'>6 Live Apps</a>"
+        "<a href='/app/tg-miniapp'>Telegram Mini App</a><a href='/app/creatives'>Ad Creatives</a>"
         "<a href='/app/sitemap.xml'>50-Lang Sitemap</a><a href='/api/species/roas'>Live ROAS</a></div></nav>"
         "<div class='hero'><span class='pill'>Pure Consumer & Retail Trading Apps</span>"
         "<h1>Six Live Interactive Consumer Apps (3-Second Free Try -> 1-Tap Unlock)</h1>"
@@ -163,6 +168,9 @@ __all__ = [
     "SPECIES_CATALOG",
     "SPECIES_BY_SLUG",
     "SPECIES_RENDERERS",
+    "execute_ai_glow_remix_request",
+    "execute_sub_bleed_send_letter",
+    "generate_paid_drama_ending",
     "generate_statutory_refund_letters",
     "render_species_app",
     "render_species_index",

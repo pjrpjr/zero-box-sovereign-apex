@@ -43,14 +43,27 @@ DAYTONA_API_BASE = os.environ.get("DAYTONA_API_URL", "https://app.daytona.io/api
 
 ALLOWED_LICENSES = frozenset({"MIT", "Apache-2.0"})
 MIN_STARS = 500
-TARGET_CANDIDATES = 36
+TARGET_CANDIDATES = 90
+
+PINNED_HOSTED_REPOS: Tuple[str, ...] = (
+    "chrisleekr/binance-trading-bot",
+    "kajisho5/ffmpeg-skill",
+    "Evil0ctal/Douyin_TikTok_Download_API",
+    "stickerdaniel/linkedin-mcp-server",
+    "rocketride-org/rocketride-server",
+)
 
 DEFAULT_SEARCH_QUERIES: Tuple[str, ...] = (
     "mcp server stars:>=500 archived:false license:mit",
     "mcp server stars:>=500 archived:false license:apache-2.0",
+    "model context protocol stars:>=500 archived:false license:mit",
     "ai agent trading bot stars:>=500 archived:false",
     "crypto trading bot stars:>=500 archived:false license:mit",
+    "crypto trading bot stars:>=500 archived:false license:apache-2.0",
     "autonomous ai agent stars:>=500 archived:false license:mit",
+    "autonomous ai agent stars:>=500 archived:false license:apache-2.0",
+    "llm agent workflow automation stars:>=500 archived:false license:mit",
+    "coding agent cli skill stars:>=500 archived:false license:mit",
 )
 
 HIGH_VALUE_TOPICS = frozenset({
@@ -627,14 +640,14 @@ def run_repo_smoke_underwrite(
 def scan_and_underwrite_candidates(
     *,
     queries: Sequence[str] = DEFAULT_SEARCH_QUERIES,
-    per_query: int = 28,
+    per_query: int = 40,
     min_stars: int = MIN_STARS,
     target_count: int = TARGET_CANDIDATES,
     smoke_top_n: int = 5,
     prefer_daytona: bool = False,
     out_path: Path = DEFAULT_UNDERWRITTEN_PATH,
 ) -> Dict[str, Any]:
-    """Scan live GitHub for 30+ high-star (>=500) MIT/Apache $0-monetized repos and smoke-underwrite top 5."""
+    """Scan live GitHub for 80+ high-star (>=500) MIT/Apache $0-monetized repos and smoke-underwrite top 5."""
     hdrs = _github_headers()
     seen: set[str] = set()
     candidates: List[Dict[str, Any]] = []
@@ -705,6 +718,78 @@ def scan_and_underwrite_candidates(
                 )
 
                 slug = full_name.replace("/", "__").lower()
+                is_hosted = full_name.lower() in {r.lower() for r in PINNED_HOSTED_REPOS}
+                cand_obj: Dict[str, Any] = {
+                    "repo": full_name,
+                    "slug": slug,
+                    "owner_login": owner_login,
+                    "owner_type": owner_type,
+                    "html_url": str(item.get("html_url") or f"https://github.com/{full_name}"),
+                    "homepage": homepage or None,
+                    "description": desc[:220],
+                    "language": str(item.get("language") or "Unknown"),
+                    "license": spdx,
+                    "default_branch": default_branch,
+                    "topics": topics[:8],
+                    "stars": stars,
+                    "forks": forks,
+                    "open_issues": open_issues,
+                    "pushed_at_utc": pushed_at,
+                    "created_at_utc": created_at,
+                    "claim_path": f"/bank/claim/{slug}",
+                    "claim_url": f"{PUBLIC_BASE_URL}/bank/claim/{slug}",
+                    "hosted_escrow_active": is_hosted,
+                    **underwriting,
+                }
+                if is_hosted:
+                    cand_obj["hosted_endpoint_url"] = f"{PUBLIC_BASE_URL}/bank/hosted/{slug}"
+                candidates.append(cand_obj)
+            query_stats.append({"query": q, "added": q_added, "total_hits": int((rec["json"] or {}).get("total_count") or 0)})
+        except Exception as exc:
+            query_stats.append({"query": q, "added": q_added, "error": str(exc)[-180:]})
+
+    # Ensure all 5 live-hosted MIT/Apache repos are always included with fresh live GitHub metadata
+    for pinned in PINNED_HOSTED_REPOS:
+        if pinned.lower() in seen:
+            continue
+        try:
+            p_rec = fetch_json_with_receipt(f"https://api.github.com/repos/{pinned}", headers=hdrs, timeout_s=15)
+            source_receipts.append(p_rec["raw_http_sha256"])
+            item = p_rec["json"] if isinstance(p_rec["json"], dict) else {}
+            full_name = str(item.get("full_name") or pinned).strip()
+            lic_obj = item.get("license") or {}
+            spdx = str(lic_obj.get("spdx_id") or "").strip() if isinstance(lic_obj, dict) else ""
+            stars = int(item.get("stargazers_count") or 0)
+            if spdx in ALLOWED_LICENSES and stars >= int(min_stars):
+                seen.add(full_name.lower())
+                forks = int(item.get("forks_count") or 0)
+                open_issues = int(item.get("open_issues_count") or 0)
+                watchers = int(item.get("watchers_count") or stars)
+                size_kb = int(item.get("size") or 1)
+                homepage = str(item.get("homepage") or "").strip()
+                owner_obj = item.get("owner") or {}
+                owner_login = str(owner_obj.get("login") or full_name.split("/")[0])
+                owner_type = str(owner_obj.get("type") or "User")
+                topics = [str(t) for t in (item.get("topics") or []) if str(t).strip()]
+                default_branch = str(item.get("default_branch") or "main")
+                created_at = str(item.get("created_at") or "")
+                pushed_at = str(item.get("pushed_at") or "")
+                desc = str(item.get("description") or "").strip()
+                underwriting = compute_dynamic_underwriting(
+                    stars=stars,
+                    forks=forks,
+                    open_issues=open_issues,
+                    watchers=watchers,
+                    size_kb=size_kb,
+                    has_commercial_homepage=_has_commercial_homepage(homepage),
+                    owner_type=owner_type,
+                    topics=topics,
+                    description=desc,
+                    created_at_utc=created_at,
+                    pushed_at_utc=pushed_at,
+                    now_utc=now_dt,
+                )
+                slug = full_name.replace("/", "__").lower()
                 candidates.append({
                     "repo": full_name,
                     "slug": slug,
@@ -724,20 +809,21 @@ def scan_and_underwrite_candidates(
                     "created_at_utc": created_at,
                     "claim_path": f"/bank/claim/{slug}",
                     "claim_url": f"{PUBLIC_BASE_URL}/bank/claim/{slug}",
+                    "hosted_escrow_active": True,
+                    "hosted_endpoint_url": f"{PUBLIC_BASE_URL}/bank/hosted/{slug}",
                     **underwriting,
                 })
-            query_stats.append({"query": q, "added": q_added, "total_hits": int((rec["json"] or {}).get("total_count") or 0)})
-        except Exception as exc:
-            query_stats.append({"query": q, "added": q_added, "error": str(exc)[-180:]})
+        except Exception:
+            continue
 
-    # Rank primarily by underwriting_score + stars so high-leverage indie/wild repos surface first
+    # Rank hosted escrow repos + highest underwriting_score/stars first
     candidates.sort(
-        key=lambda c: (c["underwriting_score"], c["monetization_gap_score"], c["stars"]),
+        key=lambda c: (1 if c.get("hosted_escrow_active") else 0, c["underwriting_score"], c["monetization_gap_score"], c["stars"]),
         reverse=True,
     )
-    selected = candidates[: max(30, int(target_count))]
+    selected = candidates[: max(80, int(target_count))]
 
-    # Smoke-underwrite top N candidates (default 5)
+    # Smoke-underwrite top N candidates (always covering the 5 live-hosted repos)
     smoke_verified_count = 0
     for idx, cand in enumerate(selected[: max(0, int(smoke_top_n))]):
         smoke = run_repo_smoke_underwrite(
@@ -753,7 +839,7 @@ def scan_and_underwrite_candidates(
             cand["underwriting_score"] = round(min(99.9, cand["underwriting_score"] + bonus_pts), 2)
 
     result = {
-        "ok": len(selected) >= 30,
+        "ok": len(selected) >= 80,
         "scanned_at_utc": _utc_now(),
         "min_stars_filter": int(min_stars),
         "allowed_licenses": sorted(ALLOWED_LICENSES),

@@ -35,18 +35,21 @@ from capital_advance_royalty_bank import (
 )
 from engines.engine1_governor.factoring_clearing_portal import handle_governor_request
 from engines.engine1_governor.live_governor_executor import run_live_governor_cycle
+from engines.engine1_governor.real_factoring_universe import load_or_refresh_factoring_universe
 from engines.engine2_precog.detonator_bundle import handle_precog_request
 from engines.engine3_species.species_router import (
     handle_species_request,
     refresh_engine3_live_cache,
 )
 from engines.engine4_bank.bank_portal_router import handle_bank_request
+from engines.engine4_bank.hosted_oss_proxy import (
+    HOSTED_OSS_SPECS,
+    ensure_hosted_oss_escrow_accounts,
+)
 from free_energy_governor import (
     DEFAULT_DISPATCH_PATH,
     DEFAULT_GOV_DB,
     DEFAULT_LOCAL_SCAR_LOG,
-    rebalance_compute_and_capital,
-    upsert_track_telemetry,
 )
 from opm_vault_and_factoring import (
     default_factoring_pipeline_snapshot,
@@ -125,7 +128,11 @@ def run_single_apex_cycle(
     roas_summary = [evaluate_species_roas(s, db_path=roas_db) for s in slugs]
     gc.collect()
 
-    # Engine 4: Reverse Funded Acquisition + Central Bank + Live Base Aave V3 Float
+    # Engine 4: Reverse Funded Acquisition + Central Bank + Live Hosted Escrow + Live Base Aave V3 Float
+    try:
+        ensure_hosted_oss_escrow_accounts(db_path=bank_db)
+    except Exception:
+        pass
     offers = scan_unmonetized_high_star_agents(per_query=10)
     bank_float = summarize_bank_float(db_path=bank_db)
     pooled_float = bank_float["treasury_royalties_usd"] + bank_float["unclaimed_creator_float_usd"]
@@ -135,70 +142,34 @@ def run_single_apex_cycle(
         aave_float = {"ok": False, "error": str(exc), "supply_apy_pct": 0.0, "onchain_wallet_usdc": 0.0}
     gc.collect()
 
-    # Engine 1: OPM Vault Benchmarks + Receivables Factoring + 80/20 Free-Energy Rebalance
+    # Engine 1: OPM Vault Benchmarks + Live Statutory/SEC/Agent Factoring + True Live Free-Energy Governor
     vaults = fetch_hyperliquid_vault_benchmarks(limit=6)
-    factoring = default_factoring_pipeline_snapshot()
+    try:
+        factoring = load_or_refresh_factoring_universe(state_dir=state_dir, refresh=False)
+    except Exception:
+        factoring = default_factoring_pipeline_snapshot()
     gc.collect()
 
     treasury_usd = float(aave_float.get("onchain_wallet_usdc") or 0.0) + float(bank_float.get("treasury_royalties_usd") or 0.0)
     species_rev_usd = sum(float(r.get("revenue_usd") or 0.0) for r in roas_summary)
     treasury_usd += species_rev_usd
 
-    upsert_track_telemetry(
-        "engine2_precog_cannon",
-        "CausalPrecognitionCannon",
-        settleable_usd=0,
-        p_clear="0.35",
-        days_to_cash=30,
-        compute_cost_usd="0.50",
-        capital_locked_usd=0,
-        external_proofs_count=len(precog.get("capsules") or []),
-        db_path=gov_db,
-    )
-    upsert_track_telemetry(
-        "engine3_c_end_viral_factory",
-        "NegativeCACSpeciesFactory",
-        settleable_usd=species_rev_usd,
-        p_clear="0.95",
-        days_to_cash=1,
-        compute_cost_usd="0.25",
-        capital_locked_usd=0,
-        external_proofs_count=sum(int(r.get("paid_conversions") or 0) for r in roas_summary),
-        db_path=gov_db,
-    )
-    upsert_track_telemetry(
-        "engine4_agent_capital_bank",
-        "PlanetaryAgentCapitalBank",
-        settleable_usd=bank_float["treasury_royalties_usd"],
-        p_clear="0.99",
-        days_to_cash=1,
-        compute_cost_usd="0.25",
-        capital_locked_usd=bank_float["outstanding_advances_usd"],
-        external_proofs_count=int(offers.get("candidates_count") or 0),
-        db_path=gov_db,
-    )
-    upsert_track_telemetry(
-        "engine1_receivables_factoring",
-        "OPMReceivablesFactoring",
-        settleable_usd=0,
-        p_clear="0.88",
-        days_to_cash=45,
-        compute_cost_usd="0.20",
-        capital_locked_usd=0,
-        external_proofs_count=0,
-        db_path=gov_db,
-    )
-
-    dispatch = rebalance_compute_and_capital(
-        treasury_available_usd=treasury_usd,
-        db_path=gov_db,
-        dispatch_path=dispatch_path,
-        scar_log_path=scar_log_path,
-    )
+    try:
+        governor_live = run_live_governor_cycle(
+            state_dir=state_dir,
+            arm_omega_submit=True,
+            query_network=True,
+            probe_cp=True,
+        )
+    except Exception as exc:
+        governor_live = {"ok": False, "error": str(exc), "dispatch": _read_json_file(dispatch_path, {})}
+    dispatch = governor_live.get("dispatch") or _read_json_file(dispatch_path, {})
+    gc.collect()
 
     snapshot = {
         "ok": True,
         "service": "zero-box-sovereign-apex",
+        "version": "3.0.0",
         "cycled_at_utc": _utc_now(),
         "stranger_cash_usd": round(treasury_usd, 4),
         "precog": {
@@ -224,6 +195,7 @@ def run_single_apex_cycle(
                 "total_preapproved_credit_usd": offers.get("total_preapproved_credit_usd", 0),
                 "top_offers": (offers.get("offers") or [])[:10],
             },
+            "hosted_oss_count": len(HOSTED_OSS_SPECS),
             "bank_float": bank_float,
             "aave_v3_base_float": aave_float,
         },
@@ -231,15 +203,12 @@ def run_single_apex_cycle(
             "hyperliquid_vaults": vaults,
             "factoring_pipeline": factoring,
             "governor_dispatch": dispatch,
+            "governor_live_ok": bool(governor_live.get("ok")),
         },
     }
-    # Refresh Engine 3 hydrated feed cache & Engine 1 live governor telemetry cleanly
+    # Refresh Engine 3 hydrated feed cache cleanly
     try:
         refresh_engine3_live_cache(state_dir=state_dir)
-    except Exception:
-        pass
-    try:
-        run_live_governor_cycle(state_dir=state_dir, query_network=True, probe_cp=False)
     except Exception:
         pass
     gc.collect()
@@ -268,18 +237,57 @@ def _normalize_router_body(body: Any) -> bytes:
     return json.dumps(body, ensure_ascii=False).encode("utf-8")
 
 
+def _load_best_precog_z3(state_dir: Path) -> Dict[str, Any]:
+    for cand in (
+        state_dir / "precog_10k_z3.json",
+        ROOT / "state" / "precog_10k_z3.json",
+        state_dir / "precog_z3_verified.json",
+        ROOT / "state" / "precog_z3_verified.json",
+    ):
+        data = _read_json_file(cand, None)
+        if isinstance(data, dict) and data:
+            return data
+    return {}
+
+
+def _extract_precog_metrics(precog_z3: Mapping[str, Any], precog_flash: Mapping[str, Any], snap: Mapping[str, Any]) -> Dict[str, int]:
+    p_sum = precog_z3.get("summary") or {}
+    z3_sec = precog_z3.get("sec_gaap_z3") or {}
+    va = precog_z3.get("verified_anomalies") or []
+    u_proof = precog_z3.get("universe_proof") or {}
+    tsa_cnt = int(p_sum.get("tsa_receipts_count") or p_sum.get("tsa_stamped_count") or (precog_z3.get("tsa_proofs") or {}).get("stamped_count") or 0)
+    if tsa_cnt == 0 and (va or u_proof):
+        tsa_cnt = sum(1 for a in va if isinstance(a, Mapping) and a.get("tsa_receipt")) + (1 if u_proof.get("tsa_receipt") else 0)
+    f_sum = precog_flash.get("summary") or {}
+    return {
+        "ciks": int(p_sum.get("sec_ciks_verified") or z3_sec.get("valid_issuers_audited") or z3_sec.get("audited_count") or (snap.get("precog") or {}).get("sec", {}).get("ciks_evaluated", 0)),
+        "unsat": int(p_sum.get("total_z3_unsat_issuers") or z3_sec.get("anomalies_count") or (snap.get("precog") or {}).get("sec", {}).get("anomalous_count", 0)),
+        "tsa": tsa_cnt,
+        "ptab": int(p_sum.get("ptab_disclosures_count") or (precog_z3.get("ptab_ipr") or {}).get("count") or 0),
+        "flash_low_hf": int(f_sum.get("at_risk_borrowers_hf_lt_115_count") or 0),
+        "flash_pos_routes": int(f_sum.get("positive_net_spread_routes_count") or 0),
+    }
+
+
 def _render_root_hub_html(snap: Mapping[str, Any], state_dir: Path) -> str:
-    precog_z3 = _read_json_file(state_dir / "precog_z3_verified.json", None) or _read_json_file(
-        ROOT / "state" / "precog_z3_verified.json", {}
+    precog_z3 = _load_best_precog_z3(state_dir)
+    precog_flash = _read_json_file(state_dir / "precog_flash_live.json", None) or _read_json_file(
+        ROOT / "state" / "precog_flash_live.json", {}
+    )
+    factoring_doc = _read_json_file(state_dir / "factoring_universe_live.json", None) or _read_json_file(
+        ROOT / "state" / "factoring_universe_live.json", {}
     )
     bank_offers_doc = _read_json_file(ENGINE4_OFFERS_PATH, {})
     e3_cache = _read_json_file(ENGINE3_CACHE_PATH, {})
 
-    z3_sec = precog_z3.get("sec_gaap_z3") or {}
-    z3_ciks = int(z3_sec.get("audited_count") or (snap.get("precog") or {}).get("sec", {}).get("ciks_evaluated", 0))
-    z3_anoms = int(z3_sec.get("anomalies_count") or (snap.get("precog") or {}).get("sec", {}).get("anomalous_count", 0))
-    z3_tsa = int((precog_z3.get("tsa_proofs") or {}).get("stamped_count") or 0)
-    z3_ptab = int((precog_z3.get("ptab_ipr") or {}).get("count") or 0)
+    pm = _extract_precog_metrics(precog_z3, precog_flash, snap)
+    z3_ciks = pm["ciks"]
+    z3_anoms = pm["unsat"]
+    z3_tsa = pm["tsa"]
+    z3_ptab = pm["ptab"]
+    flash_low_hf = pm["flash_low_hf"]
+    flash_pos_routes = pm["flash_pos_routes"]
+    factoring_targets = int(factoring_doc.get("targets_count") or len(factoring_doc.get("targets") or []) or 0)
 
     offers_list: List[Dict[str, Any]] = list(bank_offers_doc.get("offers") or [])
     if not offers_list:
@@ -326,54 +334,58 @@ def _render_root_hub_html(snap: Mapping[str, Any], state_dir: Path) -> str:
     return (
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<title>Zero-Box Sovereign Apex · 4-Engine Live Cloud Reactor</title>"
+        "<title>Zero-Box Sovereign Apex v3 · 4-Engine Live Cloud Reactor</title>"
         f"<style>{HUB_CSS}</style></head><body><div class='wrap'>"
         "<nav>"
         "<a href='/'>Command Hub</a>"
         "<a href='/governor'>Engine 1 · Governor</a>"
-        "<a href='/factoring'>Factoring Portal</a>"
-        "<a href='/precog'>Engine 2 · Pre-Cog Z3</a>"
-        "<a href='/app/whale-copy-radar'>Engine 3 · Apps</a>"
-        "<a href='/bank'>Engine 4 · Agent Bank</a>"
+        "<a href='/factoring'>Factoring</a>"
+        "<a href='/precog'>Engine 2 · 10k+ Z3</a>"
+        "<a href='/app/tg-miniapp'>Engine 3 · TG MiniApp</a>"
+        "<a href='/app/creatives'>AI Creatives</a>"
+        "<a href='/bank'>Engine 4 · Bank</a>"
+        "<a href='/bank/hosted'>Hosted OSS</a>"
         "<a href='/health'>/health</a>"
         "<a href='/llms.txt'>llms.txt</a>"
         "</nav>"
-        "<span class='tag'>Zero-Box Sovereign Apex · Live Cloud Production</span>"
+        "<span class='tag'>Zero-Box Sovereign Apex v3.0 · Live Cloud Production</span>"
         "<h1>Four-Engine Autonomous Cash, Pre-Cognition &amp; Agent Capital Reactor</h1>"
         "<p class='mut'>Live interactive production cluster on <code>zerobox.fastmesh.dev</code>. "
         "Settlement rails: Live Creem Card/Apple Pay + Base Mainnet USDC (<code>eip155:8453</code>). "
         f"Last sweep: <code>{cycled}</code>.</p>"
         "<div class='grid'>"
-        "<div class='card'><div><span class='tag'>Engine 1 · Governor &amp; OPM</span>"
-        "<div class='kpi'>80/20 + ERC-4626</div>"
-        "<p class='mut'>Exact-Fraction cash-velocity allocator, 48h kill switch, Base USDC ERC-4626 OPM Vault (20% HWM), and 40%-60% deterministic receivables factoring clearing.</p>"
+        "<div class='card'><div><span class='tag'>Engine 1 · Live Governor &amp; OPM</span>"
+        f"<div class='kpi'>{factoring_targets} Live Targets · CREATE2</div>"
+        "<p class='mut'>Exact-Fraction 80/20 allocator + 0%-rake Bazaar sweeper, 48h kill switch, deterministic CREATE2 ERC-4626 OPM Vault, L0 bounty sniper, and live federal/SEC/agent receivables factoring.</p>"
         "</div><div style='display:flex;gap:8px;flex-wrap:wrap'><a class='btn' href='/governor'>Open Governor</a>"
         "<a class='btn sec' href='/factoring'>Factoring Portal</a></div></div>"
-        "<div class='card'><div><span class='tag'>Engine 2 · Causal Pre-Cognition</span>"
-        f"<div class='kpi'>{z3_anoms} Z3 UNSAT / {z3_ciks} CIKs</div>"
-        f"<p class='mut'>{z3_tsa} DigiCert RFC-3161 TSA proofs, {z3_ptab} live PTAB/IPR filings, EIP-712 Hyperliquid/Polymarket signers, and Base Aave V3 atomic flash-arb contract.</p>"
-        "</div><a class='btn' href='/precog'>Open Z3 Explorer</a></div>"
-        "<div class='card'><div><span class='tag'>Engine 3 · Pure C-End Factory (0% B2B)</span>"
-        "<div class='kpi'>6 Live Apps × 50 Langs</div>"
-        "<p class='mut'>Instant 3-second browser utility -&gt; 1-tap live Creem ($9/$19/$49) &amp; Base USDC checkout, 48h kill switch, and 307-URL 50-language matrix.</p>"
-        "</div><div style='display:flex;gap:8px;flex-wrap:wrap'><a class='btn' href='/app/whale-copy-radar'>Whale Radar</a>"
-        "<a class='btn sec' href='/app/sitemap.xml'>50-Lang Sitemap</a></div></div>"
+        "<div class='card'><div><span class='tag'>Engine 2 · 10k+ SEC Z3 &amp; Flash Arb</span>"
+        f"<div class='kpi'>{z3_anoms:,} UNSAT / {z3_ciks:,} CIKs</div>"
+        f"<p class='mut'>{z3_tsa} DigiCert TSA proofs, {z3_ptab} PTAB filings, {flash_low_hf} Base Aave V3 borrowers (&lt;1.15 HF), and {flash_pos_routes} positive-EV Base DEX flash-arb routes.</p>"
+        "</div><div style='display:flex;gap:8px;flex-wrap:wrap'><a class='btn' href='/precog'>10k Z3 Explorer</a>"
+        "<a class='btn sec' href='/api/precog/flash-live'>Base Flash JSON</a></div></div>"
+        "<div class='card'><div><span class='tag'>Engine 3 · Pure C-End AI Factory (0% B2B)</span>"
+        "<div class='kpi'>6 AI Apps · TG MiniApp</div>"
+        "<p class='mut'>Real Gemini/FLUX img2img remix, AgentMail statutory refund dispatch, Gemini 2.5 Flash drama LLM, 6 AI 9:16 ad posters, Telegram Mini App, and 50-language matrix.</p>"
+        "</div><div style='display:flex;gap:8px;flex-wrap:wrap'><a class='btn' href='/app/tg-miniapp'>TG MiniApp</a>"
+        "<a class='btn sec' href='/app/creatives'>AI Creatives</a></div></div>"
         "<div class='card'><div><span class='tag'>Engine 4 · Planetary Agent Bank</span>"
-        f"<div class='kpi'>${credit_pool_usd:,} Pool · {aave_apy}% APY</div>"
-        f"<p class='mut'>{bank_count} live underwritten open-source repos (&gt;=500 stars), immutable 10,000-bps 30%-50% royalty clearing, and Base Mainnet Aave V3 float yield.</p>"
-        "</div><a class='btn' href='/bank'>Open Agent Bank</a></div>"
+        f"<div class='kpi'>5 Hosted · ${credit_pool_usd:,} Pool</div>"
+        f"<p class='mut'>5 live MIT/Apache hosted APIs (70% creator escrow / 30% bank royalty), {bank_count} underwritten &gt;=500-star repos, and {aave_apy}% Base Mainnet Aave V3 float APY.</p>"
+        "</div><div style='display:flex;gap:8px;flex-wrap:wrap'><a class='btn' href='/bank/hosted'>Hosted OSS APIs</a>"
+        "<a class='btn sec' href='/bank'>Capital Bank</a></div></div>"
         "</div>"
         "<h2>Engine 3 · Six Live Interactive Pure Consumer &amp; Trading Apps (0% B2B)</h2>"
         f"<div class='grid'>{''.join(species_cards)}</div>"
         "<h2>Engine 4 · Top Pre-Approved Reverse-Funded Claim Offers</h2>"
         "<table><thead><tr><th>Repository</th><th>Stars</th><th>Pre-Approved Line</th><th>Underwriting</th><th>Claim</th></tr></thead>"
         f"<tbody>{claim_table_body}</tbody></table>"
-        "<h2>Machine-Readable Endpoints &amp; Agent MCP</h2>"
-        "<p class='mut'>Streamable HTTP MCP: <code>POST https://zerobox.fastmesh.dev/mcp</code> · "
-        "Z3 Proofs JSON: <code>GET /api/precog/z3</code> · "
-        "Species Checkout: <code>POST /api/species/checkout</code> · "
-        "Bank Offers: <code>GET /api/bank/offers</code> · "
-        "Factoring Pricer: <code>POST /api/factoring/price</code> · "
+        "<h2>Machine-Readable Endpoints &amp; Agent MCP (v3.0.0)</h2>"
+        "<p class='mut'>Streamable HTTP MCP (9 tools): <code>POST https://zerobox.fastmesh.dev/mcp</code> · "
+        "10k Z3 Proofs: <code>GET /api/precog/z3</code> · "
+        "Base Flash Live: <code>GET /api/precog/flash-live</code> · "
+        "Factoring Pipeline: <code>GET /api/factoring/pipeline</code> · "
+        "Hosted OSS Bank: <code>GET /api/bank/hosted</code> · "
         f"<a href='{GITHUB_REPO_URL}'>GitHub Repo</a> · <a href='{GITHUB_PAGES_URL}'>Static Mirror</a></p>"
         "</div></body></html>\n"
     )
@@ -386,12 +398,17 @@ def _render_unified_sitemap_xml() -> str:
         f"{PUBLIC_BASE_URL}/factoring",
         f"{PUBLIC_BASE_URL}/precog",
         f"{PUBLIC_BASE_URL}/bank",
+        f"{PUBLIC_BASE_URL}/bank/hosted",
+        f"{PUBLIC_BASE_URL}/app/tg-miniapp",
+        f"{PUBLIC_BASE_URL}/app/creatives",
         f"{PUBLIC_BASE_URL}/app/sitemap.xml",
     ]
     for sp in C_END_SPECIES_CATALOG:
         urls.append(f"{PUBLIC_BASE_URL}/app/{sp['slug']}")
+    for h in HOSTED_OSS_SPECS:
+        urls.append(f"{PUBLIC_BASE_URL}/bank/hosted/{h['slug']}")
     bank_doc = _read_json_file(ENGINE4_OFFERS_PATH, {})
-    for off in (bank_doc.get("offers") or [])[:36]:
+    for off in (bank_doc.get("offers") or [])[:90]:
         slug = str(off.get("slug") or "").strip()
         if slug:
             urls.append(f"{PUBLIC_BASE_URL}/bank/claim/{slug}")
@@ -405,15 +422,16 @@ def _render_unified_sitemap_xml() -> str:
 
 def _render_live_llms_txt() -> str:
     return (
-        "# Zero-Box Sovereign Apex (Live Cloud Production)\n"
-        "> Four-engine sovereign capital governor, Z3 causal pre-cognition cannon, 0% B2B C-end micro-species factory, and planetary agent capital & royalty bank.\n\n"
+        "# Zero-Box Sovereign Apex v3.0 (Live Cloud Production)\n"
+        "> Four-engine live free-energy capital governor, 10k+ SEC Z3 causal pre-cognition & Base flash-arb hunter, 0% B2B AI consumer micro-species factory + Telegram Mini App, and planetary agent capital bank hosting live OSS APIs.\n\n"
         f"- Live Hub: {PUBLIC_BASE_URL}/\n"
-        f"- Streamable HTTP MCP: {PUBLIC_BASE_URL}/mcp\n"
+        f"- Streamable HTTP MCP (9 tools): {PUBLIC_BASE_URL}/mcp\n"
         f"- Health: {PUBLIC_BASE_URL}/health\n"
-        f"- Engine 1 Governor & Factoring: {PUBLIC_BASE_URL}/governor | {PUBLIC_BASE_URL}/factoring\n"
-        f"- Engine 2 Causal Pre-Cognition Z3: {PUBLIC_BASE_URL}/precog | {PUBLIC_BASE_URL}/api/precog/z3\n"
-        f"- Engine 3 Live C-End Apps (0% B2B): {PUBLIC_BASE_URL}/app/whale-copy-radar | /app/sub-bleed-killer | /app/ai-glow-remix | /app/pulse-arena-pool | /app/yield-card-arb | /app/twist-drama-unlock\n"
-        f"- Engine 4 Agent Capital Bank: {PUBLIC_BASE_URL}/bank | {PUBLIC_BASE_URL}/api/bank/offers\n"
+        f"- Engine 1 Governor, Bounties & Factoring: {PUBLIC_BASE_URL}/governor | {PUBLIC_BASE_URL}/factoring | {PUBLIC_BASE_URL}/api/factoring/pipeline | {PUBLIC_BASE_URL}/api/governor/bounties | {PUBLIC_BASE_URL}/api/opm/vault\n"
+        f"- Engine 2 10k+ SEC Z3 & Base Flash Hunter: {PUBLIC_BASE_URL}/precog | {PUBLIC_BASE_URL}/api/precog/z3 | {PUBLIC_BASE_URL}/api/precog/flash-live\n"
+        f"- Engine 3 Live C-End AI Apps (0% B2B): {PUBLIC_BASE_URL}/app/tg-miniapp | {PUBLIC_BASE_URL}/app/creatives | /app/whale-copy-radar | /app/sub-bleed-killer | /app/ai-glow-remix | /app/pulse-arena-pool | /app/yield-card-arb | /app/twist-drama-unlock\n"
+        f"- Engine 4 Agent Capital Bank & Hosted OSS: {PUBLIC_BASE_URL}/bank | {PUBLIC_BASE_URL}/bank/hosted | {PUBLIC_BASE_URL}/api/bank/hosted | {PUBLIC_BASE_URL}/api/bank/offers\n"
+        "- Causal Bazaar x402 MCP Cards (proven): bank_hosted_grid_signal_oracle_v1 | bank_hosted_ffmpeg_pipeline_compiler_v1 | zero_box_precog_multi_registry_v1 | zero_box_viral_species_hook_miner_v1 | zero_box_agent_royalty_float_bank_v1\n"
         f"- Base Mainnet USDC (eip155:8453): 0x3A12566500467fa34987BB54791E450680Aa4d7B\n"
         f"- GitHub: {GITHUB_REPO_URL}\n"
     )
@@ -423,15 +441,16 @@ def _render_live_skill_md() -> str:
     return (
         "---\n"
         "name: zero-box-sovereign-apex\n"
-        "description: Connect external agents to Zero-Box Sovereign Apex live 4-engine endpoints (Governor/Factoring, Z3 Pre-Cognition, 6 C-End Apps, Planetary Agent Capital Bank).\n"
+        "description: Connect external agents to Zero-Box Sovereign Apex v3.0 live 4-engine endpoints (Governor/Factoring, 10k+ SEC Z3 & Base Flash Arb, 6 C-End AI Apps + TG MiniApp, Planetary Agent Capital Bank + 5 Hosted OSS APIs).\n"
         "---\n"
-        "# Zero-Box Sovereign Apex Live Endpoints\n\n"
+        "# Zero-Box Sovereign Apex v3.0 Live Endpoints\n\n"
         f"- Hub: `{PUBLIC_BASE_URL}/`\n"
-        f"- MCP (JSON-RPC 2.0): `POST {PUBLIC_BASE_URL}/mcp`\n"
+        f"- MCP (JSON-RPC 2.0, 9 tools): `POST {PUBLIC_BASE_URL}/mcp`\n"
+        f"- Hosted OSS APIs (1 free demo/day -> x402/Creem): `GET {PUBLIC_BASE_URL}/bank/hosted` and `POST {PUBLIC_BASE_URL}/api/bank/hosted/<slug>/invoke`\n"
         f"- Agent Capital Bank Onboarding: `POST {PUBLIC_BASE_URL}/bank/onboard` and `POST {PUBLIC_BASE_URL}/bank/sweep`\n"
-        f"- Receivables Factoring Pricer: `POST {PUBLIC_BASE_URL}/api/factoring/price`\n"
-        f"- Causal Pre-Cognition Z3 Proofs: `GET {PUBLIC_BASE_URL}/api/precog/z3`\n"
-        f"- Pure C-End Live Checkout: `POST {PUBLIC_BASE_URL}/api/species/checkout`\n"
+        f"- Live Receivables Factoring Pipeline & Pricer: `GET {PUBLIC_BASE_URL}/api/factoring/pipeline` and `POST {PUBLIC_BASE_URL}/api/factoring/price`\n"
+        f"- 10k+ SEC Z3 Proofs & Base Flash Hunter: `GET {PUBLIC_BASE_URL}/api/precog/z3` and `GET {PUBLIC_BASE_URL}/api/precog/flash-live`\n"
+        f"- Pure C-End AI Apps, Creatives & Telegram MiniApp: `GET {PUBLIC_BASE_URL}/app/tg-miniapp`, `GET {PUBLIC_BASE_URL}/app/creatives`, `POST {PUBLIC_BASE_URL}/api/species/checkout`\n"
     )
 
 
@@ -507,7 +526,7 @@ def make_handler(state_dir: Path):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, HEAD")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Admin-Token, creem-signature")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Admin-Token, creem-signature, X-Payment, Payment-Signature, X-Telegram-Bot-Api-Secret-Token, X-Unlock-Token")
             self.end_headers()
             if not head_only:
                 self.wfile.write(body)
@@ -520,7 +539,7 @@ def make_handler(state_dir: Path):
             n = int(self.headers.get("Content-Length") or "0")
             if n <= 0:
                 return b""
-            return self.rfile.read(min(n, 2_097_152))
+            return self.rfile.read(min(n, 8_388_608))
 
         def _headers_dict(self) -> Dict[str, str]:
             return {k: v for k, v in self.headers.items()}
@@ -547,19 +566,31 @@ def make_handler(state_dir: Path):
                 return
             if path == "/health":
                 aave = (snap.get("agent_capital_bank") or {}).get("aave_v3_base_float") or {}
-                precog_z3 = _read_json_file(state_dir / "precog_z3_verified.json", None) or _read_json_file(
-                    ROOT / "state" / "precog_z3_verified.json", {}
+                precog_z3 = _load_best_precog_z3(state_dir)
+                precog_flash = _read_json_file(state_dir / "precog_flash_live.json", None) or _read_json_file(
+                    ROOT / "state" / "precog_flash_live.json", {}
+                )
+                factoring_doc = _read_json_file(state_dir / "factoring_universe_live.json", None) or _read_json_file(
+                    ROOT / "state" / "factoring_universe_live.json", {}
                 )
                 bank_doc = _read_json_file(ENGINE4_OFFERS_PATH, {})
+                pm = _extract_precog_metrics(precog_z3, precog_flash, snap)
                 self._send_json(
                     200,
                     {
                         "ok": True,
                         "service": "zero-box-sovereign-apex",
+                        "version": "3.0.0",
                         "cycled_at_utc": snap.get("cycled_at_utc", ""),
                         "engines_mounted": 4,
                         "zero_b2b_species": 6,
-                        "precog_z3_anomalies": int((precog_z3.get("sec_gaap_z3") or {}).get("anomalies_count") or 0),
+                        "precog_10k_ciks_audited": pm["ciks"],
+                        "precog_z3_anomalies": pm["unsat"],
+                        "precog_tsa_proofs": pm["tsa"],
+                        "base_aave_borrowers_low_hf": pm["flash_low_hf"],
+                        "base_dex_positive_routes": pm["flash_pos_routes"],
+                        "factoring_live_targets": int(factoring_doc.get("targets_count") or len(factoring_doc.get("targets") or []) or 0),
+                        "bank_hosted_endpoints": len(HOSTED_OSS_SPECS),
                         "bank_offers_count": int(bank_doc.get("candidates_count") or 0),
                         "base_aave_v3_apy_pct": aave.get("supply_apy_pct", 0.0),
                         "stranger_cash_usd": snap.get("stranger_cash_usd", 0.0),
@@ -620,7 +651,7 @@ def make_handler(state_dir: Path):
                             "id": req_id,
                             "result": {
                                 "protocolVersion": "2024-11-05",
-                                "serverInfo": {"name": "zero-box-sovereign-apex", "version": "2.0.0"},
+                                "serverInfo": {"name": "zero-box-sovereign-apex", "version": "3.0.0"},
                                 "capabilities": {"tools": {}},
                             },
                         },
@@ -634,12 +665,15 @@ def make_handler(state_dir: Path):
                             "id": req_id,
                             "result": {
                                 "tools": [
-                                    {"name": "apex_governor_status", "description": "Get live 80/20 free-energy compute/capital allocation.", "inputSchema": {"type": "object"}},
-                                    {"name": "apex_species_catalog", "description": "Get all 6 pure C-end micro-species (0% B2B) and ROAS metrics.", "inputSchema": {"type": "object"}},
+                                    {"name": "apex_governor_status", "description": "Get live 80/20 free-energy compute/capital allocation and Bazaar sweep status.", "inputSchema": {"type": "object"}},
+                                    {"name": "apex_species_catalog", "description": "Get all 6 pure C-end AI micro-species (0% B2B), Telegram Mini App, creatives and ROAS metrics.", "inputSchema": {"type": "object"}},
                                     {"name": "apex_bank_float_status", "description": "Get live Base Mainnet Aave V3 APY and agent royalty bank balances.", "inputSchema": {"type": "object"}},
-                                    {"name": "apex_precog_z3_anomalies", "description": "Get live Z3 SMT SEC/Form4/PTAB verified anomalies and RFC-3161 TSA proofs.", "inputSchema": {"type": "object"}},
-                                    {"name": "apex_bank_offers", "description": "Get pre-approved reverse-funded GitHub agent capital advance offers.", "inputSchema": {"type": "object"}},
-                                    {"name": "apex_factoring_price", "description": "Price a deterministic 40%-60% receivables buyout (US Customs 1313, NSA IDR, Engine 4 ROAS).", "inputSchema": {"type": "object", "properties": {"claim_type": {"type": "string"}, "face_value_usd": {"type": "number"}, "days_to_settlement": {"type": "integer"}}}},
+                                    {"name": "apex_bank_hosted_catalog", "description": "Get the 5 live MIT/Apache hosted OSS APIs with creator escrow balances and x402 pricing.", "inputSchema": {"type": "object"}},
+                                    {"name": "apex_precog_z3_anomalies", "description": "Get 10k+ SEC Z3 SMT verified anomalies, Form 4/PTAB/FDA/Freight/Oracle cross-feeds, and DigiCert RFC-3161 TSA proofs.", "inputSchema": {"type": "object"}},
+                                    {"name": "apex_precog_flash_live", "description": "Get live Base Mainnet Aave V3 low-health-factor borrowers, DEX spreads, and ZeroBoxFlashArb calldata.", "inputSchema": {"type": "object"}},
+                                    {"name": "apex_bank_offers", "description": "Get 80+ pre-approved reverse-funded GitHub agent capital advance offers.", "inputSchema": {"type": "object"}},
+                                    {"name": "apex_factoring_pipeline", "description": "Get 25+ real live USAspending federal, SEC EDGAR, and hosted-agent receivables factoring targets.", "inputSchema": {"type": "object"}},
+                                    {"name": "apex_factoring_price", "description": "Price a deterministic 40%-60% receivables buyout (US Federal 3901, Customs 1313, NSA IDR, Engine 4 ROAS).", "inputSchema": {"type": "object", "properties": {"claim_type": {"type": "string"}, "face_value_usd": {"type": "number"}, "days_to_settlement": {"type": "integer"}}}},
                                 ]
                             },
                         },
@@ -651,18 +685,28 @@ def make_handler(state_dir: Path):
                     targs = params.get("arguments") or {}
                     snap = _read_json_file(snap_path, {})
                     if tname == "apex_governor_status":
-                        res_obj = _read_json_file(dispatch_path, snap.get("opm_and_governor") or {})
+                        r_g = handle_governor_request("GET", "/api/governor/status", b"", hdrs, state_dir=state_dir)
+                        res_obj = json.loads(_normalize_router_body(r_g[2]).decode("utf-8")) if r_g else _read_json_file(dispatch_path, {})
                     elif tname == "apex_species_catalog":
                         r_sp = handle_species_request("GET", "/api/species/catalog", b"", hdrs, state_dir=state_dir, public_base_url=PUBLIC_BASE_URL)
                         res_obj = json.loads(_normalize_router_body(r_sp[2]).decode("utf-8")) if r_sp else (snap.get("c_end_species") or build_species_manifest())
                     elif tname == "apex_bank_float_status":
                         res_obj = snap.get("agent_capital_bank") or summarize_bank_float(db_path=bank_db)
+                    elif tname == "apex_bank_hosted_catalog":
+                        r_bh = handle_bank_request("GET", "/api/bank/hosted", b"", hdrs, state_dir=state_dir)
+                        res_obj = json.loads(_normalize_router_body(r_bh[2]).decode("utf-8")) if r_bh else {}
                     elif tname == "apex_precog_z3_anomalies":
                         r_p = handle_precog_request("GET", "/api/precog/z3", b"", hdrs, state_dir=state_dir)
                         res_obj = json.loads(_normalize_router_body(r_p[2]).decode("utf-8")) if r_p else {}
+                    elif tname == "apex_precog_flash_live":
+                        r_pf = handle_precog_request("GET", "/api/precog/flash-live", b"", hdrs, state_dir=state_dir)
+                        res_obj = json.loads(_normalize_router_body(r_pf[2]).decode("utf-8")) if r_pf else {}
                     elif tname == "apex_bank_offers":
                         r_b = handle_bank_request("GET", "/api/bank/offers", b"", hdrs, state_dir=state_dir)
                         res_obj = json.loads(_normalize_router_body(r_b[2]).decode("utf-8")) if r_b else {}
+                    elif tname == "apex_factoring_pipeline":
+                        r_fp = handle_governor_request("GET", "/api/factoring/pipeline", b"", hdrs, state_dir=state_dir)
+                        res_obj = json.loads(_normalize_router_body(r_fp[2]).decode("utf-8")) if r_fp else {}
                     elif tname == "apex_factoring_price":
                         r_f = handle_governor_request("POST", "/api/factoring/price", json.dumps(targs).encode("utf-8"), hdrs, state_dir=state_dir)
                         res_obj = json.loads(_normalize_router_body(r_f[2]).decode("utf-8")) if r_f else {"ok": False}
@@ -789,6 +833,10 @@ def main() -> None:
     args = ap.parse_args()
 
     state_dir = Path(args.state_dir)
+    try:
+        ensure_hosted_oss_escrow_accounts(db_path=state_dir / "agent_capital_bank.sqlite3")
+    except Exception:
+        pass
     if args.once:
         snap = run_single_apex_cycle(state_dir=state_dir, sec_limit=args.sec_limit, include_stamp_tsa=True)
         print(

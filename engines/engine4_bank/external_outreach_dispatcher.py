@@ -36,6 +36,12 @@ if str(ENGINE_DIR) not in sys.path:
     sys.path.insert(0, str(ENGINE_DIR))
 
 from net_pipe import detect_fake_200, fetch_json_with_receipt, fetch_url_with_receipt, is_us_cloud_host
+from hosted_oss_proxy import (
+    DEFAULT_BANK_DB,
+    HOSTED_OSS_BY_SLUG,
+    ensure_hosted_oss_escrow_accounts,
+    get_hosted_account_escrow_state,
+)
 from sandbox_underwriter import (
     BANK_ROYALTY_SCHEDULE,
     DEFAULT_UNDERWRITTEN_PATH,
@@ -58,7 +64,8 @@ INDEXNOW_KEY = os.environ.get("FASTMESH_INDEXNOW_KEY", "9bb936491313c0e821866b6e
 INDEXNOW_HOST = os.environ.get("ZEROBOX_HOST", "zerobox.fastmesh.dev")
 INDEXNOW_KEY_LOCATION = f"https://{INDEXNOW_HOST}/{INDEXNOW_KEY}.txt"
 
-MAX_COMPLIANT_EMAILS_PER_BATCH = 3
+MAX_COMPLIANT_EMAILS_PER_BATCH = 7
+DEFAULT_DISCOVERY_TARGET_EMAILS = 12
 
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,24}$")
 _DISALLOWED_EMAIL_SUBSTRINGS = (
@@ -186,6 +193,20 @@ def inspect_outreach_readiness(
     }
 
 
+_DISALLOWED_ORG_LOGINS = frozenset({
+    "microsoft",
+    "google",
+    "meta",
+    "facebook",
+    "apple",
+    "amazon",
+    "aws",
+    "openai",
+    "anthropics",
+    "nvidia",
+})
+
+
 def is_valid_public_contact_email(email: str) -> bool:
     e = (email or "").strip().lower()
     if not e or not _EMAIL_RE.match(e):
@@ -295,18 +316,58 @@ def build_personalized_claim_offer(
     contact: Mapping[str, Any],
     *,
     public_base_url: str = PUBLIC_BASE_URL,
+    escrow_state: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Craft a transparent, high-signal, single-notice Reverse-Funded Capital Advance email payload."""
+    """Craft a transparent, high-signal Reverse-Funded Escrow & Hosted Monetization email payload."""
     repo = str(offer.get("repo") or "")
-    slug = str(offer.get("slug") or "")
+    slug = str(offer.get("slug") or "").lower()
     stars = int(offer.get("stars") or 0)
     lic = str(offer.get("license") or "MIT")
     adv_usd = int(offer.get("preapproved_advance_usd") or 0)
     score = offer.get("underwriting_score", offer.get("monetization_gap_score", 0))
-    claim_url = f"{public_base_url.rstrip('/')}/bank/claim/{slug}"
+    base = public_base_url.rstrip("/")
+    claim_url = f"{base}/bank/claim/{slug}"
+    hosted_spec = HOSTED_OSS_BY_SLUG.get(slug)
+    hosted_url = f"{base}/bank/hosted/{slug}" if hosted_spec else f"{base}/bank/hosted"
+    bazaar_card_id = (hosted_spec or {}).get("bazaar_card_id")
+    bazaar_mcp_url = f"https://bazaar.fastmesh.dev/x402/cards/{bazaar_card_id}/mcp" if bazaar_card_id else None
+
+    esc = dict(escrow_state or {})
+    esc_tier = str(esc.get("tier") or ("ESCROW_HOSTED_UNCLAIMED" if hosted_spec else "PREAPPROVED_ESCROW_READY"))
+    esc_balance_usd = float(esc.get("creator_claimable_usd") or 0.0)
+    demo_calls = int(esc.get("demo_calls_served") or 0)
+    paid_calls = int(esc.get("paid_calls_served") or 0)
+
     smoke = offer.get("smoke_underwriting") or {}
     manifests = ", ".join(smoke.get("manifest_files") or [])
     recipient_name = str(contact.get("name") or contact.get("login") or "Maintainer").strip()
+
+    if hosted_spec:
+        hosted_section_txt = (
+            f"Live Hosted Monetization & Unclaimed Escrow Account for {repo}:\n"
+            f"- Live Hosted API Endpoint (1 free demo call/day + Base USDC x402 / Creem): {hosted_url}\n"
+            + (f"- Curated Paid Causal Bazaar Card ({bazaar_card_id}): {bazaar_mcp_url}\n" if bazaar_mcp_url else "")
+            + f"- Active Bank Escrow Account: {esc_tier} (70% creator share / 30% bank royalty)\n"
+            f"- Current Escrowed Creator Balance: ${esc_balance_usd:,.4f} USD ({demo_calls} live demo calls / {paid_calls} paid calls)\n"
+        )
+        hosted_section_html = (
+            f"<li><strong>Live Hosted API Endpoint:</strong> <a href='{hosted_url}'>{hosted_url}</a> (free 1-call demo + x402 Base USDC / Creem)</li>"
+            + (f"<li><strong>Curated Causal Bazaar Card:</strong> <code>{bazaar_card_id}</code> (<code>{bazaar_mcp_url}</code>)</li>" if bazaar_mcp_url else "")
+            + f"<li><strong>Active Escrow Account:</strong> <code>{esc_tier}</code> — <strong>${esc_balance_usd:,.4f} USD</strong> accrued for creator (70% creator / 30% bank; {demo_calls} demo / {paid_calls} paid calls)</li>"
+        )
+        subject = f"Live hosted API + 70% creator escrow & ${adv_usd:,} credit line ready for {repo} ({stars:,} stars)"
+    else:
+        hosted_section_txt = (
+            f"Live Hosted Proxy Infrastructure & Pre-Approved Escrow for {repo}:\n"
+            f"- Live Hosted OSS Monetization Proxy Catalog (example live deployments): {hosted_url}\n"
+            f"- Escrow Account Readiness: {esc_tier} — activate in 1 click to mount a dedicated /bank/hosted/{slug} x402 + Creem endpoint with 70% creator share\n"
+            f"- Current Escrowed Creator Balance: ${esc_balance_usd:,.4f} USD\n"
+        )
+        hosted_section_html = (
+            f"<li><strong>Live Hosted Proxy Catalog:</strong> <a href='{hosted_url}'>{hosted_url}</a> (instant dedicated <code>/bank/hosted/{slug}</code> endpoint on claim)</li>"
+            f"<li><strong>Escrow Readiness:</strong> <code>{esc_tier}</code> — current balance <strong>${esc_balance_usd:,.4f} USD</strong> (70% creator keep on every settled call)</li>"
+        )
+        subject = f"Pre-approved ${adv_usd:,} working-capital line & hosted 70/30 escrow rail for {repo} ({stars:,} stars)"
 
     smoke_line = (
         f"We also completed an isolated manifest/syntax check ({smoke.get('status')}, manifests: {manifests or 'verified'}) "
@@ -315,25 +376,24 @@ def build_personalized_claim_offer(
         else "\n"
     )
 
-    subject = f"Pre-approved ${adv_usd:,} working-capital line & hosted checkout for {repo} ({stars:,} stars)"
     text_body = (
         f"Hi {recipient_name},\n\n"
         f"Your open-source {lic} project {repo} ({stars:,} GitHub stars, underwriting score {score}) "
         f"passed automated underwriting at Zero-Box Planetary Agent Capital Bank.\n\n"
         f"{smoke_line}"
-        f"Pre-Approved Offer Summary for {repo}:\n"
+        f"{hosted_section_txt}"
         f"- Pre-Approved Capital Advance Ceiling: ${adv_usd:,} USD (unlocked upon 48h micro-test ROAS >= 1.5x or deterministic arb edge)\n"
         f"- Turnkey Settlement Rails: Hosted Creem card/Apple Pay checkout + Base Mainnet USDC (eip155:8453) escrow\n"
         f"- Transparent Exact-Fraction 10,000-bps Terms:\n"
         f"    * Hosted Escrow + Checkout + Distribution: 30% bank royalty / 70% creator keep\n"
         f"    * Capital-Funded Advance Tier: 100% principal paydown first, then 50% bank royalty / 50% creator keep\n"
-        f"- Live Personalized Claim Page: {claim_url}\n\n"
+        f"- 1-Click Maintainer Claim Page: {claim_url}\n\n"
         f"You keep 100% ownership of your repository and {lic} license.\n"
         f"This is a single personalized notice based on your public GitHub contact for {repo}. "
         f"Reply 'STOP' if you prefer no follow-up.\n\n"
         f"--\n"
         f"Zero-Box Planetary Agent Capital Bank\n"
-        f"{public_base_url.rstrip('/')}/bank\n"
+        f"{base}/bank\n"
     )
     html_body = (
         f"<p>Hi {recipient_name},</p>"
@@ -347,11 +407,12 @@ def build_personalized_claim_offer(
             else ""
         )
         + "<ul>"
-        f"<li><strong>Pre-Approved Capital Advance Ceiling:</strong> ${adv_usd:,} USD</li>"
+        + hosted_section_html
+        + f"<li><strong>Pre-Approved Capital Advance Ceiling:</strong> ${adv_usd:,} USD</li>"
         "<li><strong>Instant Settlement Rails:</strong> Creem Card/Apple Pay + Base Mainnet USDC (eip155:8453)</li>"
         "<li><strong>10,000-bps Terms:</strong> 30% Hosted (70% creator) or 50% Capital-Funded (100% advance repay first)</li>"
         "</ul>"
-        f"<p><a href='{claim_url}'><strong>Open Personalized Claim Page for {repo}</strong></a></p>"
+        f"<p><a href='{claim_url}'><strong>1-Click Claim Page for {repo}</strong></a></p>"
         f"<p style='color:#666;font-size:12px'>Single personalized notice based on your public GitHub maintainer contact for {repo}. Reply STOP for zero further contact.</p>"
     )
 
@@ -360,6 +421,11 @@ def build_personalized_claim_offer(
         "slug": slug,
         "stars": stars,
         "preapproved_advance_usd": adv_usd,
+        "hosted_active": bool(hosted_spec),
+        "hosted_url": hosted_url,
+        "bazaar_card_id": bazaar_card_id,
+        "escrow_tier": esc_tier,
+        "escrowed_creator_usd": esc_balance_usd,
         "claim_url": claim_url,
         "recipient_email": str(contact["email"]),
         "recipient_name": recipient_name,
@@ -373,13 +439,15 @@ def build_personalized_claim_offer(
 def prepare_outreach_and_directory_payloads(
     *,
     offers_path: Path = DEFAULT_UNDERWRITTEN_PATH,
-    max_candidates_to_probe: int = 12,
-    max_email_offers: int = MAX_COMPLIANT_EMAILS_PER_BATCH,
+    max_candidates_to_probe: int = 60,
+    max_email_offers: int = DEFAULT_DISCOVERY_TARGET_EMAILS,
     queue_path: Path = DEFAULT_OUTREACH_QUEUE_PATH,
     manifest_path: Path = DEFAULT_MCP_MANIFEST_PATH,
+    bank_db_path: Path = DEFAULT_BANK_DB,
     public_base_url: str = PUBLIC_BASE_URL,
 ) -> Dict[str, Any]:
-    """Discover public maintainer emails for top candidates & persist ready outreach + MCP directory payloads."""
+    """Discover 10+ strictly owner-attributed public emails & persist escrow-backed outreach + MCP directory payloads."""
+    ensure_hosted_oss_escrow_accounts(db_path=bank_db_path)
     offers_doc = load_underwritten_candidates(path=offers_path)
     offers = offers_doc.get("offers") or []
     base = public_base_url.rstrip("/")
@@ -390,21 +458,36 @@ def prepare_outreach_and_directory_payloads(
 
     for off in offers[: max(1, int(max_candidates_to_probe))]:
         repo = str(off.get("repo") or "")
+        slug = str(off.get("slug") or "").lower()
         owner = str(off.get("owner_login") or (repo.split("/")[0] if "/" in repo else ""))
+        if owner.lower() in _DISALLOWED_ORG_LOGINS:
+            continue
         contact = discover_public_repo_contact(repo, owner, owner_type=str(off.get("owner_type") or "User"))
         probed_repos.append({
             "repo": repo,
-            "slug": off.get("slug"),
+            "slug": slug,
             "public_contact_found": bool(contact),
             "contact_source": contact["source"] if contact else None,
         })
         if contact and contact["email"].lower() not in seen_emails:
             seen_emails.add(contact["email"].lower())
-            verified_offers.append(build_personalized_claim_offer(off, contact, public_base_url=base))
+            esc_state = get_hosted_account_escrow_state(slug, db_path=bank_db_path)
+            verified_offers.append(
+                build_personalized_claim_offer(
+                    off,
+                    contact,
+                    public_base_url=base,
+                    escrow_state=esc_state,
+                )
+            )
             if len(verified_offers) >= int(max_email_offers):
                 break
 
-    indexnow_urls = [f"{base}/bank"] + [f"{base}/bank/claim/{o['slug']}" for o in offers[:10] if o.get("slug")]
+    indexnow_urls = (
+        [f"{base}/bank", f"{base}/bank/hosted"]
+        + [f"{base}/bank/hosted/{s}" for s in HOSTED_OSS_BY_SLUG.keys()]
+        + [f"{base}/bank/claim/{o['slug']}" for o in offers[:10] if o.get("slug")]
+    )
 
     mcp_manifest = {
         "schema_version": "mcp-directory/1.0",
@@ -713,6 +796,11 @@ def execute_live_outreach_batch(
         for r in ledger["sent_emails"]
         if r.get("ok")
     }
+    already_sent_emails = {
+        str(r.get("to_email") or "").lower()
+        for r in ledger["sent_emails"]
+        if r.get("ok") and r.get("to_email")
+    }
 
     # 1. Verify /bank root URL first
     bank_root_url = f"{str(queue_doc.get('public_base_url') or PUBLIC_BASE_URL).rstrip('/')}/bank"
@@ -752,13 +840,19 @@ def execute_live_outreach_batch(
         if not is_valid_public_contact_email(to_email):
             skipped.append({"slug": slug, "reason": "invalid_public_email"})
             continue
-        if (slug, to_email.lower()) in already_sent_keys:
+        if (slug, to_email.lower()) in already_sent_keys or to_email.lower() in already_sent_emails:
             skipped.append({"slug": slug, "to_email": to_email, "reason": "already_sent_idempotent"})
             continue
         url_check = verify_live_claim_url(claim_url)
         if not url_check["ok"]:
             skipped.append({"slug": slug, "claim_url": claim_url, "reason": f"claim_url_not_200:{url_check.get('http_status')}"})
             continue
+        hosted_url = str(offer.get("hosted_url") or "")
+        if hosted_url:
+            hosted_check = verify_live_claim_url(hosted_url)
+            if not hosted_check["ok"]:
+                skipped.append({"slug": slug, "hosted_url": hosted_url, "reason": f"hosted_url_not_200:{hosted_check.get('http_status')}"})
+                continue
 
         delivery = send_email_via_agentmail(
             to_email=to_email,
@@ -771,6 +865,7 @@ def execute_live_outreach_batch(
             "repo": offer.get("repo"),
             "slug": slug,
             "claim_url": claim_url,
+            "hosted_url": hosted_url or None,
             "claim_url_http_status": url_check["http_status"],
             **delivery,
         }
@@ -778,6 +873,10 @@ def execute_live_outreach_batch(
         ledger["sent_emails"].append(delivery_record)
         if delivery.get("ok"):
             already_sent_keys.add((slug, to_email.lower()))
+            already_sent_emails.add(to_email.lower())
+        elif int(delivery.get("http_status") or 0) == 429:
+            skipped.append({"slug": slug, "reason": "provider_429_ramp_cap_stop"})
+            break
 
     _save_ledger(ledger_path, ledger)
     return {
@@ -798,14 +897,15 @@ def main() -> None:
 
     ap = argparse.ArgumentParser(description="Engine 4 Compliant External Distribution & Outreach Dispatcher")
     ap.add_argument("--prepare", action="store_true", help="Inspect readiness & prepare verified public outreach payloads")
-    ap.add_argument("--execute", action="store_true", help="Verify live HTTP 200 claim URLs & execute real IndexNow + up to 3 AgentMail offers")
+    ap.add_argument("--execute", action="store_true", help="Verify live HTTP 200 claim+hosted URLs & execute real IndexNow + <=7 fresh AgentMail offers")
     ap.add_argument("--max-emails", type=int, default=MAX_COMPLIANT_EMAILS_PER_BATCH)
+    ap.add_argument("--discover-limit", type=int, default=DEFAULT_DISCOVERY_TARGET_EMAILS)
     args = ap.parse_args()
 
     readiness = inspect_outreach_readiness(probe_live=True)
     out: Dict[str, Any] = {"readiness": readiness}
     if args.prepare or not args.execute:
-        out["prepared"] = prepare_outreach_and_directory_payloads(max_email_offers=args.max_emails)
+        out["prepared"] = prepare_outreach_and_directory_payloads(max_email_offers=args.discover_limit)
     if args.execute:
         out["execution"] = execute_live_outreach_batch(max_emails=args.max_emails)
     print(json.dumps(out, ensure_ascii=False, indent=2))

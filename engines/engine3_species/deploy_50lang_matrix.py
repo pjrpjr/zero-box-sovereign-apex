@@ -321,6 +321,86 @@ def evaluate_all_species_roas_with_gate_g41(
     }
 
 
+def evaluate_48h_darwinian_cull(
+    *,
+    db_path: Path = DEFAULT_ROAS_DB,
+    now_epoch: Optional[int] = None,
+    scar_log_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Run 48h Darwinian ROAS audit across all 6 pure C-end species.
+
+    - Kills any species at `age_hours >= 48.0` with `$0` revenue or `ROAS < 1.0` (zero sunk cost)
+    - Flags winners (`ROAS >= 1.5` or organic verified revenue) for 100% net-profit Gate G-41 scaling
+    - Optionally appends structured scar JSONL entries for any killed species.
+    """
+    ev = evaluate_all_species_roas_with_gate_g41(db_path=db_path, now_epoch=now_epoch)
+    rows = ev.get("species_roas") or []
+    surviving: List[str] = []
+    testing: List[str] = []
+    culled: List[Dict[str, Any]] = []
+    winners: List[Dict[str, Any]] = []
+
+    for r in rows:
+        st = str(r.get("status") or "")
+        slug = str(r.get("slug") or "")
+        if st == "KILLED":
+            entry = {
+                "slug": slug,
+                "age_hours": r.get("age_hours"),
+                "spend_usd": r.get("spend_usd"),
+                "revenue_usd": r.get("revenue_usd"),
+                "clicks": r.get("clicks"),
+                "reason": "48h_zero_revenue_or_roas_below_1x",
+                "action": "KILL_AND_RECLAIM_COMPUTE",
+            }
+            culled.append(entry)
+        elif st == "SCALE_NEGATIVE_CAC":
+            surviving.append(slug)
+            winners.append({
+                "slug": slug,
+                "revenue_usd": r.get("revenue_usd"),
+                "net_profit_usd": r.get("net_profit_usd"),
+                "reinvest_next_24h_usd": r.get("reinvest_next_24h_usd"),
+                "roas": r.get("roas"),
+                "gate_id": GATE_G41_ID,
+            })
+        else:
+            surviving.append(slug)
+            testing.append(slug)
+
+    if scar_log_path is not None and culled:
+        scar_log_path.parent.mkdir(parents=True, exist_ok=True)
+        with scar_log_path.open("a", encoding="utf-8") as fh:
+            for item in culled:
+                fh.write(
+                    json.dumps(
+                        {
+                            "recorded_at_utc": _utc_now(),
+                            "engine": "engine3_species",
+                            "event": "darwinian_48h_cull",
+                            **item,
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
+
+    return {
+        "ok": True,
+        "audited_at_utc": _utc_now(),
+        "zero_b2b_verified": True,
+        "gate_ref": GATE_G41_ID,
+        "total_species": len(rows),
+        "testing_48h_slugs": testing,
+        "surviving_slugs": surviving,
+        "killed_48h_slugs": [c["slug"] for c in culled],
+        "culled_details": culled,
+        "scale_winners": winners,
+        "scale_g41_triggers": ev.get("scale_g41_triggers") or [],
+        "species_roas": rows,
+    }
+
+
 def submit_species_indexnow(
     urls: Sequence[str],
     *,
@@ -427,6 +507,7 @@ __all__ = [
     "LOCALES_BY_CODE",
     "build_50lang_sitemap_xml",
     "deploy_50lang_matrix",
+    "evaluate_48h_darwinian_cull",
     "evaluate_all_species_roas_with_gate_g41",
     "handle_checkout_request",
     "handle_creem_webhook",

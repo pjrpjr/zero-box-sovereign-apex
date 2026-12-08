@@ -1,10 +1,10 @@
 {
   "ok": true,
-  "fetched_at_utc": "2026-12-07T22:32:55Z",
-  "cached_at_epoch": 1796682775.11428,
+  "fetched_at_utc": "2026-12-08T12:05:58Z",
+  "cached_at_epoch": 1796731558.800746,
   "served_from_cache": false,
   "consumer_brand": "capcut",
-  "budget_cap_micros": 50000,
+  "budget_cap_micros": 250000,
   "spent_micros": 25000,
   "within_budget_ok": true,
   "ad_hooks": [
@@ -59,18 +59,6 @@
     {
       "source": "bazaar_intel_ad_social_waterfall_live",
       "brand": "capcut",
-      "hook_text": "CapCut剪映国际版-视频剪辑编辑制作工具 解锁专业版 资源url：https://pan.quark.cn/s/0429109c3069 海量资源频道：https://t.me/okpojie 海量资源网站：http",
-      "excerpt": "CapCut剪映国际版-视频剪辑编辑制作工具 解锁专业版 资源url：https://pan.quark.cn/s/0429109c3069 海量资源频道：https://t.me/okpojie 海量资源网站：https://www.okpojie.com/",
-      "pain_category": "rate_limit",
-      "channel": "bluesky",
-      "cta": "",
-      "landing_url": "https://bsky.app/profile/yesokplease.bsky.social/post/3n44f5cavbc2r",
-      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
-      "engagement_metric": null
-    },
-    {
-      "source": "bazaar_intel_ad_social_waterfall_live",
-      "brand": "capcut",
       "hook_text": "Apple Creator Studio",
       "excerpt": "I would assume it's because younger generations of creatives are using their software less and less, increasing the risk of losing the market completely on the software side. At this pricing, more of them will turn to paying Apple rather th",
       "pain_category": "pricing_spike",
@@ -107,24 +95,36 @@
     {
       "source": "bazaar_intel_ad_social_waterfall_live",
       "brand": "capcut",
-      "hook_text": "He Already has a Galaxy S27 Pro?! Samsung Please Send me One #CapCut #samsung #galaxy #s27 #android",
-      "excerpt": "He Already has a Galaxy S27 Pro?! Samsung Please Send me One #CapCut #samsung #galaxy #s27 #android",
+      "hook_text": "Google Fotos lanza su resumen de 2026, su particular Spotify Wrapped. Descubre cuántos selfis te has hecho, a",
+      "excerpt": "Google Fotos lanza su resumen de 2026, su particular Spotify Wrapped. Descubre cuántos selfis te has hecho, a quién has fotografiado más y revive tus mejores momentos. Puedes excluir personas, cambiar la música y editar el vídeo en CapCut. ",
       "pain_category": "rate_limit",
       "channel": "bluesky",
       "cta": "",
-      "landing_url": "https://bsky.app/profile/altorhok.bsky.social/post/3n44egcn4zb2f",
+      "landing_url": "https://bsky.app/profile/joanmartin.es/post/3n45sl4i6ou2m",
+      "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
+      "engagement_metric": 1.0
+    },
+    {
+      "source": "bazaar_intel_ad_social_waterfall_live",
+      "brand": "capcut",
+      "hook_text": "Former Disney animator Phil Nibbelink showed how he made his animated film Angie at CapCut World London: penci",
+      "excerpt": "Former Disney animator Phil Nibbelink showed how he made his animated film Angie at CapCut World London: pencil-drawn storyboards and character designs first, then Seedance 2.5 animation and compositing in CapCut. www.prnewswire.com/news-re",
+      "pain_category": "rate_limit",
+      "channel": "bluesky",
+      "cta": "",
+      "landing_url": "https://bsky.app/profile/axylusion.bsky.social/post/3n45qsja2p524",
       "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
       "engagement_metric": null
     },
     {
       "source": "bazaar_intel_ad_social_waterfall_live",
       "brand": "capcut",
-      "hook_text": "#buddhism #deathmeditations #gengomlam #CapCut",
-      "excerpt": "#buddhism #deathmeditations #gengomlam #CapCut",
+      "hook_text": "Chu Chu Chu - Breakdown | 5 Cuts Sound: ガネメ feat. TaSk - Chu♡Chu♡Chu #animation #meme #cat #2danimation #tutor",
+      "excerpt": "Chu Chu Chu - Breakdown | 5 Cuts Sound: ガネメ feat. TaSk - Chu♡Chu♡Chu #animation #meme #cat #2danimation #tutorial If you’d like to try this trend, you can also find templates on CapCut to make it easier!",
       "pain_category": "rate_limit",
       "channel": "bluesky",
       "cta": "",
-      "landing_url": "https://bsky.app/profile/modernbuddhism.bsky.social/post/3n44ed45zxy2f",
+      "landing_url": "https://bsky.app/profile/onzeron.bsky.social/post/3n45qrxcers2b",
       "tiktok_ad_library_url": "https://library.tiktok.com/ads?region=all&adv_name=capcut",
       "engagement_metric": null
     }
@@ -132,10 +132,17 @@
   "run_receipts": [
     {
       "card_id": "bazaar_intel_ad_social_waterfall_live",
-      "run_id": "r_487507412a42",
+      "run_id": "r_8f44aa1eed99",
       "outcome": "ok",
       "charged_micros": 25000,
-      "http_sha256": "6e1353f77ab4cf1fffc24bb2510ccce4667fafb751a15e18f158c7930e96b464"
+      "http_sha256": "63002a0bf7da9abae8b77a2eee10ffc7997683c93440095921aee50db7707bce"
+    },
+    {
+      "card_id": "apify:codebyte/tiktok-creative-center-top-ads",
+      "run_id": "r_1abe990c8bea",
+      "outcome": "fail",
+      "charged_micros": 0,
+      "http_sha256": "bd1cbb2825f007de58509ca40f63148ff7843e03f192bb44c07b464605ecb06a"
     }
   ],
   "discovery": {
@@ -143,6 +150,6 @@
     "query": "tiktok creative center",
     "cards": [],
     "wholesale_matches": [],
-    "source_sha256": "1376a74c143538b785f86e933c36eadd173fcefafab4a5d84edf8a465a424743"
+    "source_sha256": "8b5abbfa36bf92cc71e39e2ea3917ea2d062cb0296a81d531b35f8a46df612dd"
   }
 }

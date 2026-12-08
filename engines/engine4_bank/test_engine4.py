@@ -33,6 +33,13 @@ from external_outreach_dispatcher import (
     inspect_outreach_readiness,
     is_valid_public_contact_email,
 )
+from hosted_oss_proxy import (
+    HOSTED_OSS_SPECS,
+    HOSTED_TIER_UNCLAIMED,
+    ensure_hosted_oss_escrow_accounts,
+    get_hosted_account_escrow_state,
+    invoke_hosted_oss_capability,
+)
 from sandbox_underwriter import (
     BANK_ROYALTY_SCHEDULE,
     compute_dynamic_underwriting,
@@ -296,17 +303,226 @@ class TestEngine4PlanetaryAgentBank(unittest.TestCase):
             self.assertEqual(sw_data["treasury_royalty_micros"], 5_000_000)
             self.assertEqual(sw_data["creator_net_micros"], 5_000_000)
 
-            # Verify SHA-256 hash chain linkage in /api/bank/ledger
-            led = handle_bank_request("GET", "/api/bank/ledger?limit=10", None, {}, state_dir=tmp_path, offers_path=offers_path, bank_db_path=bank_db, allow_live_rpc=False)
+            # Verify full SHA-256 hash chain linkage across all 7 entries (5 hosted escrow + onboard + sweep)
+            led = handle_bank_request("GET", "/api/bank/ledger?limit=20", None, {}, state_dir=tmp_path, offers_path=offers_path, bank_db_path=bank_db, allow_live_rpc=False)
             self.assertEqual(led[0], 200)  # type: ignore[index]
             entries = led[2]["entries"]  # type: ignore[index]
-            self.assertEqual(len(entries), 2)
-            # entries ordered DESC by seq -> entries[0] is REVENUE_SWEEP, entries[1] is ONBOARD_ADVANCE
-            self.assertEqual(entries[0]["prev_sha256"], entries[1]["entry_sha256"])
+            self.assertEqual(len(entries), 7)
+            for i in range(len(entries) - 1):
+                self.assertEqual(entries[i]["prev_sha256"], entries[i + 1]["entry_sha256"])
 
             # Verify Creem product IDs intact
             self.assertIn(9, CREEM_PRODUCT_IDS)
             self.assertIn(49, CREEM_PRODUCT_IDS)
+
+    def test_hosted_oss_proxy_all_5_escrow_demo_402_and_paid_settlement(self) -> None:
+        import math
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            offers_path = _sample_offers_fixture(tmp_path)
+            bank_db = tmp_path / "bank.sqlite3"
+
+            # 1. Auto-onboard all 5 top MIT/Apache repos as ESCROW_HOSTED_UNCLAIMED (30%/70%)
+            boot = ensure_hosted_oss_escrow_accounts(db_path=bank_db)
+            self.assertTrue(boot["ok"])
+            self.assertEqual(boot["hosted_count"], 5)
+            self.assertEqual(len(boot["newly_onboarded"]), 5)
+            self.assertEqual(boot["total_accounts_in_db"], 5)
+            # Idempotent second call creates 0 duplicate ledger entries
+            boot2 = ensure_hosted_oss_escrow_accounts(db_path=bank_db)
+            self.assertEqual(boot2["newly_onboarded"], [])
+            self.assertEqual(boot2["total_ledger_entries_in_db"], 5)
+
+            for spec in HOSTED_OSS_SPECS:
+                st = get_hosted_account_escrow_state(spec["slug"], db_path=bank_db)
+                self.assertIsNotNone(st)
+                self.assertEqual(st["tier"], HOSTED_TIER_UNCLAIMED)  # type: ignore[index]
+                self.assertEqual(st["royalty_bps"], 3000)  # type: ignore[index]
+                self.assertFalse(st["claimed"])  # type: ignore[index]
+
+            # 2. Verify HTML & JSON hosted routes
+            cat_html = handle_bank_request("GET", "/bank/hosted", None, {}, state_dir=tmp_path, offers_path=offers_path, bank_db_path=bank_db, allow_live_rpc=False)
+            self.assertEqual(cat_html[0], 200)  # type: ignore[index]
+            self.assertIn("chrisleekr/binance-trading-bot", cat_html[2])  # type: ignore[index]
+            self.assertIn("kajisho5/ffmpeg-skill", cat_html[2])  # type: ignore[index]
+
+            svc_html = handle_bank_request("GET", "/bank/hosted/kajisho5__ffmpeg-skill", None, {}, state_dir=tmp_path, offers_path=offers_path, bank_db_path=bank_db, allow_live_rpc=False)
+            self.assertEqual(svc_html[0], 200)  # type: ignore[index]
+            self.assertIn("ESCROW_HOSTED_UNCLAIMED", svc_html[2])  # type: ignore[index]
+            self.assertIn("bank_hosted_ffmpeg_pipeline_compiler_v1", svc_html[2])  # type: ignore[index]
+
+            cat_json = handle_bank_request("GET", "/api/bank/hosted", None, {}, state_dir=tmp_path, offers_path=offers_path, bank_db_path=bank_db, allow_live_rpc=False)
+            self.assertEqual(cat_json[0], 200)  # type: ignore[index]
+            self.assertEqual(cat_json[2]["hosted_count"], 5)  # type: ignore[index]
+            prices = {s["price_micros"] for s in cat_json[2]["services"]}  # type: ignore[index]
+            self.assertEqual(len(prices), 5, "Each hosted capability must have distinct per-call pricing")
+
+            # 3. Execute all 5 capabilities with deterministic fetchers
+            def stub_json_fetch(url: str, *, method: str = "GET", json_body=None, timeout_s: int = 15):
+                _ = (method, timeout_s)
+                if "hyperliquid" in url:
+                    coin = ((json_body or {}).get("req") or {}).get("coin", "BTC")
+                    base = 91000.0 if coin == "BTC" else 3200.0
+                    amp = 1600.0 if coin == "BTC" else 90.0
+                    rows = [
+                        {
+                            "t": 1796000000000 + i * 3_600_000,
+                            "o": f"{base + amp * math.sin(i * 0.6) - amp * 0.1:.2f}",
+                            "h": f"{base + amp * math.sin(i * 0.6) + amp * 0.4:.2f}",
+                            "l": f"{base + amp * math.sin(i * 0.6) - amp * 0.4:.2f}",
+                            "c": f"{base + amp * math.sin(i * 0.6) + amp * 0.1:.2f}",
+                            "v": f"{150.0 + i:.2f}",
+                        }
+                        for i in range(48)
+                    ]
+                    return {"http_status": 200, "json": rows, "raw_http_sha256": "a" * 64}
+                if "tiktok.com/oembed" in url:
+                    return {
+                        "http_status": 200,
+                        "json": {
+                            "title": "3 reasons AI agents ship 10x faster? #ai #coding",
+                            "author_name": "Scout",
+                            "author_url": "https://www.tiktok.com/@scout2015",
+                            "width": "325",
+                            "height": "578",
+                        },
+                        "raw_http_sha256": "b" * 64,
+                    }
+                raise RuntimeError(f"unexpected url: {url}")
+
+            def stub_url_fetch(url: str, *, timeout_s: int = 10):
+                _ = timeout_s
+                return {"http_status": 200, "latency_ms": 42.5, "bytes_len": 128, "raw_http_sha256": hashlib.sha256(url.encode()).hexdigest()}
+
+            client_hdr = {"X-Forwarded-For": "203.0.113.9", "User-Agent": "UnitTest/1.0"}
+
+            # Cap 1: chrisleekr__binance-trading-bot (free demo #1)
+            c1, r1 = invoke_hosted_oss_capability(
+                "chrisleekr__binance-trading-bot",
+                {"symbol": "BTCUSDT", "interval": "1h", "limit": 48, "grid_levels": 8},
+                headers=client_hdr,
+                db_path=bank_db,
+                json_fetcher=stub_json_fetch,
+            )
+            self.assertEqual(c1, 200)
+            self.assertEqual(r1["mode"], "demo")
+            self.assertGreater(r1["result"]["historical_grid_backtest"]["completed_round_trips"], 0)
+
+            # Call #2 from same client -> HTTP 402 Payment Required with x402 Base USDC
+            c1_402, r1_402 = invoke_hosted_oss_capability(
+                "chrisleekr__binance-trading-bot",
+                {"symbol": "ETHUSDT", "interval": "1h", "limit": 48},
+                headers=client_hdr,
+                db_path=bank_db,
+                json_fetcher=stub_json_fetch,
+            )
+            self.assertEqual(c1_402, 402)
+            self.assertEqual(r1_402["error"], "PAYMENT_REQUIRED")
+            self.assertEqual(r1_402["x402"]["network"], "eip155:8453")
+            self.assertEqual(r1_402["x402"]["maxAmountRequired"], "100000")
+
+            # Paid call with verified HMAC settlement proof -> 200 + 30%/70% escrow accrual!
+            old_secret = os.environ.get("BANK_HOSTED_SETTLEMENT_SECRET")
+            os.environ["BANK_HOSTED_SETTLEMENT_SECRET"] = "unit_test_hosted_settlement_key"
+            try:
+                ref_id = "ord_test_001"
+                sig = hmac.new(
+                    b"unit_test_hosted_settlement_key",
+                    f"chrisleekr__binance-trading-bot:100000:{ref_id}".encode("utf-8"),
+                    hashlib.sha256,
+                ).hexdigest()
+                c1_paid, r1_paid = invoke_hosted_oss_capability(
+                    "chrisleekr__binance-trading-bot",
+                    {"symbol": "ETHUSDT", "interval": "1h", "limit": 48},
+                    headers={**client_hdr, "X-Payment-Proof": f"{ref_id}:{sig}"},
+                    db_path=bank_db,
+                    json_fetcher=stub_json_fetch,
+                )
+            finally:
+                if old_secret is None:
+                    os.environ.pop("BANK_HOSTED_SETTLEMENT_SECRET", None)
+                else:
+                    os.environ["BANK_HOSTED_SETTLEMENT_SECRET"] = old_secret
+
+            self.assertEqual(c1_paid, 200)
+            self.assertEqual(r1_paid["mode"], "paid")
+            self.assertEqual(r1_paid["settlement"]["treasury_royalty_micros"], 30000)
+            self.assertEqual(r1_paid["settlement"]["creator_escrowed_micros"], 70000)
+            self.assertEqual(r1_paid["escrow_account"]["creator_claimable_micros"], 70000)
+            self.assertNotEqual(r1["result"]["last_close"], r1_paid["result"]["last_close"])
+
+            # Cap 2: kajisho5__ffmpeg-skill + shell injection rejection
+            c2, r2 = invoke_hosted_oss_capability(
+                "kajisho5__ffmpeg-skill",
+                {"workflow": "tiktok_9x16", "input_file": "clip.mp4", "start_sec": 2, "end_sec": 22},
+                headers=client_hdr,
+                db_path=bank_db,
+            )
+            self.assertEqual(c2, 200)
+            self.assertEqual(r2["result"]["geometry"]["crop_box"]["w"], 608)
+            c2_bad, r2_bad = invoke_hosted_oss_capability(
+                "kajisho5__ffmpeg-skill",
+                {"workflow": "tiktok_9x16", "input_file": "clip.mp4;rm -rf /"},
+                headers={"X-Forwarded-For": "203.0.113.10"},
+                db_path=bank_db,
+            )
+            self.assertEqual(c2_bad, 400)
+            self.assertEqual(r2_bad["billing"]["charged_micros"], 0)
+
+            # Cap 3: evil0ctal__douyin_tiktok_download_api
+            c3, r3 = invoke_hosted_oss_capability(
+                "evil0ctal__douyin_tiktok_download_api",
+                {"video_url": "https://www.tiktok.com/@scout2015/video/6718335390845095173"},
+                headers=client_hdr,
+                db_path=bank_db,
+                json_fetcher=stub_json_fetch,
+            )
+            self.assertEqual(c3, 200)
+            self.assertEqual(r3["result"]["oembed_status"], "live_oembed_200")
+            self.assertIn("ai", r3["result"]["hook_analysis"]["hashtags"])
+
+            # Cap 4: stickerdaniel__linkedin-mcp-server
+            c4, r4 = invoke_hosted_oss_capability(
+                "stickerdaniel__linkedin-mcp-server",
+                {
+                    "tool_name": "get_person_profile",
+                    "linkedin_url": "https://www.linkedin.com/in/satyanadella/",
+                    "profile_payload": {"full_name": "Satya Nadella", "headline": "CEO", "current_company": "Microsoft"},
+                },
+                headers=client_hdr,
+                db_path=bank_db,
+            )
+            self.assertEqual(c4, 200)
+            self.assertEqual(r4["result"]["canonical_url"], "https://www.linkedin.com/in/satyanadella/")
+            self.assertEqual(r4["result"]["schema_org_jsonld"]["@type"], "Person")
+
+            # Cap 5: rocketride-org__rocketride-server + cycle rejection
+            c5, r5 = invoke_hosted_oss_capability(
+                "rocketride-org__rocketride-server",
+                {
+                    "pipeline_name": "test-dag",
+                    "nodes": [
+                        {"id": "a", "endpoint": "https://zerobox.fastmesh.dev/health", "depends_on": []},
+                        {"id": "b", "depends_on": ["a"]},
+                    ],
+                },
+                headers=client_hdr,
+                db_path=bank_db,
+                url_fetcher=stub_url_fetch,
+            )
+            self.assertEqual(c5, 200)
+            self.assertEqual(r5["result"]["execution_waves"], [["a"], ["b"]])
+            self.assertEqual(r5["result"]["latency_summary"]["p50_latency_ms"], 42.5)
+
+            c5_cyc, _ = invoke_hosted_oss_capability(
+                "rocketride-org__rocketride-server",
+                {"nodes": [{"id": "a", "depends_on": ["b"]}, {"id": "b", "depends_on": ["a"]}]},
+                headers={"X-Forwarded-For": "203.0.113.11"},
+                db_path=bank_db,
+                url_fetcher=stub_url_fetch,
+            )
+            self.assertEqual(c5_cyc, 400)
 
     def test_creem_webhook_hmac_and_unauthorized_rejection(self) -> None:
         raw = b'{"eventType":"checkout.completed","object":{"amount":900,"metadata":{"agent_id":"demo"}}}'
@@ -336,17 +552,21 @@ class TestEngine4PlanetaryAgentBank(unittest.TestCase):
 
         offer_payload = build_personalized_claim_offer(
             {
-                "repo": "openquant/mcp-alpha",
-                "slug": "openquant__mcp-alpha",
-                "stars": 1820,
-                "license": "MIT",
-                "preapproved_advance_usd": 3150,
+                "repo": "chrisleekr/binance-trading-bot",
+                "slug": "chrisleekr__binance-trading-bot",
+                "stars": 5635,
+                "license": "Apache-2.0",
+                "preapproved_advance_usd": 4650,
                 "underwriting_score": 88.4,
             },
-            {"email": "founder@openquant.dev", "name": "Alex", "source": "github_public_profile"},
+            {"email": "founder@openquant.dev", "name": "Chris", "source": "github_public_profile"},
+            escrow_state={"tier": "ESCROW_HOSTED_UNCLAIMED", "creator_claimable_usd": 14.35, "demo_calls_served": 3, "paid_calls_served": 2},
         )
-        self.assertIn("https://zerobox.fastmesh.dev/bank/claim/openquant__mcp-alpha", offer_payload["text"])
-        self.assertIn("$3,150", offer_payload["subject"])
+        self.assertIn("https://zerobox.fastmesh.dev/bank/claim/chrisleekr__binance-trading-bot", offer_payload["text"])
+        self.assertIn("https://zerobox.fastmesh.dev/bank/hosted/chrisleekr__binance-trading-bot", offer_payload["text"])
+        self.assertIn("$14.3500 USD", offer_payload["text"])
+        self.assertIn("bank_hosted_grid_signal_oracle_v1", offer_payload["text"])
+        self.assertIn("$4,650", offer_payload["subject"])
         self.assertIn("STOP", offer_payload["text"])
 
         with tempfile.TemporaryDirectory() as tmp:

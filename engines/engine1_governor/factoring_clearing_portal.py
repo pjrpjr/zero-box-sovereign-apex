@@ -5,12 +5,15 @@ Exposes `handle_governor_request(method, path, body, headers, *, state_dir=None)
   - `(status_code: int, content_type: str, body_bytes: bytes)` for all Engine 1 routes:
       * GET  /governor                -> Live Free-Energy Capital Governor + 80/20 + OPM Vault dashboard
       * GET  /api/governor/status     -> Live JSON governor state, treasury signals, scars & OPM spec
+      * GET  /api/governor/bounties   -> Live L0 Zero-Begging Seed Bounty Sniper dossier & PR strikes
       * POST /api/governor/rebalance  -> On-demand 80/20 rebalance & 48h kill-switch execution
-      * GET  /factoring               -> Interactive 40%-60% Deterministic Receivables Factoring Portal
+      * GET  /factoring               -> Interactive 40%-60% Deterministic Receivables Factoring Portal (25+ live targets)
+      * GET  /api/factoring/pipeline  -> 25+ REAL live federal/SEC/Engine-4 priced receivables targets
+      * POST /api/factoring/pipeline/refresh -> Refresh live factoring universe from USAspending + SEC EDGAR + Engine 4
       * POST /api/factoring/price     -> Exact-Fraction receivables underwriting & buyout pricer
       * POST /api/factoring/submit    -> SQLite WAL hash-chained factoring deal intake clearing API
       * GET  /api/factoring/deals     -> List submitted factoring deals & chain-integrity summary
-      * GET  /api/opm/vault           -> ZeroBoxOPMVault4626.sol spec & Hyperliquid vault comparison
+      * GET  /api/opm/vault           -> ZeroBoxOPMVault4626.sol spec, CREATE2 plan & Hyperliquid vault comparison
   - `None` for paths outside Engine 1 so `apex_sovereign_daemon.py` can route cleanly across engines.
 """
 from __future__ import annotations
@@ -40,12 +43,14 @@ try:
         DEFAULT_BAZAAR_SELLER_ID,
         DEFAULT_STATE_DIR,
         TREASURY_WALLET,
+        poll_creem_verified_orders,
         poll_engine1_factoring_ledger,
         poll_engine3_species_roas,
         poll_engine4_capital_bank,
         read_recent_scars,
         run_live_governor_cycle,
     )
+    from .real_factoring_universe import load_or_refresh_factoring_universe
 except ImportError:
     from live_governor_executor import (
         AAVE_V3_BASE_POOL,
@@ -53,18 +58,29 @@ except ImportError:
         DEFAULT_BAZAAR_SELLER_ID,
         DEFAULT_STATE_DIR,
         TREASURY_WALLET,
+        poll_creem_verified_orders,
         poll_engine1_factoring_ledger,
         poll_engine3_species_roas,
         poll_engine4_capital_bank,
         read_recent_scars,
         run_live_governor_cycle,
     )
+    from real_factoring_universe import load_or_refresh_factoring_universe
 
 VAULT_SOL_PATH = ENGINE1_DIR / "contracts" / "ZeroBoxOPMVault4626.sol"
 FACTORING_GENESIS_HASH = hashlib.sha256(b"ZERO_BOX_FACTORING_CLEARING_LEDGER_V1").hexdigest()
 
 # Statutory / verifiable receivables classes supported by the 40%-60% buyout desk.
 RECEIVABLE_ASSET_CLASSES: Dict[str, Dict[str, Any]] = {
+    "us_federal_prompt_pay_31usc3901": {
+        "label": "US Federal Contract Prompt-Pay Receivables (31 U.S.C. § 3901)",
+        "statute": "Prompt Payment Act 31 U.S.C. § 3901 / Assignment of Claims Act 31 U.S.C. § 3727",
+        "default_discount_pct": 54,
+        "default_settlement_days": 45,
+        "default_win_prob": "0.96",
+        "legal_friction_bps": 110,
+        "required_evidence": "USAspending Award ID + FAR 52.232-25 invoice + Notice of Assignment (31 U.S.C. § 3727)",
+    },
     "us_customs_duty_drawback_19usc1313": {
         "label": "US Customs Duty Drawback (19 U.S.C. § 1313)",
         "statute": "19 U.S.C. § 1313 / 19 CFR Part 190 (CBP Form 7551 / ACE Liquidation)",
@@ -194,7 +210,7 @@ def price_deterministic_receivable(
     claim_type: str,
     face_value_usd: str | int | float | Fraction,
     *,
-    discount_pct: int = 50,
+    discount_pct: int | float | str | Fraction = 50,
     expected_settlement_days: int = 45,
     deterministic_win_prob: str | int | float | Fraction = "0.90",
     base_aave_apy_pct: Optional[float] = None,
@@ -213,9 +229,10 @@ def price_deterministic_receivable(
     spec = RECEIVABLE_ASSET_CLASSES[ctype]
 
     min_disc, max_disc = (35, 70) if allow_extended_band else (40, 60)
-    disc_i = int(discount_pct)
-    if not (min_disc <= disc_i <= max_disc):
-        raise ValueError(f"discount_pct must be between {min_disc} and {max_disc} (got {disc_i})")
+    disc_frac = Fraction(str(discount_pct))
+    if not (Fraction(min_disc) <= disc_frac <= Fraction(max_disc)):
+        raise ValueError(f"discount_pct must be between {min_disc} and {max_disc} (got {discount_pct})")
+    disc_out: int | float = int(disc_frac) if disc_frac.denominator == 1 else round(float(disc_frac), 2)
 
     days_i = int(expected_settlement_days)
     if not (7 <= days_i <= 365):
@@ -230,7 +247,7 @@ def price_deterministic_receivable(
         raise ValueError("deterministic_win_prob must be in (0, 1]")
 
     friction_bps = int(spec["legal_friction_bps"])
-    purchase_price = face * Fraction(disc_i, 100)
+    purchase_price = face * (disc_frac / Fraction(100))
     expected_gross = face * p_win
     legal_friction = face * Fraction(friction_bps, 10_000)
     expected_net_profit = expected_gross - purchase_price - legal_friction
@@ -266,7 +283,7 @@ def price_deterministic_receivable(
         "statute": spec["statute"],
         "face_value_usd": round(float(face), 2),
         "face_value_micros": int((face * 1_000_000).numerator // (face * 1_000_000).denominator),
-        "buyout_advance_pct": disc_i,
+        "buyout_advance_pct": disc_out,
         "buyout_cost_usd": round(float(purchase_price), 2),
         "buyout_cost_micros": int((purchase_price * 1_000_000).numerator // (purchase_price * 1_000_000).denominator),
         "deterministic_win_prob": round(float(p_win), 4),
@@ -321,7 +338,7 @@ def submit_factoring_deal(
     quote = price_deterministic_receivable(
         claim_type=claim_type,
         face_value_usd=payload.get("face_value_usd", 0),
-        discount_pct=int(payload.get("discount_pct", spec.get("default_discount_pct", 50))),
+        discount_pct=payload.get("discount_pct", spec.get("default_discount_pct", 50)),
         expected_settlement_days=int(
             payload.get("expected_settlement_days", spec.get("default_settlement_days", 45))
         ),
@@ -478,7 +495,7 @@ def list_factoring_deals(*, state_dir: Path = DEFAULT_STATE_DIR, limit: int = 50
                 "counterparty_name": str(cparty),
                 "claim_reference": str(cref),
                 "face_value_usd": round(int(face_m) / 1e6, 2),
-                "buyout_advance_pct": int(disc),
+                "buyout_advance_pct": int(disc) if float(disc).is_integer() else round(float(disc), 2),
                 "buyout_cost_usd": round(int(buy_m) / 1e6, 2),
                 "expected_settlement_days": int(days),
                 "deterministic_win_prob": float(p_win),
@@ -505,7 +522,7 @@ def list_factoring_deals(*, state_dir: Path = DEFAULT_STATE_DIR, limit: int = 50
 
 
 def get_opm_vault_metadata(*, state_dir: Path = DEFAULT_STATE_DIR) -> Dict[str, Any]:
-    """Return production ERC-4626 OPM Vault metadata + live Hyperliquid vault comparison."""
+    """Return production ERC-4626 OPM Vault metadata, CREATE2 deployment plan & Hyperliquid comparison."""
     sol_exists = VAULT_SOL_PATH.is_file()
     sol_sha = (
         hashlib.sha256(VAULT_SOL_PATH.read_bytes()).hexdigest()
@@ -514,12 +531,15 @@ def get_opm_vault_metadata(*, state_dir: Path = DEFAULT_STATE_DIR) -> Dict[str, 
     )
     snap = _read_json_safe(state_dir / "apex_snapshot.json")
     hl_vaults = ((snap.get("opm_and_governor") or {}).get("hyperliquid_vaults") or {})
+    create2_plan = _read_json_safe(state_dir / "opm_vault_create2_plan.json")
+    rpc_probe = create2_plan.get("live_rpc_probe") if isinstance(create2_plan.get("live_rpc_probe"), dict) else {}
     return {
         "ok": True,
         "erc4626_vault": {
             "contract_name": "ZeroBoxOPMVault4626",
             "solidity_pragma": "^0.8.24",
             "source_path": "engines/engine1_governor/contracts/ZeroBoxOPMVault4626.sol",
+            "deploy_script": "engines/engine1_governor/contracts/deploy_opm_vault.py",
             "source_present": sol_exists,
             "source_sha256": sol_sha,
             "network": "Base Mainnet (eip155:8453)",
@@ -533,7 +553,18 @@ def get_opm_vault_metadata(*, state_dir: Path = DEFAULT_STATE_DIR) -> Dict[str, 
             "reentrancy_guard": "explicit_status_lock",
             "inflation_attack_mitigation": "decimals_offset_6_virtual_shares_1e6",
             "max_strategy_allocation_bps": 8000,
-            "deployment_status": "COMPILED_VERIFIED_AWAITING_BASE_GAS_SEED_G40",
+            "predicted_create2_address": create2_plan.get("predicted_create2_address"),
+            "create2_deployer": create2_plan.get("create2_deployer"),
+            "creation_bytecode_keccak256": create2_plan.get("creation_bytecode_keccak256"),
+            "init_code_keccak256": create2_plan.get("init_code_keccak256"),
+            "create2_deploy_gas_estimate": rpc_probe.get("create2_deploy_gas_estimate"),
+            "estimated_create2_cost_eth": rpc_probe.get("estimated_create2_cost_eth"),
+            "estimated_create2_cost_usd": rpc_probe.get("estimated_create2_cost_usd"),
+            "deployment_status": (
+                "DEPLOYED_LIVE_BASE_MAINNET"
+                if rpc_probe.get("vault_already_deployed")
+                else "CREATE2_READY_ONE_TX_AWAITING_BASE_GAS_SEED_G40"
+            ),
         },
         "hyperliquid_comparison": {
             "ok": bool(hl_vaults.get("ok")),
@@ -546,6 +577,20 @@ def get_opm_vault_metadata(*, state_dir: Path = DEFAULT_STATE_DIR) -> Dict[str, 
     }
 
 
+def get_l0_bounty_strikes_payload(*, state_dir: Path = DEFAULT_STATE_DIR) -> Dict[str, Any]:
+    """Return persisted L0 Zero-Begging Seed Capital Bounty Sniper dossier & PR strikes."""
+    doc = _read_json_safe(state_dir / "l0_bounty_strikes.json")
+    if doc:
+        return doc
+    return {
+        "ok": True,
+        "generated_at_utc": _utc_now(),
+        "status": "PENDING_FIRST_SCAN",
+        "submitted_strikes": [],
+        "ranked_candidates": [],
+    }
+
+
 def build_governor_status_payload(*, state_dir: Path = DEFAULT_STATE_DIR) -> Dict[str, Any]:
     """Assemble live JSON payload for `GET /api/governor/status`."""
     live_gov = _read_json_safe(state_dir / "engine1_governor_live.json")
@@ -553,9 +598,12 @@ def build_governor_status_payload(*, state_dir: Path = DEFAULT_STATE_DIR) -> Dic
     snap = _read_json_safe(state_dir / "apex_snapshot.json")
     aave_apy, aave_src = _resolve_live_aave_apy_pct(state_dir)
 
+    creem = poll_creem_verified_orders(state_dir)
     e3 = poll_engine3_species_roas(state_dir / "species_roas.sqlite3")
     e4 = poll_engine4_capital_bank(state_dir / "agent_capital_bank.sqlite3")
     f1 = poll_engine1_factoring_ledger(state_dir / "factoring_clearing.sqlite3")
+    f_pipe = load_or_refresh_factoring_universe(state_dir=state_dir, force_refresh=False, allow_network=False)
+    bounties = get_l0_bounty_strikes_payload(state_dir=state_dir)
     scars = read_recent_scars(state_dir / "scar_ledger.jsonl", limit=15)
     opm = get_opm_vault_metadata(state_dir=state_dir)
 
@@ -575,6 +623,8 @@ def build_governor_status_payload(*, state_dir: Path = DEFAULT_STATE_DIR) -> Dic
         "aave_v3_hurdle_source": aave_src,
         "base_usdc": base_usdc,
         "bazaar_seller": bazaar_seller,
+        "bazaar_sweep": signals.get("bazaar_sweep"),
+        "creem_orders": creem,
         "engine3_species": {
             "available": e3["available"],
             "species_count": e3["species_count"],
@@ -596,9 +646,18 @@ def build_governor_status_payload(*, state_dir: Path = DEFAULT_STATE_DIR) -> Dic
             "total_face_usd": f1["total_face_usd"],
             "total_buyout_usd": f1["total_buyout_usd"],
             "realized_profit_usd": f1["realized_profit_usd"],
+            "live_pipeline_targets_count": int(f_pipe.get("targets_count") or 0),
+            "live_pipeline_face_usd": (f_pipe.get("summary") or {}).get("total_face_value_usd"),
+            "live_pipeline_weighted_irr_pct": (f_pipe.get("summary") or {}).get("capital_weighted_annualized_irr_pct"),
+        },
+        "l0_bounty_sniper": {
+            "submitted_strikes_count": len(bounties.get("submitted_strikes") or []),
+            "ranked_candidates_count": len(bounties.get("ranked_candidates") or []),
+            "status": bounties.get("status"),
         },
         "dispatch": dispatch,
         "omega_cp": live_gov.get("omega_cp") or dispatch.get("omega_cp_status"),
+        "omega_submit_execution": live_gov.get("omega_submit_execution") or dispatch.get("omega_submit_execution"),
         "recent_scars": scars,
         "opm_vault": opm,
     }
@@ -737,6 +796,8 @@ Base Mainnet USDC treasury, Bazaar seller earnings (<code>{html_lib.escape(DEFAU
       <li><strong>Management Fee:</strong> <code>0%</code> immutable</li>
       <li><strong>Security:</strong> Explicit <code>nonReentrant</code> lock + <code>1e6</code> virtual shares inflation shield</li>
       <li><strong>Liquidity Cap:</strong> Max <code>80%</code> deployed to strategy (20% instant idle redemption)</li>
+      <li><strong>Predicted CREATE2 (Base):</strong> <code>{html_lib.escape(str(erc.get('predicted_create2_address') or 'run deploy_opm_vault.py'))}</code></li>
+      <li><strong>Live Base Deploy Gas:</strong> <code>{html_lib.escape(str(erc.get('create2_deploy_gas_estimate') or 'pending'))}</code> gas ({_fmt_usd(erc.get('estimated_create2_cost_usd'))})</li>
       <li><strong>Source SHA-256:</strong> <code>{html_lib.escape(str(erc.get('source_sha256') or 'missing')[:20])}...</code></li>
     </ul>
   </div>
@@ -781,9 +842,13 @@ async function triggerRebalance() {{
 
 
 def render_factoring_html(*, state_dir: Path = DEFAULT_STATE_DIR) -> bytes:
-    """Render live `GET /factoring` 40%-60% Deterministic Receivables Factoring Clearing Portal."""
+    """Render live `GET /factoring` 40%-60% Deterministic Receivables Factoring Portal with 25+ live targets."""
     aave_apy, aave_src = _resolve_live_aave_apy_pct(state_dir)
     ledger = list_factoring_deals(state_dir=state_dir, limit=25)
+    pipeline = load_or_refresh_factoring_universe(state_dir=state_dir, force_refresh=False, allow_network=False)
+    targets = list(pipeline.get("targets") or [])
+    p_sum = pipeline.get("summary") or {}
+    p_src = pipeline.get("sources_breakdown") or {}
 
     options_html = "".join(
         f"<option value='{html_lib.escape(k)}'>{html_lib.escape(v['label'])}</option>"
@@ -799,6 +864,45 @@ def render_factoring_html(*, state_dir: Path = DEFAULT_STATE_DIR) -> bytes:
             f"<p class='mut'><strong>Required Proof:</strong> {html_lib.escape(v['required_evidence'])}</p>"
             "</div>"
         )
+
+    pipe_rows = ""
+    for idx, t in enumerate(targets[:35]):
+        src_key = str(t.get("source") or "")
+        src_lbl = (
+            "USAspending Federal"
+            if "usaspending" in src_key
+            else ("SEC EDGAR XBRL" if "sec_edgar" in src_key else "Engine 4 Escrow")
+        )
+        t_json = html_lib.escape(
+            json.dumps(
+                {
+                    "claim_type": t.get("claim_type"),
+                    "face_value_usd": t.get("face_value_usd"),
+                    "discount_pct": t.get("buyout_advance_pct"),
+                    "expected_settlement_days": t.get("expected_settlement_days"),
+                    "deterministic_win_prob": t.get("deterministic_win_prob"),
+                    "counterparty_name": t.get("counterparty_name"),
+                    "claim_reference": t.get("claim_reference"),
+                }
+            ),
+            quote=True,
+        )
+        pipe_rows += (
+            f"<tr data-src='{html_lib.escape(src_key)}'>"
+            f"<td><strong>{html_lib.escape(str(t.get('counterparty_name') or ''))[:48]}</strong><br>"
+            f"<code>{html_lib.escape(str(t.get('claim_reference') or ''))[:34]}</code></td>"
+            f"<td><span class='pill'>{html_lib.escape(src_lbl)}</span><br>"
+            f"<span class='mut'>{html_lib.escape(str(t.get('obligor_agency') or ''))[:36]}</span></td>"
+            f"<td>${float(t.get('face_value_usd') or 0):,.2f}<br>"
+            f"<span class='mut'>Buyout <strong>${float(t.get('buyout_cost_usd') or 0):,.2f}</strong> ({t.get('buyout_advance_pct')}%)</span></td>"
+            f"<td>{int(t.get('expected_settlement_days') or 0)}d<br><span class='mut'>{t.get('turns_per_year')}x/yr</span></td>"
+            f"<td><strong>{float(t.get('annualized_irr_pct') or 0):.1f}%</strong><br>"
+            f"<span class='mut'>Net +${float(t.get('expected_net_profit_usd') or 0):,.0f}</span></td>"
+            f"<td><button type='button' style='padding:6px 10px;font-size:12px' onclick='loadTarget({idx})' data-target='{t_json}' id='tbtn_{idx}'>Load Pricer</button></td>"
+            "</tr>"
+        )
+    if not pipe_rows:
+        pipe_rows = "<tr><td colspan='6' class='mut'>Live pipeline cache pending refresh. Call <code>POST /api/factoring/pipeline/refresh</code>.</td></tr>"
 
     deal_rows = ""
     for d in ledger["deals"]:
@@ -816,13 +920,34 @@ def render_factoring_html(*, state_dir: Path = DEFAULT_STATE_DIR) -> bytes:
             "</tr>"
         )
     if not deal_rows:
-        deal_rows = "<tr><td colspan='6' class='mut'>No factoring claims submitted yet. Price and submit a live receivable above.</td></tr>"
+        deal_rows = "<tr><td colspan='6' class='mut'>No factoring claims submitted yet. Load any live pipeline target above or price a custom claim below.</td></tr>"
 
     body = f"""
 <span class='tag'>Engine 1 · Deterministic 40%-60% Receivables Factoring Desk</span>
-<h1>Mispriced Statutory &amp; Agent Receivables Clearing Portal</h1>
-<p class='mut'>Instant exact-<code>Fraction</code> underwriting against the live Base Mainnet Aave V3 USDC hurdle
-(<strong>{_fmt_pct(aave_apy)}</strong> · source: <code>{html_lib.escape(aave_src)}</code>). Acquire deterministic cashflows at 40%-60% of face value and clear into SHA-256 hash-chained SQLite WAL settlement intake.</p>
+<h1>Mispriced Statutory, Federal &amp; Agent Receivables Clearing Portal</h1>
+<p class='mut'>Live real-world receivables universe pulled from <strong>USAspending.gov API v2</strong> (31 U.S.C. § 3901 Prompt-Pay),
+<strong>SEC EDGAR XBRL</strong> (19 U.S.C. § 1313 Duty Drawback &amp; Trade AR), and <strong>Engine 4 Hosted Agent Escrow</strong>,
+dynamically underwritten via exact <code>Fraction</code> math against the live Base Mainnet Aave V3 USDC hurdle
+(<strong>{_fmt_pct(aave_apy)}</strong> · source: <code>{html_lib.escape(aave_src)}</code>).</p>
+
+<div class='grid'>
+  <div class='card'><div class='mut'>Live Priced Targets</div><div class='kpi'>{len(targets)}</div><div class='mut'>USA {p_src.get('usaspending_federal_prompt_pay',0)} · SEC {p_src.get('sec_edgar_xbrl_receivables',0)} · E4 {p_src.get('engine4_hosted_agent_receivables',0)}</div></div>
+  <div class='card'><div class='mut'>Addressable Face Value</div><div class='kpi'>{_fmt_usd(p_sum.get('total_face_value_usd'))}</div><div class='mut'>Dynamic 40%-60% Buyout Pool</div></div>
+  <div class='card'><div class='mut'>Capital-Weighted IRR</div><div class='kpi'>{html_lib.escape(str(p_sum.get('capital_weighted_annualized_irr_pct') or 'N/A'))}%</div><div class='mut'>Approved Term Sheets: {p_sum.get('approved_term_sheet_count',0)}</div></div>
+  <div class='card'><div class='mut'>Submitted Clearing Deals</div><div class='kpi'>{ledger['deals_count']}</div><div class='mut'>SHA-256 Chain Valid: <code>{str(ledger['chain_valid']).lower()}</code></div></div>
+</div>
+
+<h2>Live Statutory &amp; Corporate Receivables Pipeline ({len(targets)} Real Targets · <code>GET /api/factoring/pipeline</code>)</h2>
+<div class='row'>
+  <button type='button' class='sec' onclick="filterPipe('all')">All ({len(targets)})</button>
+  <button type='button' class='sec' onclick="filterPipe('usaspending_federal_prompt_pay')">USAspending Federal ({p_src.get('usaspending_federal_prompt_pay',0)})</button>
+  <button type='button' class='sec' onclick="filterPipe('sec_edgar_xbrl_receivables')">SEC EDGAR 19 USC 1313 ({p_src.get('sec_edgar_xbrl_receivables',0)})</button>
+  <button type='button' class='sec' onclick="filterPipe('engine4_hosted_agent_receivables')">Engine 4 Escrow ({p_src.get('engine4_hosted_agent_receivables',0)})</button>
+</div>
+<table>
+  <thead><tr><th>Counterparty / Ref</th><th>Source / Obligor</th><th>Face -&gt; Dynamic Buyout</th><th>Tenor</th><th>Annual IRR</th><th>Action</th></tr></thead>
+  <tbody id='pipeBody'>{pipe_rows}</tbody>
+</table>
 
 <div class='grid'>{class_cards}</div>
 
@@ -834,29 +959,29 @@ def render_factoring_html(*, state_dir: Path = DEFAULT_STATE_DIR) -> bytes:
     <select id='claimType' onchange='syncDefaults()'>{options_html}</select>
     <label for='faceUsd'>Face Value (USD)</label>
     <input id='faceUsd' type='number' min='100' step='100' value='120000'>
-    <label for='discPct'>Buyout Advance % (40% - 60%): <strong id='discVal'>55%</strong></label>
-    <input id='discPct' type='range' min='40' max='60' value='55' oninput="document.getElementById('discVal').textContent=this.value+'%'">
+    <label for='discPct'>Buyout Advance % (40% - 60%): <strong id='discVal'>54%</strong></label>
+    <input id='discPct' type='range' min='40' max='60' step='0.25' value='54' oninput="document.getElementById('discVal').textContent=this.value+'%'">
     <label for='settleDays'>Expected Settlement Window (Days)</label>
-    <input id='settleDays' type='number' min='7' max='365' value='60'>
+    <input id='settleDays' type='number' min='7' max='365' value='45'>
     <label for='winProb'>Deterministic Collection Probability (0.01 - 1.00)</label>
-    <input id='winProb' type='number' min='0.01' max='1.00' step='0.01' value='0.95'>
+    <input id='winProb' type='number' min='0.01' max='1.00' step='0.01' value='0.96'>
     <div class='row'>
       <button type='button' onclick='runQuote()'>Compute Exact Term Sheet</button>
     </div>
-    <div id='quoteBox' class='out mut'>Click "Compute Exact Term Sheet" to price via <code>POST /api/factoring/price</code>.</div>
+    <div id='quoteBox' class='out mut'>Click "Load Pricer" on any live pipeline target or "Compute Exact Term Sheet" via <code>POST /api/factoring/price</code>.</div>
   </div>
 
   <div class='card'>
     <span class='tag'>Step 2 · Submit to Clearing Ledger</span>
     <h3>Lock Term Sheet &amp; Intake Verification</h3>
     <label for='cpName'>Claimant / Originator Legal Name</label>
-    <input id='cpName' type='text' placeholder='e.g. Pacific Rim Importers LLC or Autonomous Agent ID'>
+    <input id='cpName' type='text' placeholder='e.g. Federal Contractor LLC or Autonomous Agent ID'>
     <label for='cpContact'>Settlement Contact (Email or Base 0x Wallet)</label>
     <input id='cpContact' type='text' placeholder='treasury@example.com or 0x...'>
-    <label for='claimRef'>Statutory Docket / Entry / Agent Reference</label>
-    <input id='claimRef' type='text' placeholder='CBP-7551-2026-88412 / CMS-IDR-99104 / agent-slug'>
+    <label for='claimRef'>Statutory Docket / Award ID / CIK / Agent Reference</label>
+    <input id='claimRef' type='text' placeholder='USAspending Award ID / CBP-7551 / CMS-IDR / agent-slug'>
     <label for='dealNotes'>Verification &amp; Assignment Notes</label>
-    <textarea id='dealNotes' rows='3' placeholder='Link to ACE entry, CMS IDR written award, or Creem/Base escrow audit...'></textarea>
+    <textarea id='dealNotes' rows='3' placeholder='Link to USAspending award, ACE entry, CMS IDR award, or Creem/Base escrow audit...'></textarea>
     <div class='row'>
       <button type='button' class='sec' onclick='submitDeal()'>Submit Claim to Clearing Intake</button>
     </div>
@@ -872,6 +997,26 @@ def render_factoring_html(*, state_dir: Path = DEFAULT_STATE_DIR) -> bytes:
 
 <script>
 const DEFAULTS = {json.dumps({k: {"d": v["default_discount_pct"], "t": v["default_settlement_days"], "p": v["default_win_prob"]} for k, v in RECEIVABLE_ASSET_CLASSES.items()})};
+function filterPipe(src) {{
+  document.querySelectorAll('#pipeBody tr[data-src]').forEach(tr => {{
+    tr.style.display = (src === 'all' || tr.getAttribute('data-src') === src) ? '' : 'none';
+  }});
+}}
+function loadTarget(idx) {{
+  const btn = document.getElementById('tbtn_' + idx);
+  if (!btn) return;
+  const t = JSON.parse(btn.getAttribute('data-target'));
+  document.getElementById('claimType').value = t.claim_type;
+  document.getElementById('faceUsd').value = t.face_value_usd;
+  document.getElementById('discPct').value = t.discount_pct;
+  document.getElementById('discVal').textContent = t.discount_pct + '%';
+  document.getElementById('settleDays').value = t.expected_settlement_days;
+  document.getElementById('winProb').value = t.deterministic_win_prob;
+  document.getElementById('cpName').value = t.counterparty_name || '';
+  document.getElementById('claimRef').value = t.claim_reference || '';
+  runQuote();
+  document.getElementById('quoteBox').scrollIntoView({{behavior:'smooth', block:'center'}});
+}}
 function syncDefaults() {{
   const k = document.getElementById('claimType').value;
   const d = DEFAULTS[k];
@@ -978,7 +1123,10 @@ def handle_governor_request(
         "/factoring",
         "/api/governor/status",
         "/api/governor/live",
+        "/api/governor/bounties",
         "/api/governor/rebalance",
+        "/api/factoring/pipeline",
+        "/api/factoring/pipeline/refresh",
         "/api/factoring/price",
         "/api/factoring/submit",
         "/api/factoring/deals",
@@ -997,6 +1145,13 @@ def handle_governor_request(
             return _html_resp(200, render_factoring_html(state_dir=sdir))
         if clean_path in ("/api/governor/status", "/api/governor/live"):
             return _json_resp(200, build_governor_status_payload(state_dir=sdir))
+        if clean_path == "/api/governor/bounties":
+            return _json_resp(200, get_l0_bounty_strikes_payload(state_dir=sdir))
+        if clean_path == "/api/factoring/pipeline":
+            return _json_resp(
+                200,
+                load_or_refresh_factoring_universe(state_dir=sdir, force_refresh=False, allow_network=False),
+            )
         if clean_path == "/api/factoring/deals":
             return _json_resp(200, list_factoring_deals(state_dir=sdir))
         if clean_path == "/api/opm/vault":
@@ -1008,6 +1163,18 @@ def handle_governor_request(
             data = _parse_json_body(body)
         except Exception as exc:
             return _json_resp(400, {"ok": False, "error": f"invalid_json:{exc}"})
+
+        if clean_path == "/api/factoring/pipeline/refresh":
+            try:
+                allow_net = bool(data.get("query_network", True))
+                res = load_or_refresh_factoring_universe(
+                    state_dir=sdir,
+                    force_refresh=True,
+                    allow_network=allow_net,
+                )
+                return _json_resp(200, res)
+            except Exception as exc:
+                return _json_resp(500, {"ok": False, "error": str(exc)})
 
         if clean_path == "/api/factoring/price":
             try:
@@ -1022,7 +1189,7 @@ def handle_governor_request(
                 quote = price_deterministic_receivable(
                     claim_type=ctype,
                     face_value_usd=data.get("face_value_usd", 0),
-                    discount_pct=int(data.get("discount_pct", spec.get("default_discount_pct", 50))),
+                    discount_pct=data.get("discount_pct", spec.get("default_discount_pct", 50)),
                     expected_settlement_days=int(
                         data.get("expected_settlement_days", spec.get("default_settlement_days", 45))
                     ),
@@ -1045,11 +1212,13 @@ def handle_governor_request(
         if clean_path == "/api/governor/rebalance":
             try:
                 query_net = bool(data.get("query_network", False))
+                arm_sub = bool(data.get("arm_omega_submit", False))
                 out = run_live_governor_cycle(
-                    state_dir=sdir,
+                    sdir,
+                    arm_omega_submit=arm_sub,
                     query_network=query_net,
                     probe_cp=False,
-                    allow_meta_sync=False,
+                    allow_meta_sync=arm_sub,
                 )
                 return _json_resp(200, out)
             except Exception as exc:

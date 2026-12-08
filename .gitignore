@@ -6,6 +6,7 @@ state/*.sqlite3
 state/*.sqlite3-wal
 state/*.sqlite3-shm
 state/*.log
+state/engine1_governor_live.json
 engines/*/state/*.sqlite3
 engines/*/state/*.sqlite3-wal
 engines/*/state/*.sqlite3-shm

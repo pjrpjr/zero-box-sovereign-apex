@@ -42,7 +42,12 @@ from live_exec_signers import (  # noqa: E402
     stage_live_order_from_anomaly,
     verify_flash_arb_contract,
 )
+from base_mainnet_flash_hunter import (  # noqa: E402
+    DEFAULT_FLASH_STATE_PATH,
+    run_base_mainnet_flash_hunt,
+)
 
+DEFAULT_10K_STATE_PATH = REPO_ROOT / "state" / "precog_10k_z3.json"
 DEFAULT_VERIFIED_STATE_PATH = REPO_ROOT / "state" / "precog_z3_verified.json"
 DEFAULT_DETONATION_OUT_DIR = REPO_ROOT / "state" / "detonations"
 
@@ -290,10 +295,55 @@ def build_locked_detonation_bundle(
 # Interactive `/precog` Proof Explorer HTML Renderer & HTTP Router
 # ---------------------------------------------------------------------------
 
+def _resolve_verified_state_path(
+    *,
+    state_dir: Optional[Path] = None,
+    state_path: Optional[Path] = None,
+) -> Path:
+    if state_path is not None:
+        return Path(state_path)
+    base_dir = Path(state_dir) if state_dir is not None else (REPO_ROOT / "state")
+    full_10k = base_dir / "precog_10k_z3.json"
+    if full_10k.is_file():
+        return full_10k
+    return base_dir / "precog_z3_verified.json"
+
+
+def _load_flash_live_state(
+    flash_path: Path = DEFAULT_FLASH_STATE_PATH,
+    *,
+    refresh: bool = False,
+) -> Dict[str, Any]:
+    if refresh:
+        try:
+            return run_base_mainnet_flash_hunt(out_path=flash_path)
+        except Exception as exc:
+            if flash_path.is_file():
+                cached = json.loads(flash_path.read_text(encoding="utf-8"))
+                cached["refresh_warning"] = str(exc)[:200]
+                return cached
+            return {"ok": False, "error": f"flash_live_refresh_failed:{exc}"}
+    if not flash_path.is_file():
+        return {
+            "schema_version": "engine2-base-flash-hunter/3.0",
+            "ok": False,
+            "status": "awaiting_first_base_rpc_scan",
+            "summary": {},
+            "aave_v3_liquidations": {"executable_hf_lt_1": [], "at_risk_hf_lt_115": [], "watchlist_hf_lt_125": []},
+            "dex_pools": [],
+            "dex_flash_arb_routes": [],
+            "positive_ev_calldata_bundles": [],
+        }
+    try:
+        return json.loads(flash_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return {"ok": False, "error": f"flash_state_read_failed:{exc}"}
+
+
 def _load_verified_state(state_path: Path = DEFAULT_VERIFIED_STATE_PATH) -> Dict[str, Any]:
     if not state_path.is_file():
         return {
-            "schema_version": "engine2-z3-precog/2.0",
+            "schema_version": "engine2-10k-z3-precog/3.0",
             "generated_at_utc": "",
             "status": "awaiting_first_bulk_scan",
             "summary": {},
@@ -301,7 +351,10 @@ def _load_verified_state(state_path: Path = DEFAULT_VERIFIED_STATE_PATH) -> Dict
             "clean_controls_sample": [],
             "ptab_proceedings": {"proceedings": []},
             "clinical_trials_fda": {"trials": [], "recalls": []},
+            "defillama_oracles": {"top_oracles": [], "stablecoin_depegs": []},
+            "polymarket_kalshi_arbitrage": {"cross_venue_spreads": [], "kalshi_wide_orderbook_spreads": []},
             "polymarket_polytope": {"dislocations": []},
+            "global_shipping_freight": {"series": [], "freight_cliffs": []},
             "hyperliquid_dislocations": {"extremes": []},
         }
     try:
@@ -334,16 +387,29 @@ def render_precog_explorer_html(
     state_doc: Mapping[str, Any],
     *,
     contract_info: Optional[Mapping[str, Any]] = None,
+    flash_doc: Optional[Mapping[str, Any]] = None,
 ) -> str:
-    """Render live interactive `/precog` Z3 Pre-Cognition Proof Explorer HTML."""
+    """Render live interactive `/precog` 10,000+ Z3 Pre-Cognition & Base Mainnet Flash Hunter HTML."""
     summary = state_doc.get("summary") or {}
     solver_env = state_doc.get("solver_environment") or {}
     anomalies = state_doc.get("verified_anomalies") or []
     ptab_rows = (state_doc.get("ptab_proceedings") or {}).get("proceedings") or []
     hl_rows = (state_doc.get("hyperliquid_dislocations") or {}).get("extremes") or []
     poly_rows = (state_doc.get("polymarket_polytope") or {}).get("dislocations") or []
+    pk_doc = state_doc.get("polymarket_kalshi_arbitrage") or {}
+    pk_pairs = pk_doc.get("cross_venue_spreads") or []
+    kalshi_wide = pk_doc.get("kalshi_wide_orderbook_spreads") or []
+    oracles_rows = (state_doc.get("defillama_oracles") or {}).get("top_oracles") or []
+    freight_rows = (state_doc.get("global_shipping_freight") or {}).get("series") or []
     bio_trials = (state_doc.get("clinical_trials_fda") or {}).get("trials") or []
     contract = contract_info or verify_flash_arb_contract()
+    flash = flash_doc or {}
+    flash_sum = flash.get("summary") or {}
+    flash_net = flash.get("network_telemetry") or {}
+    at_risk_borrowers = ((flash.get("aave_v3_liquidations") or {}).get("executable_hf_lt_1") or []) + (
+        (flash.get("aave_v3_liquidations") or {}).get("at_risk_hf_lt_115") or []
+    )
+    dex_routes = flash.get("dex_flash_arb_routes") or []
 
     def _fmt_usd(val: Any) -> str:
         if val is None:
@@ -359,11 +425,13 @@ def render_precog_explorer_html(
             return "—"
 
     rows_html: List[str] = []
-    for row in anomalies[:20]:
+    for row in anomalies[:30]:
         tkr = html_lib.escape(str(row.get("target_id") or ""))
         name = html_lib.escape(str(row.get("entity_name") or "")[:36])
         cik_str = f"{int(row.get('cik') or 0):010d}"
         score = row.get("dislocation_score")
+        sigma = row.get("max_population_sigma")
+        sigma_txt = f" · {sigma:.1f}σ" if isinstance(sigma, (int, float)) else ""
         flags = " ".join(
             f"<span class='tag'>{html_lib.escape(str(f))}</span>" for f in (row.get("anomalies") or [])[:4]
         )
@@ -380,7 +448,7 @@ def render_precog_explorer_html(
         rows_html.append(
             f"<tr data-target='{tkr}'>"
             f"<td><strong>{tkr}</strong><div class='sub'>{name} · CIK {cik_str}</div></td>"
-            f"<td class='num'>{score if score is not None else '—'}</td>"
+            f"<td class='num'>{score if score is not None else '—'}<div class='sub'>{sigma_txt or 'Z3 UNSAT'}</div></td>"
             f"<td class='num'>{eq_txt}<div class='sub'>D/E: {dte}</div></td>"
             f"<td class='num'>{f4_txt}</td>"
             f"<td>{flags}</td>"
@@ -389,6 +457,26 @@ def render_precog_explorer_html(
             f"<button class='btn-sm' onclick=\"inspectProof('{tkr}')\">SMT-LIB2</button></td>"
             "</tr>"
         )
+
+    flash_borrower_rows = "".join(
+        f"<tr><td class='num'><code>{html_lib.escape(str(b.get('borrower') or '')[:12])}…{html_lib.escape(str(b.get('borrower') or '')[-6:])}</code></td>"
+        f"<td class='num' style='color:{'#FB7185' if (b.get('health_factor') or 9) < 1.05 else '#F59E0B'}'>{b.get('health_factor'):.4f}</td>"
+        f"<td class='num'>{_fmt_usd(b.get('collateral_usd'))}</td>"
+        f"<td class='num'>{_fmt_usd(b.get('debt_usd'))}</td>"
+        f"<td class='num'>{_fmt_usd(b.get('max_liquidation_close_debt_usd'))}</td>"
+        f"<td>{'<span class=\"ok-pill\">EXECUTABLE &lt;1.0</span>' if b.get('executable_now') else '<span class=\"gate-pill\">AT RISK &lt;1.15</span>'}</td></tr>"
+        for b in at_risk_borrowers[:10]
+    ) or "<tr><td colspan='6' class='sub'>No Aave V3 borrowers below 1.15 HF in current snapshot.</td></tr>"
+
+    flash_dex_rows = "".join(
+        f"<tr><td>{html_lib.escape(str(r.get('buy_venue') or ''))} → {html_lib.escape(str(r.get('sell_venue') or ''))}</td>"
+        f"<td class='num'>${r.get('buy_price_usdc_per_weth')} → ${r.get('sell_price_usdc_per_weth')}</td>"
+        f"<td class='num'>{r.get('gross_spread_bps')} bps</td>"
+        f"<td class='num'>{r.get('total_fee_bps')} bps</td>"
+        f"<td class='num' style='color:{'#34D399' if (r.get('net_spread_bps') or 0) > 0 else '#8B9AB5'}'>{r.get('net_spread_bps')} bps</td>"
+        f"<td>{'<span class=\"ok-pill\">CALLDATA READY</span>' if r.get('zero_box_calldata') else '<span class=\"dim-pill\">NEG NET</span>'}</td></tr>"
+        for r in dex_routes[:8]
+    ) or "<tr><td colspan='6' class='sub'>Run base_mainnet_flash_hunter.py to populate live Base Mainnet DEX spreads.</td></tr>"
 
     ptab_html = "".join(
         f"<li><strong>{html_lib.escape(str(p.get('target_id') or ''))}</strong> "
@@ -413,24 +501,47 @@ def render_precog_explorer_html(
         for b in bio_trials[:6]
     )
 
+    oracles_html = "".join(
+        f"<li><strong>{html_lib.escape(str(o.get('oracle') or ''))}</strong> · "
+        f"TVS <code>{_fmt_usd(o.get('tvs_usd'))}</code> across {o.get('protocols_count')} live protocols</li>"
+        for o in oracles_rows[:6]
+    ) or "<li class='sub'>DefiLlama oracle feed awaiting snapshot refresh.</li>"
+
+    freight_html = "".join(
+        f"<li><strong>{html_lib.escape(str(f.get('series_id') or ''))}</strong> ({html_lib.escape(str(f.get('label') or ''))}) · "
+        f"Latest <code>{f.get('latest_value')}</code> ({html_lib.escape(str(f.get('latest_date') or ''))}) · "
+        f"YoY=<code>{f.get('yoy_pct')}%</code> · Z=<code>{f.get('trailing_36m_zscore')}</code></li>"
+        for f in freight_rows if f.get("ok")
+    ) or "<li class='sub'>Official FRED/BTS freight indicators awaiting snapshot refresh.</li>"
+
     poly_html = "".join(
-        f"<li><strong>{html_lib.escape(str(p.get('target_id') or '')[:42])}</strong> · "
+        f"<li><strong>{html_lib.escape(str(p.get('polymarket_slug') or '')[:32])}</strong> vs <strong>{html_lib.escape(str(p.get('kalshi_ticker') or ''))}</strong> · "
+        f"Spread=<code>{p.get('cross_venue_spread_bps')} bps</code> ({html_lib.escape(str(p.get('direction') or ''))})</li>"
+        for p in pk_pairs[:4]
+    ) + "".join(
+        f"<li><strong>[Kalshi] {html_lib.escape(str(k.get('ticker') or ''))}</strong> · "
+        f"Bid/Ask=<code>{k.get('yes_bid')}/{k.get('yes_ask')}</code> · Spread=<code>{k.get('spread_bps')} bps</code></li>"
+        for k in kalshi_wide[:4]
+    ) + "".join(
+        f"<li><strong>[Polymarket] {html_lib.escape(str(p.get('target_id') or '')[:42])}</strong> · "
         f"Sum=<code>{p.get('prob_sum')}</code> · Edge=<code>{p.get('edge_bps')} bps</code> · "
         f"Liq={_fmt_usd(p.get('liquidity_usd'))}</li>"
-        for p in poly_rows[:6]
-    ) or "<li class='sub'>No Polymarket simplex arbitrage above 80 bps in current live snapshot.</li>"
+        for p in poly_rows[:4]
+    ) or "<li class='sub'>No Polymarket/Kalshi spread anomaly above threshold in current live snapshot.</li>"
 
     z3_ver = html_lib.escape(str(solver_env.get("z3_version") or "z3"))
     gen_at = html_lib.escape(str(state_doc.get("generated_at_utc") or "pending"))
     sol_sha = html_lib.escape(str(contract.get("source_sha256") or "")[:16])
     sol_bytes = contract.get("bytecode_bytes") or "verified"
+    audited_ciks = int(summary.get("sec_ciks_verified") or 0)
+    total_unsat = int(summary.get("total_z3_unsat_issuers") or summary.get("z3_anomalous_issuers_count") or 0)
 
     return f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Engine 2 · Global Causal Pre-Cognition Cannon (Z3 SMT Proof Explorer)</title>
+  <title>Engine 2 · Global Causal Pre-Cognition Cannon (10,000+ Z3 SMT &amp; Base Flash Hunter)</title>
   <style>
     :root {{ --bg:#090D16; --panel:#111827; --border:#1F2A3F; --text:#E5ECF4; --muted:#8B9AB5; --accent:#38BDF8; --ok:#34D399; --warn:#F59E0B; --danger:#FB7185; }}
     * {{ box-sizing:border-box }}
@@ -439,12 +550,12 @@ def render_precog_explorer_html(
     h1 {{ margin:0; font-size:20px; letter-spacing:-0.02em }}
     .sub {{ color:var(--muted); font-size:12px }}
     main {{ max-width:1280px; margin:0 auto; padding:24px 28px 60px }}
-    .kpi-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:12px; margin-bottom:24px }}
+    .kpi-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:12px; margin-bottom:24px }}
     .kpi {{ background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px 16px }}
     .kpi .val {{ font-size:24px; font-weight:700; color:var(--accent) }}
     .kpi .lbl {{ font-size:12px; color:var(--muted); margin-top:2px }}
     .panel {{ background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin-bottom:20px }}
-    .panel h2 {{ margin:0 0 12px; font-size:16px; display:flex; justify-content:space-between; align-items:center }}
+    .panel h2 {{ margin:0 0 12px; font-size:16px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap }}
     table {{ width:100%; border-collapse:collapse; font-size:13px }}
     th,td {{ text-align:left; padding:10px 8px; border-bottom:1px solid var(--border); vertical-align:top }}
     th {{ color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.05em }}
@@ -468,7 +579,7 @@ def render_precog_explorer_html(
   <header>
     <div>
       <h1>Engine 2 · Global Causal Pre-Cognition Cannon</h1>
-      <div class="sub">Real Symbolic Z3 SMT ({z3_ver}) · 50+ SEC EDGAR CIKs × Form 4 XML × USPTO PTAB × ClinicalTrials v2 × OpenFDA × Polymarket × Hyperliquid · Updated {gen_at}</div>
+      <div class="sub">Full-Universe Symbolic Z3 SMT ({z3_ver}) · {audited_ciks:,} SEC Issuers × Form 4 × PTAB × ClinicalTrials × OpenFDA × DefiLlama Oracles × Polymarket/Kalshi × Freight Cliffs × Base Mainnet Flash Hunter · Updated {gen_at}</div>
     </div>
     <div>
       <span class="ok-pill">ZeroBoxFlashArb.sol ({sol_bytes}B · {sol_sha})</span>
@@ -477,18 +588,18 @@ def render_precog_explorer_html(
   </header>
   <main>
     <section class="kpi-grid">
-      <div class="kpi"><div class="val">{summary.get("sec_universe_tickers_indexed", 0):,}</div><div class="lbl">SEC Universe Indexed</div></div>
-      <div class="kpi"><div class="val">{summary.get("sec_ciks_verified", 0)}</div><div class="lbl">Live SEC CIKs Z3-Audited</div></div>
-      <div class="kpi"><div class="val">{summary.get("z3_anomalous_issuers_count", 0)}</div><div class="lbl">Z3 UNSAT Anomalies</div></div>
+      <div class="kpi"><div class="val">{audited_ciks:,}</div><div class="lbl">SEC Issuers Z3-Audited</div></div>
+      <div class="kpi"><div class="val">{total_unsat:,}</div><div class="lbl">Z3 UNSAT Issuers</div></div>
       <div class="kpi"><div class="val">{summary.get("form4_issuers_cross_checked", 0)}</div><div class="lbl">Form 4 XML Cross-Checks</div></div>
-      <div class="kpi"><div class="val">{summary.get("ptab_disclosures_count", 0)}</div><div class="lbl">Live PTAB / IPR Filings</div></div>
       <div class="kpi"><div class="val">{summary.get("rfc3161_tsa_verified_count", 0)}</div><div class="lbl">RFC-3161 TSA Proofs</div></div>
-      <div class="kpi"><div class="val">{summary.get("hyperliquid_extreme_funding_count", 0)}</div><div class="lbl">Hyperliquid Extreme Funding</div></div>
+      <div class="kpi"><div class="val">{flash_sum.get("unique_borrowers_audited", 0)}</div><div class="lbl">Base Aave V3 Borrowers</div></div>
+      <div class="kpi"><div class="val">{flash_sum.get("at_risk_borrowers_hf_lt_115_count", 0)}</div><div class="lbl">Aave Borrowers HF &lt; 1.15</div></div>
+      <div class="kpi"><div class="val">{flash_sum.get("best_dex_net_spread_bps", "—")}</div><div class="lbl">Best Base DEX Net bps</div></div>
     </section>
 
     <section class="panel">
       <h2>
-        <span>Z3 SMT Verified SEC EDGAR Anomalies (Primary-Source Mathematical Falsification)</span>
+        <span>Top Z3 SMT Verified SEC EDGAR Anomalies (Full-Universe Mathematical Falsification)</span>
         <a class="btn-sm" href="/api/precog/z3" target="_blank">Raw JSON API</a>
       </h2>
       <div class="controls">
@@ -498,14 +609,38 @@ def render_precog_explorer_html(
       <div style="overflow-x:auto">
         <table id="anomTable">
           <thead>
-            <tr><th>Issuer / CIK</th><th>Dislocation</th><th>Equity / D:E</th><th>Form 4 Sales</th><th>Z3 UNSAT Axioms &amp; Cross-Signals</th><th>Timestamp</th><th>Proof</th></tr>
+            <tr><th>Issuer / CIK</th><th>Score / Sigma</th><th>Equity / D:E</th><th>Form 4 Sales</th><th>Z3 UNSAT Axioms &amp; Cross-Signals</th><th>Timestamp</th><th>Proof</th></tr>
           </thead>
           <tbody>
-            {"".join(rows_html) if rows_html else "<tr><td colspan='7' class='sub'>No verified anomalies loaded yet. Run z3_bulk_precog.py.</td></tr>"}
+            {"".join(rows_html) if rows_html else "<tr><td colspan='7' class='sub'>No verified anomalies loaded yet. Run bulk_10k_sec_z3.py.</td></tr>"}
           </tbody>
         </table>
       </div>
       <pre id="proofBox"></pre>
+    </section>
+
+    <section class="panel">
+      <h2>
+        <span>Live Base Mainnet Zero-Capital Flash-Loan Liquidation &amp; DEX Arb Hunter (Block #{flash_net.get("head_block", "—")})</span>
+        <a class="btn-sm" href="/api/precog/flash-live" target="_blank">Live Flash JSON API</a>
+      </h2>
+      <div class="sub" style="margin-bottom:12px">
+        Aave V3 Pool <code>0xA238Dd80...1c5</code> · Flash Premium <code>{flash_net.get("aave_v3_flash_premium_bps", 5)} bps</code> · Base L2 Gas <code>{flash_net.get("gas_price_gwei", "—")} gwei</code> · Audited Debt <code>{_fmt_usd(flash_sum.get("total_audited_debt_usd"))}</code> · ZeroBoxFlashArb Selector <code>0xe56bc61b</code>
+      </div>
+      <div class="two-col">
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Base Aave V3 Borrower</th><th>Health Factor</th><th>Collateral</th><th>Debt</th><th>Max Close</th><th>Status</th></tr></thead>
+            <tbody>{flash_borrower_rows}</tbody>
+          </table>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Base Mainnet DEX Route</th><th>Buy → Sell Price</th><th>Gross</th><th>Fees</th><th>Net</th><th>Calldata</th></tr></thead>
+            <tbody>{flash_dex_rows}</tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <section class="panel">
@@ -520,6 +655,14 @@ def render_precog_explorer_html(
 
     <div class="two-col">
       <section class="panel">
+        <h2>Live DefiLlama Oracles TVS</h2>
+        <ul class="feed">{oracles_html}</ul>
+      </section>
+      <section class="panel">
+        <h2>Official US Global Shipping &amp; Freight Cliffs (FRED / BTS)</h2>
+        <ul class="feed">{freight_html}</ul>
+      </section>
+      <section class="panel">
         <h2>Live USPTO PTAB / SEC EFTS IPR Proceedings</h2>
         <ul class="feed">{ptab_html}</ul>
       </section>
@@ -532,7 +675,7 @@ def render_precog_explorer_html(
         <ul class="feed">{bio_html}</ul>
       </section>
       <section class="panel">
-        <h2>Polymarket Polytope Simplex Dislocations</h2>
+        <h2>Polymarket × Kalshi Cross-Venue &amp; Simplex Spreads</h2>
         <ul class="feed">{poly_html}</ul>
       </section>
     </div>
@@ -562,6 +705,8 @@ def render_precog_explorer_html(
         target_id: row.target_id,
         cik: row.cik,
         solver_backend: row.solver_backend,
+        max_population_sigma: row.max_population_sigma,
+        population_zscores: row.population_zscores,
         commitment_sha256: row.commitment_sha256,
         source_sha256: row.source_sha256,
         tsa_receipt: row.tsa_receipt,
@@ -611,14 +756,16 @@ def handle_precog_request(
     *,
     state_dir: Optional[Path] = None,
     state_path: Optional[Path] = None,
+    flash_state_path: Optional[Path] = None,
     out_dir: Optional[Path] = None,
 ) -> Optional[Tuple[int, str, bytes]]:
     """Engine 2 HTTP router returning `(status_code, content_type, body_bytes)` or `None` if unmatched."""
     _ = headers  # preserved for unified router signature
-    eff_state_path = (
-        Path(state_path)
-        if state_path is not None
-        else ((Path(state_dir) / "precog_z3_verified.json") if state_dir is not None else DEFAULT_VERIFIED_STATE_PATH)
+    eff_state_path = _resolve_verified_state_path(state_dir=state_dir, state_path=state_path)
+    eff_flash_path = (
+        Path(flash_state_path)
+        if flash_state_path is not None
+        else ((Path(state_dir) / "precog_flash_live.json") if state_dir is not None else DEFAULT_FLASH_STATE_PATH)
     )
     eff_out_dir = (
         Path(out_dir)
@@ -634,8 +781,15 @@ def handle_precog_request(
 
     if verb == "GET" and clean_path == "/precog":
         doc = _load_verified_state(eff_state_path)
-        html_str = render_precog_explorer_html(doc)
+        flash_doc = _load_flash_live_state(eff_flash_path, refresh=False)
+        html_str = render_precog_explorer_html(doc, flash_doc=flash_doc)
         return 200, "text/html; charset=utf-8", html_str.encode("utf-8")
+
+    if verb == "GET" and clean_path == "/api/precog/flash-live":
+        qs = parse_qs(parsed.query)
+        refresh_flag = (qs.get("refresh") or ["0"])[0].strip().lower() in ("1", "true", "yes")
+        flash_doc = _load_flash_live_state(eff_flash_path, refresh=refresh_flag)
+        return 200, "application/json; charset=utf-8", json.dumps(flash_doc, ensure_ascii=False).encode("utf-8")
 
     if verb == "GET" and clean_path == "/api/precog/z3":
         doc = _load_verified_state(eff_state_path)

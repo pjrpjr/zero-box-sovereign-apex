@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Engine 3 HTTP Router (`species_router.py`) — Mounts all 6 Live Interactive Pure C-End Apps & APIs.
+"""Engine 3 HTTP Router (`species_router.py`) — Mounts all 6 Live Interactive Pure C-End Apps, Real AI APIs, Creatives & Telegram Mini App.
 
-Router signature & return contract (matches `@integrator-verifier` Phase-1 contract):
+Router signature & return contract:
     `handle_species_request(method, path, body=None, headers=None, *, state_dir=None, live_bundle=None)`
     -> `Optional[Tuple[int, str, bytes | str | dict]]`
        Returns `(status_code, content_type, body)` for matched routes, or `None` if unmatched.
@@ -9,18 +9,30 @@ Router signature & return contract (matches `@integrator-verifier` Phase-1 contr
 Mounted Routes (STRICT 0% B2B):
   - `GET  /app` | `/app/`                         -> Live directory of all 6 C-end interactive apps
   - `GET  /app/sitemap.xml` | `/sitemap-species.xml` -> 307-URL 50-language XML sitemap
+  - `GET  /app/tg-miniapp`                        -> Telegram WebApp SDK Mini App (Whale Alerts + 6 Apps)
+  - `GET  /app/creatives`                         -> Live gallery of 9:16 AI Ad Posters & 15s TikTok scripts
+  - `GET  /app/creatives/<file>`                  -> Static PNG/JSON AI creative assets
   - `GET  /app/<slug>` | `/app/<slug>/`           -> Live interactive pure C-end web/mobile app
   - `GET  /app/<slug>/<lang>`                     -> Localized SEO/GEO landing (all 50 global languages)
+  - `POST /telegram/webhook`                      -> Live Telegram Bot API Update handler
   - `GET  /api/species/catalog`                   -> 6-species catalog (0% B2B verified)
+  - `GET  /api/species/capabilities`              -> Safe AI/Email/Telegram capability readiness booleans
+  - `GET  /api/species/creatives`                 -> Real AI creative pack manifest JSON
+  - `GET  /api/species/telegram/status`           -> Telegram Bot binding status & 1-step BotFather guide
   - `GET  /api/species/hooks`                     -> Live viral hooks decompiler bundle
   - `GET  /api/species/live-data/<slug>`          -> Live market/whale/odds/yield JSON for app hydration
   - `GET  /api/species/roas`                      -> Live ROAS + 48h kill-switch + Gate G-41 triggers
+  - `GET  /api/species/roas/darwinian-cull`       -> 48h Darwinian ROAS cull audit report
   - `GET  /api/species/order-status?order_id=...` -> Checkout settlement status + paid unlock token
   - `POST /api/species/checkout`                  -> Live Creem checkout session ($9/$19/$49) + Base USDC info
   - `POST /api/species/verify-unlock`             -> Live Base Mainnet USDC tx receipt verification & unlock
   - `POST /api/species/webhook/creem`             -> Creem HMAC-SHA256 webhook -> ROAS + Gate G-41 trigger
   - `POST /api/species/click`                     -> Affiliate / CTA click attribution into SQLite WAL
+  - `POST /api/species/event`                     -> Attribution event (`click` / `ad_spend` / `verified_revenue`)
+  - `POST /api/species/ai-glow/remix`             -> REAL server-side Generative AI photo style transform
   - `POST /api/species/sub-bleed/letters`         -> Paid statutory FTC/CFPB/CA-ARL/EU refund demand letters
+  - `POST /api/species/sub-bleed/send-letter`     -> Paid LIVE AgentMail dispatch + formal PDF/EML generator
+  - `POST /api/species/twist-drama/generate-ending` -> Paid LIVE Gemini 2.5 Flash AI custom story finale
   - `POST /api/species/whales/alert-subscribe`    -> Paid Hyperliquid whale alert subscription persistence
 """
 from __future__ import annotations
@@ -38,12 +50,22 @@ if str(CARD_ROOT) not in sys.path:
 
 from roas_compounder_50lang import record_attribution_event
 
+from .ai_provider_client import inspect_ai_and_mail_capabilities
 from .apps import (
     SPECIES_BY_SLUG,
     SPECIES_CATALOG,
+    execute_ai_glow_remix_request,
+    execute_sub_bleed_send_letter,
+    generate_paid_drama_ending,
     generate_statutory_refund_letters,
     render_species_app,
     render_species_index,
+)
+from .creative_pack_generator import (
+    STATIC_CREATIVES_DIR,
+    load_creative_pack_manifest,
+    render_creatives_gallery_html,
+    resolve_static_creative_file,
 )
 from .creem_usdc_rail import (
     PUBLIC_BASE_URL,
@@ -55,10 +77,16 @@ from .creem_usdc_rail import (
 from .deploy_50lang_matrix import (
     LOCALES_BY_CODE,
     build_50lang_sitemap_xml,
+    evaluate_48h_darwinian_cull,
     evaluate_all_species_roas_with_gate_g41,
     handle_checkout_request,
     handle_creem_webhook,
     render_localized_species_page,
+)
+from .telegram_bot_webhook import (
+    get_telegram_binding_status,
+    handle_telegram_webhook,
+    render_telegram_miniapp_html,
 )
 from .viral_hook_decompiler import (
     DEFAULT_LIVE_FEED_CACHE,
@@ -99,6 +127,17 @@ def _parse_json_body(body: Any) -> Tuple[Optional[Dict[str, Any]], Optional[str]
         return None, f"invalid_json:{exc}"
 
 
+def _session_key_from_headers(headers: Optional[Mapping[str, str]]) -> str:
+    norm = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
+    ip = (
+        norm.get("cf-connecting-ip")
+        or norm.get("x-forwarded-for", "").split(",")[0].strip()
+        or norm.get("x-real-ip")
+        or "anon"
+    )
+    return ip[:64] or "anon"
+
+
 def _hydrate_bundle_from_disk(state_dir: Path) -> Dict[str, Any]:
     """Load fast cached live feeds from Engine 3 cache or daemon apex_snapshot.json (<5ms)."""
     now = time.time()
@@ -120,7 +159,6 @@ def _hydrate_bundle_from_disk(state_dir: Path) -> Dict[str, Any]:
             except (OSError, ValueError):
                 pass
 
-    # Fallback gracefully to existing apex_snapshot.json hydrated by daemon loop
     snap_path = state_dir / "apex_snapshot.json"
     if snap_path.is_file():
         try:
@@ -200,8 +238,9 @@ def handle_species_request(
     live_bundle: Optional[Mapping[str, Any]] = None,
     public_base_url: str = PUBLIC_BASE_URL,
     creem_webhook_secret: Optional[str] = None,
+    creatives_dir: Path = STATIC_CREATIVES_DIR,
 ) -> Optional[Tuple[int, str, Any]]:
-    """Unified HTTP dispatcher for all Engine 3 `/app/*` and `/api/species/*` routes.
+    """Unified HTTP dispatcher for all Engine 3 `/app/*`, `/telegram/webhook`, and `/api/species/*` routes.
 
     Returns `(status_code: int, content_type: str, body: bytes | str | dict)` or `None` if unmatched.
     """
@@ -223,6 +262,7 @@ def handle_species_request(
         clean_path == "/app"
         or clean_path.startswith("/app/")
         or clean_path == "/sitemap-species.xml"
+        or clean_path == "/telegram/webhook"
         or clean_path.startswith("/api/species")
         or clean_path == "/webhooks/creem/species"
     ):
@@ -232,13 +272,40 @@ def handle_species_request(
     if meth == "GET" and clean_path in ("/app/sitemap.xml", "/sitemap-species.xml"):
         return (200, XML_CT, build_50lang_sitemap_xml(public_base_url=public_base_url))
 
-    # 2. `/app` Directory & `/app/<slug>` & `/app/<slug>/<lang>`
+    # 2. Telegram Bot Webhook (`POST /telegram/webhook`) & Telegram Mini App (`GET /app/tg-miniapp`)
+    if meth == "POST" and clean_path == "/telegram/webhook":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        res = handle_telegram_webhook(
+            payload,
+            headers=headers,
+            db_path=roas_db,
+            live_bundle=_get_bundle(),
+            public_base_url=public_base_url,
+        )
+        return (int(res.get("http_status") or 200), JSON_CT, res)
+
+    if meth == "GET" and clean_path == "/app/tg-miniapp":
+        return (200, HTML_CT, render_telegram_miniapp_html(_get_bundle(), public_base_url=public_base_url))
+
+    # 3. AI Visual Ad Creatives Gallery & Static PNG Assets (`/app/creatives` & `/app/creatives/<file>`)
+    if meth == "GET" and clean_path == "/app/creatives":
+        return (200, HTML_CT, render_creatives_gallery_html(out_dir=creatives_dir, public_base_url=public_base_url))
+
+    if meth == "GET" and clean_path.startswith("/app/creatives/"):
+        fname = clean_path[len("/app/creatives/") :]
+        resolved = resolve_static_creative_file(fname, out_dir=creatives_dir)
+        if resolved is None:
+            return (404, JSON_CT, {"ok": False, "error": f"creative_asset_not_found:{fname}"})
+        return (200, resolved[0], resolved[1])
+
+    # 4. `/app` Directory & `/app/<slug>` & `/app/<slug>/<lang>`
     if meth == "GET" and clean_path == "/app":
         return (200, HTML_CT, render_species_index(_get_bundle()))
 
     if meth == "GET" and clean_path.startswith("/app/"):
         parts = [p for p in clean_path.split("/") if p]
-        # parts[0] == 'app'
         if len(parts) == 2:
             slug = parts[1]
             if slug in SPECIES_BY_SLUG:
@@ -258,7 +325,7 @@ def handle_species_request(
             return (404, JSON_CT, {"ok": False, "error": f"unknown_species_or_locale:{slug}/{lang_code}"})
         return (404, JSON_CT, {"ok": False, "error": "not_found"})
 
-    # 3. `/api/species/*` & `/webhooks/creem/species`
+    # 5. `/api/species/*` & `/webhooks/creem/species`
     is_species_api = clean_path.startswith("/api/species") or clean_path == "/webhooks/creem/species"
     if not is_species_api:
         return None
@@ -272,9 +339,20 @@ def handle_species_request(
                 "zero_b2b_verified": True,
                 "species_count": len(SPECIES_CATALOG),
                 "locales_supported": len(LOCALES_BY_CODE),
+                "telegram_miniapp_url": f"{public_base_url.rstrip('/')}/app/tg-miniapp",
+                "creatives_gallery_url": f"{public_base_url.rstrip('/')}/app/creatives",
                 "species": list(SPECIES_CATALOG),
             },
         )
+
+    if meth == "GET" and clean_path == "/api/species/capabilities":
+        return (200, JSON_CT, {"ok": True, "zero_b2b_verified": True, **inspect_ai_and_mail_capabilities()})
+
+    if meth == "GET" and clean_path == "/api/species/creatives":
+        return (200, JSON_CT, load_creative_pack_manifest(out_dir=creatives_dir))
+
+    if meth == "GET" and clean_path == "/api/species/telegram/status":
+        return (200, JSON_CT, get_telegram_binding_status(db_path=roas_db, public_base_url=public_base_url))
 
     if meth == "GET" and clean_path == "/api/species/hooks":
         bundle = _get_bundle()
@@ -292,6 +370,9 @@ def handle_species_request(
 
     if meth == "GET" and clean_path == "/api/species/roas":
         return (200, JSON_CT, evaluate_all_species_roas_with_gate_g41(db_path=roas_db))
+
+    if meth == "GET" and clean_path == "/api/species/roas/darwinian-cull":
+        return (200, JSON_CT, evaluate_48h_darwinian_cull(db_path=roas_db))
 
     if meth == "GET" and clean_path == "/api/species/order-status":
         oid = (query.get("order_id") or [""])[0]
@@ -410,6 +491,17 @@ def handle_species_request(
         )
         return (200, JSON_CT, {"ok": True, "roas": out})
 
+    if meth == "POST" and clean_path == "/api/species/ai-glow/remix":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        res = execute_ai_glow_remix_request(
+            payload,
+            db_path=roas_db,
+            session_key=_session_key_from_headers(headers),
+        )
+        return (int(res.get("http_status") or (200 if res.get("ok") else 503)), JSON_CT, res)
+
     if meth == "POST" and clean_path == "/api/species/sub-bleed/letters":
         payload, err = _parse_json_body(body)
         if err or payload is None:
@@ -437,6 +529,20 @@ def handle_species_request(
             subscriptions=subs[:30],
         )
         return (200, JSON_CT, {"ok": True, "order_id": ver["order_id"], "letters_count": len(letters), "letters": letters})
+
+    if meth == "POST" and clean_path == "/api/species/sub-bleed/send-letter":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        res = execute_sub_bleed_send_letter(payload, db_path=roas_db)
+        return (int(res.get("http_status") or (200 if res.get("ok") else 400)), JSON_CT, res)
+
+    if meth == "POST" and clean_path == "/api/species/twist-drama/generate-ending":
+        payload, err = _parse_json_body(body)
+        if err or payload is None:
+            return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        res = generate_paid_drama_ending(payload, db_path=roas_db)
+        return (int(res.get("http_status") or (200 if res.get("ok") else 400)), JSON_CT, res)
 
     if meth == "POST" and clean_path == "/api/species/whales/alert-subscribe":
         payload, err = _parse_json_body(body)

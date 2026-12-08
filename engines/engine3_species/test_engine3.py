@@ -32,7 +32,18 @@ if str(CARD_ROOT) not in sys.path:
 
 from roas_compounder_50lang import FIFTY_GLOBAL_LOCALES, record_attribution_event
 
-from engines.engine3_species.apps import SPECIES_CATALOG, generate_statutory_refund_letters
+from engines.engine3_species.apps import (
+    SPECIES_CATALOG,
+    execute_ai_glow_remix_request,
+    execute_sub_bleed_send_letter,
+    generate_paid_drama_ending,
+    generate_statutory_refund_letters,
+)
+from engines.engine3_species.creative_pack_generator import (
+    STATIC_CREATIVES_DIR,
+    build_15s_storyboard,
+    resolve_static_creative_file,
+)
 from engines.engine3_species.creem_usdc_rail import (
     BASE_PAY_TO,
     BASE_USDC_CONTRACT,
@@ -49,10 +60,12 @@ from engines.engine3_species.deploy_50lang_matrix import (
     GATE_G41_ID,
     build_50lang_sitemap_xml,
     deploy_50lang_matrix,
+    evaluate_48h_darwinian_cull,
     evaluate_all_species_roas_with_gate_g41,
     render_localized_species_page,
 )
 from engines.engine3_species.species_router import handle_species_request
+from engines.engine3_species.telegram_bot_webhook import handle_telegram_webhook
 from engines.engine3_species.viral_hook_decompiler import (
     MAX_SWEEP_BAZAAR_BUDGET_MICROS,
     decompile_viral_hooks,
@@ -218,11 +231,11 @@ class TestEngine3SpeciesFactory(unittest.TestCase):
 
             # Interactive functional assertions for EVERY single one of the 6 species
             expected_markers = {
-                "ai-glow-remix": ("glow-canvas", "__exportCubeLut", "LUT_3D_SIZE", "Tokyo Neon", "/api/species/checkout"),
+                "ai-glow-remix": ("glow-canvas", "__exportCubeLut", "LUT_3D_SIZE", "Tokyo Neon", "/api/species/checkout", "__runRealAiRemix", "/api/species/ai-glow/remix", "ai-mode-badge"),
                 "pulse-arena-pool": ("pulse-markets", "__recalcPool", "2.5%", "Will Bitcoin trade above", "/api/species/verify-unlock"),
                 "yield-card-arb": ("arb-table", "3.2353%", "app.hyperliquid.xyz", "app.aave.com", "AZTEC"),
-                "sub-bleed-killer": ("csv-input", "__analyzeCsv", "FTC", "CFPB", "2011/83/EU", "/api/species/sub-bleed/letters"),
-                "twist-drama-unlock": ("drama-choices", "__pickChoice", "SILK & LEDGER", "__forgeCustomEnding", "Chapter 4"),
+                "sub-bleed-killer": ("csv-input", "__analyzeCsv", "FTC", "CFPB", "2011/83/EU", "/api/species/sub-bleed/letters", "/api/species/sub-bleed/send-letter", "__sendStatutoryEmail", "sub-merchant-email"),
+                "twist-drama-unlock": ("drama-choices", "__pickChoice", "SILK & LEDGER", "__forgeCustomEnding", "Chapter 4", "/api/species/twist-drama/generate-ending", "custom-twist"),
                 "whale-copy-radar": ("whale-tbody", "AlphaWhale", "__activateWhaleAlerts", "app.hyperliquid.xyz", "/api/species/whales/alert-subscribe"),
             }
             for slug, markers in expected_markers.items():
@@ -534,6 +547,266 @@ class TestEngine3SpeciesFactory(unittest.TestCase):
             self.assertEqual(rows[1][0], "whale-copy-radar")
             self.assertEqual(rows[1][2], "share_tg")
             self.assertIn("?ref=share_tg", rows[1][3])
+
+    def test_wave3_real_ai_glow_sub_bleed_dispatch_and_drama_llm(self) -> None:
+        import base64
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp)
+            db = sdir / "species_roas.sqlite3"
+
+            # 1. AI Glow Remix: real AI path, free preview limit -> 402, paid unlock, and honest non-AI fallback
+            fake_png_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 1200).decode("ascii")
+
+            def _stub_ai_ok(**kwargs: object) -> dict:
+                return {
+                    "ok": True,
+                    "ai_generated": True,
+                    "mode": "img2img_ai",
+                    "provider": "treg:google-ai.image-gen.gemini-3-1-flash-lite-image",
+                    "model": "gemini-3.1-flash-lite-image",
+                    "style_id": kwargs.get("style_id", "tokyo"),
+                    "style_name": "Tokyo Neon Cyber-Portrait",
+                    "mime_type": "image/png",
+                    "image_base64": fake_png_b64,
+                    "bytes_len": 1208,
+                    "sha256": "abc123",
+                }
+
+            r1 = execute_ai_glow_remix_request({"style_id": "tokyo"}, db_path=db, session_key="ip1", ai_generator=_stub_ai_ok)
+            self.assertTrue(r1["ok"])
+            self.assertTrue(r1["ai_generated"])
+            self.assertFalse(r1["paid_hd_unlocked"])
+            r2 = execute_ai_glow_remix_request({"style_id": "seoul"}, db_path=db, session_key="ip1", ai_generator=_stub_ai_ok)
+            self.assertTrue(r2["ok"])
+            # 3rd free preview hits 402 paywall
+            r3 = execute_ai_glow_remix_request({"style_id": "noir"}, db_path=db, session_key="ip1", ai_generator=_stub_ai_ok)
+            self.assertEqual(r3["http_status"], 402)
+            self.assertFalse(r3["ai_generated"])
+
+            # Honest fallback when upstream rate-limits: NEVER claims ai_generated=True
+            r_fail = execute_ai_glow_remix_request(
+                {"style_id": "tokyo"},
+                db_path=db,
+                session_key="ip2",
+                ai_generator=lambda **kw: {"ok": False, "ai_generated": False, "error": "429_rate_limited"},
+            )
+            self.assertFalse(r_fail["ok"])
+            self.assertFalse(r_fail["ai_generated"])
+            self.assertEqual(r_fail["fallback_mode"], "client_lut_studio")
+
+            # 2. Sub-Bleed Killer live dispatch (`send-letter`): 402 unpaid -> 200 paid PDF/EML + AgentMail dispatch
+            st_u, _, body_u = handle_species_request(
+                "POST",
+                "/api/species/sub-bleed/send-letter",
+                body={"unlock_token": "", "subscription": {"merchant": "NETFLIX", "monthly_usd": 22.99}},
+                state_dir=sdir,
+            )
+            self.assertEqual(st_u, 402)
+
+            tx_sub = "0x" + "77" * 32
+            settled_sub = verify_base_usdc_tx_and_unlock(
+                tx_hash=tx_sub,
+                slug="sub-bleed-killer",
+                tier_usd=9,
+                db_path=db,
+                receipt_override=_make_usdc_receipt(tx_sub, BASE_PAY_TO, 9_000_000),
+            )
+            sub_tok = settled_sub["unlock_token"]
+
+            st_pdf, _, res_pdf = handle_species_request(
+                "POST",
+                "/api/species/sub-bleed/send-letter",
+                body={
+                    "unlock_token": sub_tok,
+                    "delivery_mode": "pdf",
+                    "consumer_name": "Alex Rivera",
+                    "jurisdiction": "US_FEDERAL",
+                    "subscription": {"merchant": "NETFLIX", "monthly_usd": 22.99, "charges_count": 3, "total_charged_usd": 68.97},
+                },
+                state_dir=sdir,
+            )
+            self.assertEqual(st_pdf, 200)
+            pdf_raw = base64.b64decode(res_pdf["pdf_base64"])
+            self.assertTrue(pdf_raw.startswith(b"%PDF-1.4"))
+            self.assertIn(b"%%EOF", pdf_raw)
+            self.assertIn("Subject: STATUTORY NOTICE", res_pdf["eml_content"])
+
+            dispatched_calls = []
+
+            def _stub_mailer(**kw: object) -> dict:
+                dispatched_calls.append(kw)
+                return {
+                    "ok": True,
+                    "dispatched": True,
+                    "provider": "agentmail",
+                    "message_id": "am_msg_test_001",
+                    "http_status": 200,
+                }
+
+            res_send = execute_sub_bleed_send_letter(
+                {
+                    "unlock_token": sub_tok,
+                    "delivery_mode": "agentmail",
+                    "recipient_email": "billing@streambox-test.org",
+                    "consumer_name": "Alex Rivera",
+                    "consumer_email": "alex@consumer-test.org",
+                    "jurisdiction": "EU_UK",
+                    "subscription": {"merchant": "STREAMBOX", "monthly_usd": 19.99, "charges_count": 2},
+                },
+                db_path=db,
+                mailer=_stub_mailer,
+            )
+            self.assertTrue(res_send["ok"])
+            self.assertTrue(res_send["dispatched"])
+            self.assertEqual(res_send["dispatch_receipt"]["message_id"], "am_msg_test_001")
+            self.assertEqual(len(dispatched_calls), 1)
+            self.assertIn("2011/83/EU", str(dispatched_calls[0]["body_text"]))
+
+            # 3. TwistFate paid LLM custom ending (`POST /api/species/twist-drama/generate-ending`)
+            st_du, _, _ = handle_species_request(
+                "POST",
+                "/api/species/twist-drama/generate-ending",
+                body={"unlock_token": "", "hero_name": "Kai"},
+                state_dir=sdir,
+            )
+            self.assertEqual(st_du, 402)
+
+            tx_dr = "0x" + "88" * 32
+            settled_dr = verify_base_usdc_tx_and_unlock(
+                tx_hash=tx_dr,
+                slug="twist-drama-unlock",
+                tier_usd=9,
+                db_path=db,
+                receipt_override=_make_usdc_receipt(tx_dr, BASE_PAY_TO, 9_000_000),
+            )
+            dr_res = generate_paid_drama_ending(
+                {
+                    "unlock_token": settled_dr["unlock_token"],
+                    "hero_name": "Kai Chen",
+                    "rival_fate": "exiled in Monaco with zero voting shares",
+                    "archetype": "Shadow Strategist",
+                    "tension": 88,
+                    "trust": 42,
+                    "custom_twist": "Clara reveals a third vault under Kowloon",
+                    "choice_log": ["Ch 1: Service lift", "Ch 3: Beacon triggered"],
+                },
+                db_path=db,
+                llm_generator=lambda **kw: {
+                    "ok": True,
+                    "ai_generated": True,
+                    "provider": "gemini",
+                    "model": "gemini-2.5-flash",
+                    "text": "SCENE VI: Kai Chen watched rain streak Victoria Harbour as Clara unlocked the Kowloon vault.",
+                    "sha256": "deadbeef1234",
+                },
+            )
+            self.assertTrue(dr_res["ok"])
+            self.assertTrue(dr_res["ai_generated"])
+            self.assertEqual(dr_res["model"], "gemini-2.5-flash")
+            self.assertIn("Kowloon", dr_res["ending_text"])
+
+    def test_wave3_creatives_telegram_miniapp_and_48h_darwinian_cull(self) -> None:
+        bundle = _sample_live_bundle()
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp)
+            cdir = sdir / "creatives"
+            cdir.mkdir(parents=True, exist_ok=True)
+            sample_png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 128
+            (cdir / "whale-copy-radar_ad_v1.png").write_bytes(sample_png)
+            sb = build_15s_storyboard(slug="whale-copy-radar", tiktok_pattern="Live 7d PnL reveal", live_anchor="Top Whale")
+            (cdir / "creative_pack_manifest.json").write_text(
+                json.dumps({
+                    "ok": True,
+                    "zero_b2b_verified": True,
+                    "posters_ready_count": 1,
+                    "total_species": 1,
+                    "live_tiktok_spotlight": {"ok": True, "ads_count": 4},
+                    "creatives": [{
+                        "slug": "whale-copy-radar",
+                        "short_name": "Whale Copy Radar",
+                        "headline": "Track Hyperliquid Whales Live",
+                        "poster_file": "whale-copy-radar_ad_v1.png",
+                        "storyboard_15s": sb,
+                        "image_meta": {"model": "black-forest-labs/flux-schnell"},
+                    }],
+                }),
+                encoding="utf-8",
+            )
+
+            # Gallery + static PNG serving + path traversal protection
+            st_g, ct_g, html_g = handle_species_request("GET", "/app/creatives", state_dir=sdir, creatives_dir=cdir)
+            self.assertEqual(st_g, 200)
+            self.assertIn("text/html", ct_g)
+            self.assertIn("whale-copy-radar_ad_v1.png", html_g)
+            self.assertNotIn("B2B", html_g)
+
+            st_p, ct_p, raw_p = handle_species_request("GET", "/app/creatives/whale-copy-radar_ad_v1.png", state_dir=sdir, creatives_dir=cdir)
+            self.assertEqual(st_p, 200)
+            self.assertEqual(ct_p, "image/png")
+            self.assertEqual(raw_p, sample_png)
+            self.assertIsNone(resolve_static_creative_file("../species_router.py", out_dir=cdir))
+
+            st_m, _, man_m = handle_species_request("GET", "/api/species/creatives", state_dir=sdir, creatives_dir=cdir)
+            self.assertEqual(st_m, 200)
+            self.assertEqual(man_m["posters_ready_count"], 1)
+
+            # Telegram Mini App (`GET /app/tg-miniapp`) & Bot Webhook (`POST /telegram/webhook`)
+            st_tg, ct_tg, html_tg = handle_species_request("GET", "/app/tg-miniapp", state_dir=sdir, live_bundle=bundle)
+            self.assertEqual(st_tg, 200)
+            self.assertIn("text/html", ct_tg)
+            self.assertIn("telegram-web-app.js", html_tg)
+            self.assertIn("Telegram.WebApp", html_tg)
+            self.assertIn("AlphaWhale", html_tg)
+            self.assertIn("?ref=tg_miniapp", html_tg)
+            self.assertNotIn("B2B", html_tg)
+
+            st_ts, _, tg_stat = handle_species_request("GET", "/api/species/telegram/status", state_dir=sdir)
+            self.assertEqual(st_ts, 200)
+            self.assertTrue(tg_stat["miniapp_sdk_ready"])
+            self.assertIn("setWebhook", tg_stat["one_step_botfather_bind"]["step_3"])
+
+            # Webhook secret rejection + valid `/whales` reply + live Bot API dispatch hook
+            bad_wh = handle_telegram_webhook(
+                {"message": {"chat": {"id": 9001}, "text": "/whales"}},
+                headers={"X-Telegram-Bot-Api-Secret-Token": "wrong"},
+                db_path=sdir / "species_roas.sqlite3",
+                webhook_secret_override="good_secret_123",
+            )
+            self.assertEqual(bad_wh["http_status"], 401)
+
+            sent_tg = []
+            ok_wh = handle_telegram_webhook(
+                {"message": {"chat": {"id": 9001}, "from": {"username": "whalehunter", "first_name": "Leo"}, "text": "/whales"}},
+                headers={"X-Telegram-Bot-Api-Secret-Token": "good_secret_123"},
+                db_path=sdir / "species_roas.sqlite3",
+                live_bundle=bundle,
+                bot_token_override="123456:fake_bot_token",
+                webhook_secret_override="good_secret_123",
+                sender_fn=lambda **kw: (sent_tg.append(kw) or {"sent": True, "http_status": 200, "telegram_message_id": 42}),
+            )
+            self.assertTrue(ok_wh["ok"])
+            self.assertEqual(ok_wh["target_slug"], "whale-copy-radar")
+            self.assertIn("AlphaWhale", ok_wh["reply_preview"])
+            self.assertTrue(ok_wh["delivery"]["sent"])
+            self.assertEqual(len(sent_tg), 1)
+
+            # 48h Darwinian ROAS Cull audit (`evaluate_48h_darwinian_cull` + HTTP route)
+            t0 = 1_760_000_000
+            cull_db = sdir / "cull_test.sqlite3"
+            scar_log = sdir / "scars.jsonl"
+            record_attribution_event("whale-copy-radar", "ad_spend", 10_000_000, db_path=cull_db, now_epoch=t0)
+            record_attribution_event("whale-copy-radar", "verified_revenue", 38_000_000, db_path=cull_db, now_epoch=t0 + 3600)
+            record_attribution_event("pulse-arena-pool", "ad_spend", 10_000_000, db_path=cull_db, now_epoch=t0)
+            cull = evaluate_48h_darwinian_cull(db_path=cull_db, now_epoch=t0 + 49 * 3600, scar_log_path=scar_log)
+            self.assertTrue(cull["ok"])
+            self.assertIn("pulse-arena-pool", cull["killed_48h_slugs"])
+            self.assertIn("whale-copy-radar", [w["slug"] for w in cull["scale_winners"]])
+            self.assertTrue(scar_log.is_file())
+
+            st_dc, _, body_dc = handle_species_request("GET", "/api/species/roas/darwinian-cull", state_dir=sdir)
+            self.assertEqual(st_dc, 200)
+            self.assertEqual(body_dc["total_species"], 6)
 
 
 if __name__ == "__main__":

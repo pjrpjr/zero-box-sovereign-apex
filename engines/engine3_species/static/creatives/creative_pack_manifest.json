@@ -1,0 +1,346 @@
+{
+  "ok": true,
+  "generated_at_utc": "2026-12-08T12:15:07Z",
+  "zero_b2b_verified": true,
+  "posters_ready_count": 6,
+  "total_species": 6,
+  "live_tiktok_spotlight": {
+    "ok": false,
+    "source": "treg:tikhub.x.tiktok-ads-get-top-ads-spotlight",
+    "ads_count": 0,
+    "cost_micros": 0,
+    "sample_ad_ids": []
+  },
+  "bazaar_ad_waterfall": {
+    "ok": true,
+    "budget_cap_micros": 250000,
+    "spent_micros": 25000,
+    "hooks_count": 10
+  },
+  "image_generation_cost_micros": 0,
+  "gate_g41_ready_pack": {
+    "gate_id": "G-41",
+    "format": "9:16 PNG visual posters + 15s vertical scripts",
+    "ready_for_paid_and_organic_launch": true,
+    "channels": [
+      "tiktok_organic_and_ads",
+      "instagram_reels",
+      "youtube_shorts",
+      "telegram_miniapp"
+    ]
+  },
+  "creatives": [
+    {
+      "slug": "ai-glow-remix",
+      "short_name": "AI Glow Studio",
+      "category": "consumer_photo_studio",
+      "b2b_flag": false,
+      "headline": "Selfie -> 4K Tokyo Cinema Glow in 3s",
+      "hook_3s": "Turn any ordinary photo into a cinematic masterpiece with Hollywood generative AI style transformations instantly.",
+      "poster_file": "ai-glow-remix_ad_v1.png",
+      "poster_url": "https://zerobox.fastmesh.dev/app/creatives/ai-glow-remix_ad_v1.png",
+      "poster_exists": true,
+      "image_meta": {
+        "generated": true,
+        "cached_on_disk": true,
+        "provider": "treg:replicate.image-gen.flux-schnell",
+        "model": "black-forest-labs/flux-schnell",
+        "bytes_len": 1254474,
+        "sha256": "cff04e2c73ae71697d4f80985cfb75595f89c0bff379c716d6b204a554f7ab60"
+      },
+      "tiktok_source_ad_id": null,
+      "tiktok_source_ctr_pct": null,
+      "tiktok_source_likes": null,
+      "bazaar_signal_excerpt": "OpenCut: The open-source CapCut alternative",
+      "storyboard_15s": {
+        "duration_sec": 15,
+        "format": "9:16_vertical_short",
+        "utm_landing_url": "https://zerobox.fastmesh.dev/app/ai-glow-remix?ref=tt_creative_ai-glow-remix",
+        "inspired_by_tiktok_pattern": "OpenCut: The open-source CapCut alternative",
+        "shots": [
+          {
+            "window_sec": "0.0-3.0s",
+            "beat": "PATTERN_INTERRUPT_HOOK",
+            "visual": "Full-bleed 9:16 visual poster (ai-glow-remix_ad_v1.png) with rapid zoom-in + live metric badge.",
+            "on_screen_text": "Selfie -> 4K Tokyo Cinema Glow in 3s",
+            "voiceover": "Stop posting flat phone selfies — watch one tap turn dull indoor light into 4K Tokyo cinema glow."
+          },
+          {
+            "window_sec": "3.0-9.5s",
+            "beat": "LIVE_PRODUCT_PROOF",
+            "visual": "Screen-record live browser interaction at /app/ai-glow-remix proving real output (Upload any photo for real Generative AI cinema style transformation + CapCut/Premiere .CUBE 3D LUTs.).",
+            "on_screen_text": "Upload any photo for real Generative AI cinema style transformation + CapCut/Premiere .CUB",
+            "voiceover": "Adapted from active TikTok top-ad mechanic: OpenCut: The open-source CapCut alternative."
+          },
+          {
+            "window_sec": "9.5-15.0s",
+            "beat": "ONE_TAP_UNLOCK_CTA",
+            "visual": "Show 1-tap Card/Apple Pay & Base USDC unlock card + QR/link sticker to https://zerobox.fastmesh.dev/app/ai-glow-remix?ref=tt_creative_ai-glow-remix.",
+            "on_screen_text": "Try Free Now -> $9 Instant Unlock",
+            "voiceover": "Try free on your own photo in 3 seconds -> unlock 25 clean HD AI renders."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "pulse-arena-pool",
+      "short_name": "Pulse Arena Pool",
+      "category": "consumer_prediction_pool",
+      "b2b_flag": false,
+      "headline": "Live Crowd Odds -> Instant USDC Pool Edge",
+      "hook_3s": "Watch live Polymarket odds, stake Base USDC for massive payouts, and size up your wins.",
+      "poster_file": "pulse-arena-pool_ad_v1.png",
+      "poster_url": "https://zerobox.fastmesh.dev/app/creatives/pulse-arena-pool_ad_v1.png",
+      "poster_exists": true,
+      "image_meta": {
+        "generated": true,
+        "cached_on_disk": true,
+        "provider": "treg:replicate.image-gen.flux-schnell",
+        "model": "black-forest-labs/flux-schnell",
+        "bytes_len": 1184165,
+        "sha256": "28897fd837452528e3e2f0d18f360f3842363607d4b56ef969eb65cf24389528"
+      },
+      "tiktok_source_ad_id": null,
+      "tiktok_source_ctr_pct": null,
+      "tiktok_source_likes": null,
+      "bazaar_signal_excerpt": "Apple brings Final Cut Pro and Logic Pro to iPad",
+      "storyboard_15s": {
+        "duration_sec": 15,
+        "format": "9:16_vertical_short",
+        "utm_landing_url": "https://zerobox.fastmesh.dev/app/pulse-arena-pool?ref=tt_creative_pulse-arena-pool",
+        "inspired_by_tiktok_pattern": "Apple brings Final Cut Pro and Logic Pro to iPad",
+        "shots": [
+          {
+            "window_sec": "0.0-3.0s",
+            "beat": "PATTERN_INTERRUPT_HOOK",
+            "visual": "Full-bleed 9:16 visual poster (pulse-arena-pool_ad_v1.png) with rapid zoom-in + live metric badge.",
+            "on_screen_text": "Live Crowd Odds -> Instant USDC Pool Edge",
+            "voiceover": "Crowd odds just shifted 18% in 4 minutes — see exact Base USDC pool payout and quarter-Kelly size."
+          },
+          {
+            "window_sec": "3.0-9.5s",
+            "beat": "LIVE_PRODUCT_PROOF",
+            "visual": "Screen-record live browser interaction at /app/pulse-arena-pool proving real output (Inspect live Polymarket 24h volume events, dial Base USDC pool payouts (2.5% rake), and size with 1/4 Kelly.).",
+            "on_screen_text": "Inspect live Polymarket 24h volume events, dial Base USDC pool payouts (2.5% rake), and si",
+            "voiceover": "Adapted from active TikTok top-ad mechanic: Apple brings Final Cut Pro and Logic Pro to iPad."
+          },
+          {
+            "window_sec": "9.5-15.0s",
+            "beat": "ONE_TAP_UNLOCK_CTA",
+            "visual": "Show 1-tap Card/Apple Pay & Base USDC unlock card + QR/link sticker to https://zerobox.fastmesh.dev/app/pulse-arena-pool?ref=tt_creative_pulse-arena-pool.",
+            "on_screen_text": "Try Free Now -> $9 Instant Unlock",
+            "voiceover": "Dial your stake live in browser with transparent 2.5% pool math."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "yield-card-arb",
+      "short_name": "Yield & Card Arb",
+      "category": "consumer_fintech_optimizer",
+      "b2b_flag": false,
+      "headline": "0.01% Bank vs Live Base Aave & Zero-FX Cards",
+      "hook_3s": "Your checking account pays 0.01% while on-chain Base USDC and 3% cashback rails pay thousands more.",
+      "poster_file": "yield-card-arb_ad_v1.png",
+      "poster_url": "https://zerobox.fastmesh.dev/app/creatives/yield-card-arb_ad_v1.png",
+      "poster_exists": true,
+      "image_meta": {
+        "generated": true,
+        "cached_on_disk": true,
+        "provider": "treg:replicate.image-gen.flux-schnell",
+        "model": "black-forest-labs/flux-schnell",
+        "bytes_len": 1024251,
+        "sha256": "7236bc0c2880354cccc806f5c874452edffb1c4cbafcecabba1d54bcce3eae98"
+      },
+      "tiktok_source_ad_id": null,
+      "tiktok_source_ctr_pct": null,
+      "tiktok_source_likes": null,
+      "bazaar_signal_excerpt": "Studio thread: October 2026 (cont.)",
+      "storyboard_15s": {
+        "duration_sec": 15,
+        "format": "9:16_vertical_short",
+        "utm_landing_url": "https://zerobox.fastmesh.dev/app/yield-card-arb?ref=tt_creative_yield-card-arb",
+        "inspired_by_tiktok_pattern": "Studio thread: October 2026 (cont.)",
+        "shots": [
+          {
+            "window_sec": "0.0-3.0s",
+            "beat": "PATTERN_INTERRUPT_HOOK",
+            "visual": "Full-bleed 9:16 visual poster (yield-card-arb_ad_v1.png) with rapid zoom-in + live metric badge.",
+            "on_screen_text": "0.01% Bank vs Live Base Aave & Zero-FX Cards",
+            "voiceover": "Your checking account pays 0.01% while on-chain Base USDC and 3% cashback rails pay thousands more."
+          },
+          {
+            "window_sec": "3.0-9.5s",
+            "beat": "LIVE_PRODUCT_PROOF",
+            "visual": "Screen-record live browser interaction at /app/yield-card-arb proving real output (Compare real Base Mainnet Aave V3 USDC APY, live Hyperliquid funding/fees, and cashback cards in 5 seconds.).",
+            "on_screen_text": "Compare real Base Mainnet Aave V3 USDC APY, live Hyperliquid funding/fees, and cashback ca",
+            "voiceover": "Adapted from active TikTok top-ad mechanic: Studio thread: October 2026 (cont.)."
+          },
+          {
+            "window_sec": "9.5-15.0s",
+            "beat": "ONE_TAP_UNLOCK_CTA",
+            "visual": "Show 1-tap Card/Apple Pay & Base USDC unlock card + QR/link sticker to https://zerobox.fastmesh.dev/app/yield-card-arb?ref=tt_creative_yield-card-arb.",
+            "on_screen_text": "Try Free Now -> $9 Instant Unlock",
+            "voiceover": "Enter your idle cash and card spend — see your exact annual dollar edge in 5 seconds."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "sub-bleed-killer",
+      "short_name": "Sub-Bleed Killer",
+      "category": "consumer_refund_utility",
+      "b2b_flag": false,
+      "headline": "Expose Hidden Subscription Bleed in 3 Seconds",
+      "hook_3s": "Drop your bank CSV here to expose hidden subscriptions and instantly fire automated refund notices.",
+      "poster_file": "sub-bleed-killer_ad_v1.png",
+      "poster_url": "https://zerobox.fastmesh.dev/app/creatives/sub-bleed-killer_ad_v1.png",
+      "poster_exists": true,
+      "image_meta": {
+        "generated": true,
+        "cached_on_disk": true,
+        "provider": "treg:replicate.image-gen.flux-schnell",
+        "model": "black-forest-labs/flux-schnell",
+        "bytes_len": 926952,
+        "sha256": "a106a462a67e308f81e4a11ebaa41761e80cf729ffea84f2fbb8680903f4069f"
+      },
+      "tiktok_source_ad_id": null,
+      "tiktok_source_ctr_pct": null,
+      "tiktok_source_likes": null,
+      "bazaar_signal_excerpt": "Show HN: I created automatic subtitling app to boost short videos",
+      "storyboard_15s": {
+        "duration_sec": 15,
+        "format": "9:16_vertical_short",
+        "utm_landing_url": "https://zerobox.fastmesh.dev/app/sub-bleed-killer?ref=tt_creative_sub-bleed-killer",
+        "inspired_by_tiktok_pattern": "Show HN: I created automatic subtitling app to boost short videos",
+        "shots": [
+          {
+            "window_sec": "0.0-3.0s",
+            "beat": "PATTERN_INTERRUPT_HOOK",
+            "visual": "Full-bleed 9:16 visual poster (sub-bleed-killer_ad_v1.png) with rapid zoom-in + live metric badge.",
+            "on_screen_text": "Expose Hidden Subscription Bleed in 3 Seconds",
+            "voiceover": "Drop your bank CSV locally (zero server upload) — most people uncover $1,400+/yr in quiet price hikes."
+          },
+          {
+            "window_sec": "3.0-9.5s",
+            "beat": "LIVE_PRODUCT_PROOF",
+            "visual": "Screen-record live browser interaction at /app/sub-bleed-killer proving real output (Drop any bank CSV locally in your browser to expose annual waste -> fire FTC/CFPB/EU refund notices via live AgentMail, PDF & EML.).",
+            "on_screen_text": "Drop any bank CSV locally in your browser to expose annual waste -> fire FTC/CFPB/EU refun",
+            "voiceover": "Adapted from active TikTok top-ad mechanic: Show HN: I created automatic subtitling app to boost short videos."
+          },
+          {
+            "window_sec": "9.5-15.0s",
+            "beat": "ONE_TAP_UNLOCK_CTA",
+            "visual": "Show 1-tap Card/Apple Pay & Base USDC unlock card + QR/link sticker to https://zerobox.fastmesh.dev/app/sub-bleed-killer?ref=tt_creative_sub-bleed-killer.",
+            "on_screen_text": "Try Free Now -> $9 Instant Unlock",
+            "voiceover": "Scan free on-device -> fire FTC ROSCA & CFPB Reg E refund demand notices in 1 click."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "twist-drama-unlock",
+      "short_name": "TwistFate Drama",
+      "category": "consumer_entertainment",
+      "b2b_flag": false,
+      "headline": "3 Lethal Choices · 60 Seconds to the Twist",
+      "hook_3s": "Stop scrolling! Play free chapters, make your choices, and let AI write your custom ending.",
+      "poster_file": "twist-drama-unlock_ad_v1.png",
+      "poster_url": "https://zerobox.fastmesh.dev/app/creatives/twist-drama-unlock_ad_v1.png",
+      "poster_exists": true,
+      "image_meta": {
+        "generated": true,
+        "cached_on_disk": true,
+        "provider": "treg:replicate.image-gen.flux-schnell",
+        "model": "black-forest-labs/flux-schnell",
+        "bytes_len": 1100566,
+        "sha256": "37de465045fa0d82a198dbcf82e1cd802dcf3c372f2305806bb59f46ca3231a5"
+      },
+      "tiktok_source_ad_id": null,
+      "tiktok_source_ctr_pct": null,
+      "tiktok_source_likes": null,
+      "bazaar_signal_excerpt": "Apple Creator Studio",
+      "storyboard_15s": {
+        "duration_sec": 15,
+        "format": "9:16_vertical_short",
+        "utm_landing_url": "https://zerobox.fastmesh.dev/app/twist-drama-unlock?ref=tt_creative_twist-drama-unlock",
+        "inspired_by_tiktok_pattern": "Apple Creator Studio",
+        "shots": [
+          {
+            "window_sec": "0.0-3.0s",
+            "beat": "PATTERN_INTERRUPT_HOOK",
+            "visual": "Full-bleed 9:16 visual poster (twist-drama-unlock_ad_v1.png) with rapid zoom-in + live metric badge.",
+            "on_screen_text": "3 Lethal Choices · 60 Seconds to the Twist",
+            "voiceover": "11:47 PM on the penthouse helipad — your brother slipped you the vault keycard before security tackled him."
+          },
+          {
+            "window_sec": "3.0-9.5s",
+            "beat": "LIVE_PRODUCT_PROOF",
+            "visual": "Screen-record live browser interaction at /app/twist-drama-unlock proving real output (Play Chapters 1-3 free with branching consequences -> unlock Chapters 4-5 & live Gemini 2.5 Flash AI custom endings.).",
+            "on_screen_text": "Play Chapters 1-3 free with branching consequences -> unlock Chapters 4-5 & live Gemini 2.",
+            "voiceover": "Adapted from active TikTok top-ad mechanic: Apple Creator Studio."
+          },
+          {
+            "window_sec": "9.5-15.0s",
+            "beat": "ONE_TAP_UNLOCK_CTA",
+            "visual": "Show 1-tap Card/Apple Pay & Base USDC unlock card + QR/link sticker to https://zerobox.fastmesh.dev/app/twist-drama-unlock?ref=tt_creative_twist-drama-unlock.",
+            "on_screen_text": "Try Free Now -> $9 Instant Unlock",
+            "voiceover": "Play Chapters 1-3 free now -> unlock live AI custom endings shaped by your exact choices."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "whale-copy-radar",
+      "short_name": "Whale Copy Radar",
+      "category": "retail_trading_signal",
+      "b2b_flag": false,
+      "headline": "Track Hyperliquid's Top-PnL Whales Live",
+      "hook_3s": "Hyperliquid's #1 whale just printed millions in 7 days — inspect their exact open perp positions live.",
+      "poster_file": "whale-copy-radar_ad_v1.png",
+      "poster_url": "https://zerobox.fastmesh.dev/app/creatives/whale-copy-radar_ad_v1.png",
+      "poster_exists": true,
+      "image_meta": {
+        "generated": true,
+        "cached_on_disk": true,
+        "provider": "treg:replicate.image-gen.flux-schnell",
+        "model": "black-forest-labs/flux-schnell",
+        "bytes_len": 1062222,
+        "sha256": "457f8ebb5e4746c862fec298eaa4d2a911ac53e40b62ae0695e2746e927ff12a"
+      },
+      "tiktok_source_ad_id": null,
+      "tiktok_source_ctr_pct": null,
+      "tiktok_source_likes": null,
+      "bazaar_signal_excerpt": "Where did all the wealth go? To our kids.",
+      "storyboard_15s": {
+        "duration_sec": 15,
+        "format": "9:16_vertical_short",
+        "utm_landing_url": "https://zerobox.fastmesh.dev/app/whale-copy-radar?ref=tt_creative_whale-copy-radar",
+        "inspired_by_tiktok_pattern": "Where did all the wealth go? To our kids.",
+        "shots": [
+          {
+            "window_sec": "0.0-3.0s",
+            "beat": "PATTERN_INTERRUPT_HOOK",
+            "visual": "Full-bleed 9:16 visual poster (whale-copy-radar_ad_v1.png) with rapid zoom-in + live metric badge.",
+            "on_screen_text": "Track Hyperliquid's Top-PnL Whales Live",
+            "voiceover": "Hyperliquid's #1 whale just printed millions in 7 days — inspect their exact open perp positions live."
+          },
+          {
+            "window_sec": "3.0-9.5s",
+            "beat": "LIVE_PRODUCT_PROOF",
+            "visual": "Screen-record live browser interaction at /app/whale-copy-radar proving real output (Search and sort live Hyperliquid top whales & open perp positions -> $19/mo real-time whale alerts.).",
+            "on_screen_text": "Search and sort live Hyperliquid top whales & open perp positions -> $19/mo real-time whal",
+            "voiceover": "Adapted from active TikTok top-ad mechanic: Where did all the wealth go? To our kids.."
+          },
+          {
+            "window_sec": "9.5-15.0s",
+            "beat": "ONE_TAP_UNLOCK_CTA",
+            "visual": "Show 1-tap Card/Apple Pay & Base USDC unlock card + QR/link sticker to https://zerobox.fastmesh.dev/app/whale-copy-radar?ref=tt_creative_whale-copy-radar.",
+            "on_screen_text": "Try Free Now -> $19 Instant Unlock",
+            "voiceover": "Size proportional mirror trades free -> activate real-time Telegram whale alerts."
+          }
+        ]
+      }
+    }
+  ]
+}

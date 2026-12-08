@@ -5,14 +5,20 @@ Exposes `handle_bank_request(method, path, body, headers)` returning
 `(status_code, content_type, body_bytes_or_str_or_dict)` or `None` when unmatched.
 
 Routes served:
-  - GET  /bank                     Live Capital Bank dashboard + Aave V3 APY + 10,000-bps simulator + 30+ offers
-  - GET  /bank/claim/<slug>        Personalized Reverse-Funded Claim page per GitHub repo
+  - GET  /bank                     Live Capital Bank dashboard + Aave V3 APY + 5 Hosted OSS + 80+ offers
+  - GET  /bank/hosted              Live Hosted Monetization Proxy catalog (top 5 MIT/Apache repos)
+  - GET  /bank/hosted/<slug>       Interactive hosted OSS runner console + free 1-call demo + x402/Creem unlock
+  - POST /bank/hosted/<slug>       Live JSON capability execution (1 free demo/day -> HTTP 402 x402/Creem)
+  - GET  /api/bank/hosted          JSON catalog of all 5 live hosted OSS capabilities + live escrow balances
+  - GET  /api/bank/hosted/<slug>   Single hosted capability schema + live escrow balance JSON
+  - POST /api/bank/hosted/<slug>/invoke  Live JSON capability invocation (alias POST /api/bank/hosted/<slug>)
+  - GET  /bank/claim/<slug>        Personalized Reverse-Funded Claim page per GitHub repo (with live escrow readout)
   - POST /bank/onboard             SQLite WAL exact-Fraction 10,000-bps onboarding API (alias /api/bank/onboard)
   - POST /bank/sweep               SQLite WAL exact-Fraction 10,000-bps revenue sweep API (alias /api/bank/sweep)
   - POST /bank/checkout            Server-side live Creem checkout creator (alias /api/bank/checkout)
   - POST /bank/webhook/creem       HMAC-SHA256 verified Creem settlement webhook (alias /api/bank/webhook/creem)
-  - GET  /api/bank/status          Live bank float, Aave V3 Base APY, and pool telemetry JSON
-  - GET  /api/bank/offers          Underwritten 30+ high-star offers + top-level bank_royalty_schedule JSON
+  - GET  /api/bank/status          Live bank float, Aave V3 Base APY, hosted escrow stats & pool telemetry JSON
+  - GET  /api/bank/offers          Underwritten 80+ high-star offers + top-level bank_royalty_schedule JSON
   - GET  /api/bank/offer/<slug>    Single repo underwritten claim JSON
   - GET  /api/bank/ledger          Recent SHA-256 hash-chained ledger entries JSON
 """
@@ -41,6 +47,13 @@ if str(ENGINE_DIR) not in sys.path:
     sys.path.insert(0, str(ENGINE_DIR))
 
 from net_pipe import fetch_json_with_receipt
+from hosted_oss_proxy import (
+    HOSTED_OSS_BY_SLUG,
+    build_hosted_catalog,
+    ensure_hosted_oss_escrow_accounts,
+    get_hosted_account_escrow_state,
+    invoke_hosted_oss_capability,
+)
 from sandbox_underwriter import (
     BANK_ROYALTY_SCHEDULE,
     DEFAULT_UNDERWRITTEN_PATH,
@@ -283,6 +296,13 @@ def onboard_agent_account(
             VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?)
             ON CONFLICT(agent_id) DO UPDATE SET
                 repo_or_endpoint=excluded.repo_or_endpoint,
+                tier=excluded.tier,
+                royalty_bps=excluded.royalty_bps,
+                advance_principal_micros=MAX(agent_accounts.advance_principal_micros, excluded.advance_principal_micros),
+                advance_balance_micros=CASE
+                    WHEN agent_accounts.advance_principal_micros = 0 THEN excluded.advance_balance_micros
+                    ELSE agent_accounts.advance_balance_micros
+                END,
                 claimed=MAX(agent_accounts.claimed, excluded.claimed),
                 updated_at_utc=excluded.updated_at_utc
             """,
@@ -641,6 +661,7 @@ def _html_shell(title: str, content_html: str) -> str:
         "<div class='wrap'><nav>"
         "<a class='brand' href='/'>Zero-Box Sovereign Apex</a>"
         "<a href='/bank'>Capital Bank</a>"
+        "<a href='/bank/hosted'>Live Hosted OSS (5)</a>"
         "<a href='/app/whale-copy-radar'>Whale Radar</a>"
         "<a href='/factoring'>Factoring</a>"
         "<a href='/governor'>Governor</a>"
@@ -655,10 +676,139 @@ def _html_shell(title: str, content_html: str) -> str:
     )
 
 
+def _render_hosted_catalog_html(hosted_catalog: Dict[str, Any]) -> str:
+    services = hosted_catalog.get("services") or []
+    cards: List[str] = []
+    for svc in services:
+        slug = str(svc.get("slug") or "")
+        repo = str(svc.get("repo") or "")
+        lic = str(svc.get("license") or "MIT")
+        price_usd = float(svc.get("price_usd") or 0.0)
+        escrow_usd = float(svc.get("creator_escrowed_usd") or 0.0)
+        demo_cnt = int(svc.get("demo_calls_served") or 0)
+        paid_cnt = int(svc.get("paid_calls_served") or 0)
+        card_id = svc.get("bazaar_card_id")
+        bazaar_badge = (
+            f" <span class='pill'>Bazaar: {html_lib.escape(str(card_id))}</span>"
+            if card_id
+            else ""
+        )
+        cards.append(
+            "<div class='card-w'>"
+            f"<div class='row' style='justify-content:space-between'>"
+            f"<span class='tag'>{html_lib.escape(str(svc.get('category') or 'hosted-oss'))}</span>"
+            f"<span class='pill'>{html_lib.escape(lic)}</span></div>"
+            f"<h3 style='margin-top:8px'>{html_lib.escape(str(svc.get('capability_name') or repo))}</h3>"
+            f"<div class='mut'>Upstream: <a href='{html_lib.escape(str(svc.get('repo_url') or '#'))}' target='_blank' rel='noopener' style='color:var(--acc)'>{html_lib.escape(repo)}</a>"
+            f" ({int(svc.get('stars') or 0):,} stars)</div>"
+            f"<p class='mut' style='margin:8px 0'>{html_lib.escape(str(svc.get('summary') or ''))}</p>"
+            f"<div class='mut'>Price: <strong>${price_usd:.3f}/call</strong> (1 free live demo/day) · "
+            f"Escrow: <strong>{html_lib.escape(str(svc.get('escrow_status') or 'ESCROW_HOSTED_UNCLAIMED'))}</strong> "
+            f"(70% Creator / 30% Bank)<br>"
+            f"Creator Escrowed Balance: <strong>${escrow_usd:,.4f}</strong> · "
+            f"Calls Served: {demo_cnt} demo / {paid_cnt} paid{bazaar_badge}</div>"
+            f"<div class='row' style='margin-top:12px'>"
+            f"<a class='btn' href='/bank/hosted/{html_lib.escape(slug)}'>Open Live API &amp; Demo</a>"
+            f"<a class='btn btn-o' href='/bank/claim/{html_lib.escape(slug)}'>Maintainer Claim (70%)</a>"
+            "</div></div>"
+        )
+    body = (
+        "<span class='tag'>Engine 4D · Reverse-Funded Live Hosted Monetization Proxy</span>"
+        "<h1>Live Hosted MIT / Apache-2.0 OSS Capabilities</h1>"
+        "<p class='lead'>Zero empty forms: we host and monetize real callable APIs derived from top unmonetized "
+        "MIT &amp; Apache-2.0 open-source repos with prominent upstream attribution, 1 free live demo call/day, "
+        "Base Mainnet USDC (x402) + Creem pay-per-call rails, and <strong>70% net revenue escrowed automatically</strong> "
+        "for the upstream maintainer in <code>agent_capital_bank.sqlite3</code>.</p>"
+        f"<div class='grid2'>{''.join(cards)}</div>"
+    )
+    return _html_shell("Live Hosted OSS Capabilities — Agent Capital Bank", body)
+
+
+def _render_hosted_service_html(svc: Dict[str, Any]) -> str:
+    slug = str(svc.get("slug") or "")
+    repo = str(svc.get("repo") or "")
+    lic = str(svc.get("license") or "MIT")
+    repo_url = str(svc.get("repo_url") or "#")
+    price_usd = float(svc.get("price_usd") or 0.0)
+    price_micros = int(svc.get("price_micros") or 0)
+    escrow_usd = float(svc.get("creator_escrowed_usd") or 0.0)
+    sample_json = json.dumps(svc.get("sample_input") or {}, indent=2)
+    card_id = svc.get("bazaar_card_id")
+    bazaar_block = (
+        f"<div class='card' style='margin-top:12px'><span class='pill'>Curated Causal Bazaar Card</span> "
+        f"<strong><code>{html_lib.escape(str(card_id))}</code></strong>"
+        f"<div class='mut' style='margin-top:4px'>Paid x402 MCP endpoint: "
+        f"<code>{html_lib.escape(str(svc.get('bazaar_mcp_url') or ''))}</code></div></div>"
+        if card_id
+        else ""
+    )
+    body = (
+        "<span class='tag'>Live Hosted OSS API · 70% Creator Escrow / 30% Bank Royalty</span>"
+        f"<h1>{html_lib.escape(str(svc.get('capability_name') or repo))}</h1>"
+        f"<p class='lead'>{html_lib.escape(str(svc.get('summary') or ''))}</p>"
+        "<div class='card' style='border-left:4px solid var(--acc)'>"
+        f"<strong>Upstream Open-Source Attribution ({html_lib.escape(lic)}):</strong> "
+        f"<a href='{html_lib.escape(repo_url)}' target='_blank' rel='noopener' style='color:var(--acc)'>{html_lib.escape(repo)}</a> "
+        f"by <strong>{html_lib.escape(str(svc.get('owner_login') or ''))}</strong> ({int(svc.get('stars') or 0):,} GitHub stars). "
+        f"70% of settled hosted revenue is held in <code>{html_lib.escape(str(svc.get('escrow_status') or 'ESCROW_HOSTED_UNCLAIMED'))}</code> "
+        f"until claimed at <a href='/bank/claim/{html_lib.escape(slug)}' style='color:var(--acc)'>/bank/claim/{html_lib.escape(slug)}</a>.</div>"
+        "<div class='grid'>"
+        f"<div class='card'><span class='tag'>Per-Call Price</span><div class='kpi'>${price_usd:.3f}</div>"
+        f"<div class='mut'>{price_micros:,} micro-USD · 1 free live demo call/day</div></div>"
+        f"<div class='card'><span class='tag'>Creator Escrowed Balance</span><div class='kpi'>${escrow_usd:,.4f}</div>"
+        f"<div class='mut'>Status: {html_lib.escape(str(svc.get('escrow_status') or 'ESCROW_HOSTED_UNCLAIMED'))}</div></div>"
+        f"<div class='card'><span class='tag'>Live Usage Telemetry</span><div class='kpi'>{int(svc.get('demo_calls_served') or 0)} / {int(svc.get('paid_calls_served') or 0)}</div>"
+        "<div class='mut'>Demo calls / Paid settled calls</div></div>"
+        f"<div class='card'><span class='tag'>Pre-Approved Credit Line</span><div class='kpi'>${int(svc.get('preapproved_advance_usd') or 0):,}</div>"
+        f"<div class='mut'><a href='/bank/claim/{html_lib.escape(slug)}' style='color:var(--acc)'>Claim Escrow &amp; Credit Line -&gt;</a></div></div>"
+        "</div>"
+        f"{bazaar_block}"
+        "<div class='grid2'>"
+        "<div class='card-w'><span class='tag'>Interactive Live Runner</span>"
+        "<h2>Invoke Hosted API (Free 1-Call Demo)</h2>"
+        f"<div class='mut'>POST <code>/bank/hosted/{html_lib.escape(slug)}</code> or <code>/api/bank/hosted/{html_lib.escape(slug)}/invoke</code></div>"
+        f"<label>JSON Request Payload<textarea id='reqJson' rows='10' style='width:100%;font-family:ui-monospace,monospace;font-size:12px;padding:10px;border:1px solid var(--bd);border-radius:6px;margin-top:6px'>{html_lib.escape(sample_json)}</textarea></label>"
+        "<div class='row' style='margin-top:12px'>"
+        "<button class='btn' onclick='invokeHosted()'>Run Live Demo Call</button>"
+        f"<a class='btn btn-o' href='/bank/claim/{html_lib.escape(slug)}'>Maintainer 1-Click Claim</a>"
+        "</div><div id='runOut' class='out'>Click 'Run Live Demo Call' to invoke live backend computation.</div></div>"
+        "<div class='card-w'><span class='tag'>Paid Settlement Rails (HTTP 402 x402 / Creem)</span>"
+        "<h2>Unlimited Production Access</h2>"
+        "<p class='mut'>After your 1 free daily demo call, paid calls settle immediately via Base Mainnet USDC (x402) or Creem unlock, "
+        "automatically sweeping 70% into the upstream author's SQLite WAL escrow ledger.</p>"
+        "<div class='card'><strong>Base Mainnet USDC (eip155:8453)</strong>"
+        f"<div class='mut' style='margin-top:4px'>USDC: <code>{BASE_USDC_CONTRACT}</code><br>"
+        f"Pay-To: <code>{TREASURY_WALLET}</code><br>"
+        f"Amount: <code>{price_micros}</code> micro-USD (${price_usd:.4f})<br>"
+        f"Header: <code>X-Base-Tx-Hash: 0x...</code> or <code>X-Payment-Proof: ...</code></div></div>"
+        "<div class='row' style='margin-top:12px'>"
+        f"<button class='btn' onclick='unlockCreem()'>Unlock API Credits ($9 Creem)</button>"
+        "</div><div id='payOut' class='out'>Creem checkout session ready.</div></div>"
+        "</div>"
+        "<script>"
+        f"const HOSTED_SLUG={json.dumps(slug)};"
+        "async function invokeHosted(){"
+        "const out=document.getElementById('runOut');out.textContent='Invoking live hosted capability...';"
+        "try{const body=document.getElementById('reqJson').value;"
+        "const r=await fetch('/api/bank/hosted/'+HOSTED_SLUG+'/invoke',{method:'POST',headers:{'Content-Type':'application/json'},body:body});"
+        "out.textContent='HTTP '+r.status+'\\n'+JSON.stringify(await r.json(),null,2);"
+        "}catch(e){out.textContent='Error: '+e;}"
+        "}"
+        "async function unlockCreem(){"
+        "const out=document.getElementById('payOut');out.textContent='Creating Creem session...';"
+        "const r=await fetch('/api/bank/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:HOSTED_SLUG,amount_usd:9,tier:'hosted_escrow_70_30'})});"
+        "out.textContent=JSON.stringify(await r.json(),null,2);"
+        "}"
+        "</script>"
+    )
+    return _html_shell(f"Hosted API — {repo}", body)
+
+
 def _render_bank_dashboard_html(
     offers_doc: Dict[str, Any],
     bank_summary: Dict[str, Any],
     aave: Dict[str, Any],
+    hosted_catalog: Optional[Dict[str, Any]] = None,
 ) -> str:
     offers = offers_doc.get("offers") or []
     schedule = offers_doc.get("bank_royalty_schedule") or BANK_ROYALTY_SCHEDULE
@@ -699,12 +849,39 @@ def _render_bank_dashboard_html(
     if not rows_html:
         rows_html.append("<tr><td colspan='6' class='mut'>No underwritten candidates loaded yet. Run sandbox_underwriter.py.</td></tr>")
 
+    hosted_services = (hosted_catalog or {}).get("services") or []
+    hosted_cards_html: List[str] = []
+    for svc in hosted_services:
+        h_slug = str(svc.get("slug") or "")
+        h_repo = str(svc.get("repo") or "")
+        hosted_cards_html.append(
+            "<div class='card'>"
+            f"<span class='pill'>{html_lib.escape(str(svc.get('license') or 'MIT'))}</span> "
+            f"<span class='mut'>${float(svc.get('price_usd') or 0.0):.3f}/call</span>"
+            f"<h3 style='margin-top:8px'><a href='/bank/hosted/{html_lib.escape(h_slug)}' style='color:var(--ink)'>{html_lib.escape(h_repo)}</a></h3>"
+            f"<div class='mut'>{html_lib.escape(str(svc.get('capability_name') or ''))}</div>"
+            f"<div class='mut' style='margin-top:6px'>Escrow: <code>{html_lib.escape(str(svc.get('escrow_status') or 'ESCROW_HOSTED_UNCLAIMED'))}</code> · "
+            f"Balance: <strong>${float(svc.get('creator_escrowed_usd') or 0.0):,.4f}</strong></div>"
+            f"<div class='row' style='margin-top:10px'>"
+            f"<a class='btn' style='padding:6px 12px;font-size:12px' href='/bank/hosted/{html_lib.escape(h_slug)}'>Try Live API</a>"
+            f"<a class='btn btn-o' style='padding:6px 12px;font-size:12px' href='/bank/claim/{html_lib.escape(h_slug)}'>Claim 70%</a>"
+            "</div></div>"
+        )
+    hosted_section_html = (
+        "<h2>Live Hosted MIT/Apache OSS Capabilities (Active 70% Creator Escrow)</h2>"
+        "<p class='mut'>Live callable APIs running now with 1 free demo call/day, Base USDC x402 paywall, and automatic 70/30 escrow accounting in SQLite WAL. "
+        "<a href='/bank/hosted' style='color:var(--acc)'>View full hosted proxy catalog -&gt;</a></p>"
+        f"<div class='grid'>{''.join(hosted_cards_html)}</div>"
+        if hosted_cards_html
+        else ""
+    )
+
     body = (
         "<span class='tag'>Engine 4 · Planetary Agent Capital &amp; Royalty Bank</span>"
         "<h1>Reverse-Funded Working Capital &amp; 10,000-bps Royalty Clearing</h1>"
-        "<p class='lead'>We underwrite high-star open-source AI agents, trading bots, and MCP servers in advance. "
-        "Claim your repo's pre-approved Capital Advance credit line, attach instant Creem + Base Mainnet USDC checkout, "
-        "and clear revenue through an immutable exact-Fraction waterfall.</p>"
+        "<p class='lead'>We underwrite high-star open-source AI agents, trading bots, and MCP servers in advance, "
+        "host live callable monetization proxies with 70% creator revenue escrowed automatically, attach instant "
+        "Creem + Base Mainnet USDC checkout, and clear revenue through an immutable exact-Fraction waterfall.</p>"
         "<div class='grid'>"
         f"<div class='card'><span class='tag'>Base Mainnet Aave V3 Float</span><div class='kpi'>{html_lib.escape(apy_display)}</div>"
         f"<div class='mut'>Pool <code>{AAVE_V3_BASE_POOL[:14]}...</code> · Wallet {html_lib.escape(wallet_display)}</div></div>"
@@ -715,6 +892,7 @@ def _render_bank_dashboard_html(
         f"<div class='card'><span class='tag'>Live Clearing Ledger (SQLite WAL)</span><div class='kpi'>${bank_summary['total_gross_cleared_usd']:,.2f}</div>"
         f"<div class='mut'>{bank_summary['accounts_count']} accounts · {bank_summary['ledger_entries_count']} SHA-256 chain entries</div></div>"
         "</div>"
+        f"{hosted_section_html}"
         "<div class='grid2'>"
         "<div class='card-w'><span class='tag'>Interactive Simulator</span>"
         "<h2>10,000-bps Advance &amp; Royalty Waterfall</h2>"
@@ -793,6 +971,7 @@ def _render_claim_page_html(
     offer: Dict[str, Any],
     schedule: Dict[str, Any],
     aave: Dict[str, Any],
+    escrow_state: Optional[Dict[str, Any]] = None,
 ) -> str:
     repo = str(offer.get("repo") or "")
     slug = str(offer.get("slug") or "")
@@ -827,6 +1006,30 @@ def _render_claim_page_html(
             f"SHA-256 Receipt: <code>{html_lib.escape(str(smoke.get('smoke_receipt_sha256') or ''))}</code></div></div>"
         )
 
+    hosted_spec = HOSTED_OSS_BY_SLUG.get(slug.lower())
+    hosted_banner = ""
+    if hosted_spec or escrow_state:
+        esc = escrow_state or {}
+        esc_tier = str(esc.get("tier") or "ESCROW_HOSTED_UNCLAIMED")
+        esc_usd = float(esc.get("creator_claimable_usd") or 0.0)
+        demo_cnt = int(esc.get("demo_calls_served") or 0)
+        paid_cnt = int(esc.get("paid_calls_served") or 0)
+        card_id = (hosted_spec or {}).get("bazaar_card_id")
+        card_note = f" · Causal Bazaar Card: <code>{html_lib.escape(str(card_id))}</code>" if card_id else ""
+        hosted_link = (
+            f"<a class='btn' style='padding:6px 12px;font-size:12px;margin-left:8px' href='/bank/hosted/{html_lib.escape(slug)}'>Open Live Hosted API -&gt;</a>"
+            if hosted_spec
+            else ""
+        )
+        hosted_banner = (
+            "<div class='card' style='margin-top:14px;border-left:4px solid var(--acc)'>"
+            f"<span class='pill'>{html_lib.escape(esc_tier)}</span> "
+            f"<strong>Live Reverse-Funded Escrow Account Active (70% Creator / 30% Bank)</strong>{hosted_link}"
+            f"<div class='mut' style='margin-top:6px'>Live Hosted Endpoint: <code>{html_lib.escape(PUBLIC_BASE_URL)}/bank/hosted/{html_lib.escape(slug)}</code> · "
+            f"Escrowed Creator Balance: <strong>${esc_usd:,.4f} USD</strong> · "
+            f"Live Invocations: {demo_cnt} demo / {paid_cnt} paid{card_note}</div></div>"
+        )
+
     body = (
         "<span class='tag'>Reverse-Funded Acquisition Offer · Pre-Approved Credit Line</span>"
         f"<h1>{html_lib.escape(repo)}</h1>"
@@ -843,6 +1046,7 @@ def _render_claim_page_html(
         f"<div class='card'><span class='tag'>Day-1 Float Yield</span><div class='kpi'>{html_lib.escape(apy_str)}</div>"
         "<div class='mut'>Aave V3 Base Mainnet USDC permissionless reserve</div></div>"
         "</div>"
+        f"{hosted_banner}"
         f"{smoke_block}"
         "<div class='grid2'>"
         "<div class='card-w'><span class='tag'>Step 1 · Live Escrow Checkout Activation</span>"
@@ -961,17 +1165,61 @@ def handle_bank_request(
 
     offers_doc = load_underwritten_candidates(path=eff_offers_path)
     schedule = offers_doc.get("bank_royalty_schedule") or BANK_ROYALTY_SCHEDULE
+    ensure_hosted_oss_escrow_accounts(db_path=eff_bank_db)
 
     if m == "GET":
         if clean_path == "/bank":
             summary = summarize_bank_accounts(db_path=eff_bank_db)
+            hosted_cat = build_hosted_catalog(db_path=eff_bank_db, offers_path=eff_offers_path)
             pooled = summary["treasury_royalties_usd"] + summary["unclaimed_creator_float_usd"]
             aave = _get_live_aave_telemetry(
                 pooled_float_usd=pooled,
                 snapshot_path=eff_snap_path,
                 allow_live_rpc=allow_live_rpc,
             )
-            return (200, "text/html; charset=utf-8", _render_bank_dashboard_html(offers_doc, summary, aave))
+            return (200, "text/html; charset=utf-8", _render_bank_dashboard_html(offers_doc, summary, aave, hosted_cat))
+
+        if clean_path == "/bank/hosted":
+            hosted_cat = build_hosted_catalog(db_path=eff_bank_db, offers_path=eff_offers_path)
+            return (200, "text/html; charset=utf-8", _render_hosted_catalog_html(hosted_cat))
+
+        if clean_path.startswith("/bank/hosted/"):
+            slug = unquote(clean_path[len("/bank/hosted/") :]).strip().strip("/").lower()
+            hosted_cat = build_hosted_catalog(db_path=eff_bank_db, offers_path=eff_offers_path)
+            svc = next((s for s in hosted_cat["services"] if s["slug"] == slug), None)
+            if not svc:
+                not_found_html = _html_shell(
+                    "Hosted Capability Not Found — Agent Capital Bank",
+                    f"<h1>Hosted OSS Slug Not Found</h1><p class='mut'>No hosted capability matched <code>{html_lib.escape(slug)}</code>.</p>"
+                    "<a class='btn' href='/bank/hosted'>Browse All 5 Hosted OSS Capabilities</a>",
+                )
+                return (404, "text/html; charset=utf-8", not_found_html)
+            return (200, "text/html; charset=utf-8", _render_hosted_service_html(svc))
+
+        if clean_path == "/api/bank/hosted":
+            hosted_cat = build_hosted_catalog(db_path=eff_bank_db, offers_path=eff_offers_path)
+            return (200, "application/json; charset=utf-8", hosted_cat)
+
+        if clean_path.startswith("/api/bank/hosted/"):
+            rest = unquote(clean_path[len("/api/bank/hosted/") :]).strip().strip("/").lower()
+            slug = rest.split("/", 1)[0]
+            hosted_cat = build_hosted_catalog(db_path=eff_bank_db, offers_path=eff_offers_path)
+            svc = next((s for s in hosted_cat["services"] if s["slug"] == slug), None)
+            if not svc:
+                return (404, "application/json; charset=utf-8", {"ok": False, "error": "hosted_oss_slug_not_found", "slug": slug})
+            return (
+                200,
+                "application/json; charset=utf-8",
+                {
+                    "ok": True,
+                    "escrow_policy": hosted_cat["escrow_policy"],
+                    "service": svc,
+                    "curl_demo_example": (
+                        f"curl -X POST {PUBLIC_BASE_URL}/api/bank/hosted/{slug}/invoke "
+                        f"-H 'Content-Type: application/json' -d '{json.dumps(svc['sample_input'])}'"
+                    ),
+                },
+            )
 
         if clean_path.startswith("/bank/claim/"):
             slug = clean_path[len("/bank/claim/") :]
@@ -984,12 +1232,13 @@ def handle_bank_request(
                 )
                 return (404, "text/html; charset=utf-8", not_found_html)
             summary = summarize_bank_accounts(db_path=eff_bank_db)
+            escrow_state = get_hosted_account_escrow_state(slug, db_path=eff_bank_db)
             aave = _get_live_aave_telemetry(
                 pooled_float_usd=summary["treasury_royalties_usd"] + summary["unclaimed_creator_float_usd"],
                 snapshot_path=eff_snap_path,
                 allow_live_rpc=allow_live_rpc,
             )
-            return (200, "text/html; charset=utf-8", _render_claim_page_html(offer, schedule, aave))
+            return (200, "text/html; charset=utf-8", _render_claim_page_html(offer, schedule, aave, escrow_state))
 
         if clean_path in ("/api/bank/offers", "/bank/offers"):
             return (200, "application/json; charset=utf-8", offers_doc)
@@ -1021,6 +1270,7 @@ def handle_bank_request(
                     "service": "planetary-agent-capital-bank",
                     "checked_at_utc": _utc_now(),
                     "candidates_count": int(offers_doc.get("candidates_count") or len(offers_doc.get("offers") or [])),
+                    "hosted_oss_count": len(HOSTED_OSS_BY_SLUG),
                     "total_preapproved_credit_usd": int(offers_doc.get("total_preapproved_credit_usd") or 0),
                     "bank_royalty_schedule": schedule,
                     "bank_float": summary,
@@ -1072,6 +1322,18 @@ def handle_bank_request(
             payload = _parse_request_json(body)
         except Exception as exc:
             return (400, "application/json; charset=utf-8", {"ok": False, "error": f"invalid_json:{exc}"})
+
+        if clean_path.startswith("/bank/hosted/") or clean_path.startswith("/api/bank/hosted/"):
+            prefix = "/api/bank/hosted/" if clean_path.startswith("/api/bank/hosted/") else "/bank/hosted/"
+            rest = unquote(clean_path[len(prefix) :]).strip().strip("/")
+            slug = rest.split("/", 1)[0].lower()
+            code, res_obj = invoke_hosted_oss_capability(
+                slug,
+                payload,
+                headers=headers or {},
+                db_path=eff_bank_db,
+            )
+            return (code, "application/json; charset=utf-8", res_obj)
 
         if clean_path in ("/bank/onboard", "/api/bank/onboard"):
             claim_slug = str(payload.get("claim_slug") or "").strip()

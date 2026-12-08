@@ -4,16 +4,26 @@
   "scale": "civilization",
   "layer": "L2_sovereign_organism",
   "tier": "curated",
-  "morphology": "free-evolution: 4-engine-zero-box-sovereign-apex",
+  "morphology": "free-evolution: 4-engine-zero-box-sovereign-apex-v3",
   "repo_url": "https://github.com/pjrpjr/zero-box-sovereign-apex",
   "portal_url": "https://pjrpjr.github.io/zero-box-sovereign-apex/",
-  "hunting_loop_ref": "https://zerobox.fastmesh.dev (MCP: https://zerobox.fastmesh.dev/mcp) + systemd://racknerd/zero-box-sovereign-apex.service + https://pjrpjr.github.io/zero-box-sovereign-apex/",
+  "hunting_loop_ref": "https://zerobox.fastmesh.dev (MCP v3.0.0: https://zerobox.fastmesh.dev/mcp) + systemd://racknerd/zero-box-sovereign-apex.service + https://pjrpjr.github.io/zero-box-sovereign-apex/",
   "limb_contract": "AMBITION_CONTRACT.json (ambition-contract/2.0)",
-  "bazaar_pr": "https://github.com/pjrpjr/causal-bazaar-cards/pull/28",
+  "bazaar_pr": "https://github.com/pjrpjr/causal-bazaar-cards/pull/40",
+  "bazaar_prs_merged": [
+    "https://github.com/pjrpjr/causal-bazaar-cards/pull/28",
+    "https://github.com/pjrpjr/causal-bazaar-cards/pull/40"
+  ],
+  "external_distribution_repos": [
+    "https://github.com/pjrpjr/hyperliquid-whale-radar-cli",
+    "https://github.com/pjrpjr/sub-bleed-scanner-cli"
+  ],
   "byproduct_bazaar_ids": [
     "zero_box_precog_multi_registry_v1",
     "zero_box_viral_species_hook_miner_v1",
-    "zero_box_agent_royalty_float_bank_v1"
+    "zero_box_agent_royalty_float_bank_v1",
+    "bank_hosted_grid_signal_oracle_v1",
+    "bank_hosted_ffmpeg_pipeline_compiler_v1"
   ],
   "byproduct_receipts": {
     "zero_box_precog_multi_registry_v1": {
@@ -30,6 +40,18 @@
       "price_micros": 150000,
       "paid_run_id": "r_aebcdd236ab1",
       "fail_closed_run_id": "r_479f83c2827c"
+    },
+    "bank_hosted_grid_signal_oracle_v1": {
+      "price_micros": 100000,
+      "paid_run_id": "r_603fbb249633",
+      "fail_closed_run_id": "r_d40d12cc3748",
+      "x402scan_resource_id": "04b2438a-925c-4b69-89e1-4494b4c64458"
+    },
+    "bank_hosted_ffmpeg_pipeline_compiler_v1": {
+      "price_micros": 50000,
+      "paid_run_id": "r_ecaa48eecf23",
+      "fail_closed_run_id": "r_745aa6fa7688",
+      "x402scan_resource_id": "bc105c70-3bf5-42d8-8df1-95ee01814b66"
     }
   },
   "hard_gates": ["G-40", "G-41"],

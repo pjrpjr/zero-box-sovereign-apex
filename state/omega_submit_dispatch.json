@@ -1,42 +1,105 @@
 {
-  "rebalanced_at_utc": "2026-12-07T22:07:55Z",
+  "schema_version": "zero-box-governor-dispatch/2.0",
+  "rebalanced_at_utc": "2026-12-08T12:03:19Z",
   "rule": "80_20_cash_velocity_winner_take_most",
-  "treasury_available_usd": 0.0,
+  "treasury_available_usd": 13.195,
+  "treasury_available_exact": "2639/200",
   "r0_g00_self_unlock_100usd_ready": false,
   "r0_g00_action": "ACCUMULATING_FIRST_100_USD",
   "killed_48h_tracks": [],
+  "killed_48h_scars": [],
+  "allocation_sum_pct": 100,
+  "omega_cp_status": {
+    "available": true,
+    "checked_at_utc": "2026-12-08T12:03:19Z",
+    "schema_version": "omega-cp-status/1.1.0",
+    "status_updated_at": "2026-12-08T12:02:23Z",
+    "platform": "darwin",
+    "host_load_avg": [
+      10.68,
+      18.22,
+      15.62
+    ],
+    "active_gemini_5h_pct": 13,
+    "active_claude_5h_pct": 100,
+    "pending_jobs_count": 26
+  },
   "omega_submit_priorities": [
     {
-      "track_id": "engine4_agent_capital_bank",
-      "engine_name": "PlanetaryAgentCapitalBank",
-      "compute_pct": 40,
-      "capital_pct": 40,
-      "cash_velocity": 0.0,
-      "capital_usd": 0.0
-    },
-    {
+      "rank": 1,
+      "bucket": "WINNER_80",
       "track_id": "engine2_precog_cannon",
       "engine_name": "CausalPrecognitionCannon",
-      "compute_pct": 40,
-      "capital_pct": 40,
-      "cash_velocity": 0.0,
-      "capital_usd": 0.0
+      "age_hours": 0.0,
+      "compute_pct": 60,
+      "capital_pct": 60,
+      "omega_cp_priority": 1,
+      "cash_velocity": 26.39,
+      "cash_velocity_exact": "2639/100",
+      "settleable_usd": 13.195,
+      "external_proofs_count": 4,
+      "capital_usd": 7.92,
+      "capital_usd_exact": "7917/1000"
     },
     {
+      "rank": 2,
+      "bucket": "WINNER_80",
+      "track_id": "engine4_agent_capital_bank",
+      "engine_name": "PlanetaryAgentCapitalBank",
+      "age_hours": 0.0,
+      "compute_pct": 20,
+      "capital_pct": 20,
+      "omega_cp_priority": 2,
+      "cash_velocity": 0.0,
+      "cash_velocity_exact": "0/1",
+      "settleable_usd": 0.0,
+      "external_proofs_count": 5,
+      "capital_usd": 2.64,
+      "capital_usd_exact": "2639/1000"
+    },
+    {
+      "rank": 3,
+      "bucket": "EXPLORER_20",
       "track_id": "engine3_c_end_viral_factory",
       "engine_name": "NegativeCACSpeciesFactory",
+      "age_hours": 0.0,
       "compute_pct": 10,
       "capital_pct": 10,
+      "omega_cp_priority": 6,
       "cash_velocity": 0.0,
-      "capital_usd": 0.0
+      "cash_velocity_exact": "0/1",
+      "settleable_usd": 0.0,
+      "external_proofs_count": 0,
+      "capital_usd": 1.32,
+      "capital_usd_exact": "2639/2000"
     },
     {
+      "rank": 4,
+      "bucket": "EXPLORER_20",
       "track_id": "engine1_receivables_factoring",
       "engine_name": "OPMReceivablesFactoring",
+      "age_hours": 0.0,
       "compute_pct": 10,
       "capital_pct": 10,
+      "omega_cp_priority": 7,
       "cash_velocity": 0.0,
-      "capital_usd": 0.0
+      "cash_velocity_exact": "0/1",
+      "settleable_usd": 0.0,
+      "external_proofs_count": 0,
+      "capital_usd": 1.32,
+      "capital_usd_exact": "2639/2000"
     }
-  ]
+  ],
+  "omega_cp_meta_sync": {
+    "synced": true,
+    "meta_key": "zero_box_governor_80_20",
+    "returncode": 0
+  },
+  "dispatch_sha256": "55ed57b3042c75b0915d77c37e05e3e493a4cb4b7644c9743bffcfb4470a04fb",
+  "omega_submit_execution": {
+    "armed": false,
+    "dispatched": false,
+    "deduplicated": false,
+    "reason": "SUBMIT_NOT_ARMED"
+  }
 }

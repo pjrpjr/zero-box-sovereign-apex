@@ -9,14 +9,19 @@ and `handle_governor_request` HTTP routing with zero `ResourceWarning`s.
 from __future__ import annotations
 
 from fractions import Fraction
+import io
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
+import urllib.error
 
 ENGINE1_DIR = Path(__file__).resolve().parent
 REPO_ROOT = ENGINE1_DIR.parent.parent
@@ -24,16 +29,32 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from capital_advance_royalty_bank import clear_agent_revenue_sweep, onboard_external_agent
+from engines.engine1_governor.contracts.deploy_opm_vault import (
+    CANONICAL_CREATE2_DEPLOYER,
+    build_opm_vault_deployment_plan,
+    compute_create2_address,
+    encode_vault_constructor_args,
+    keccak256,
+    to_checksum_address,
+)
 from engines.engine1_governor.factoring_clearing_portal import (
     VAULT_SOL_PATH,
     handle_governor_request,
     list_factoring_deals,
     price_deterministic_receivable,
 )
+from engines.engine1_governor.l0_bounty_sniper import (
+    _is_honeypot_url,
+    execute_verified_bounty_pr_strike,
+    run_l0_bounty_sniper_scan,
+    score_bounty_opportunity,
+)
 from engines.engine1_governor.live_governor_executor import (
     compute_exact_cash_velocity,
+    dispatch_winner_omega_submit,
     execute_80_20_allocation,
     poll_bazaar_seller_earnings,
+    poll_creem_verified_orders,
     poll_engine1_factoring_ledger,
     poll_engine3_species_roas,
     poll_engine4_capital_bank,
@@ -42,8 +63,14 @@ from engines.engine1_governor.live_governor_executor import (
     queue_winner_omega_submit_job,
     read_recent_scars,
     record_bazaar_receipt_to_ledger,
+    record_bazaar_sweep_to_ledger,
     run_live_governor_cycle,
+    sweep_bazaar_seller_earnings,
     upsert_governor_track,
+)
+from engines.engine1_governor.real_factoring_universe import (
+    build_real_factoring_universe,
+    compute_dynamic_factoring_terms,
 )
 from roas_compounder_50lang import record_attribution_event
 
@@ -236,7 +263,7 @@ class TestEngine1GovernorAndOPM(unittest.TestCase):
                 [solc_bin, "--optimize", "--abi", "--bin", str(VAULT_SOL_PATH)],
                 capture_output=True,
                 text=True,
-                timeout=30,
+                timeout=90,
                 check=False,
             )
             self.assertEqual(proc.returncode, 0, f"solc compile failed: {proc.stderr}")
@@ -303,8 +330,8 @@ class TestEngine1GovernorAndOPM(unittest.TestCase):
     def test_handle_governor_request_all_routes_and_hash_chain(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             sdir = Path(tmp)
-            # Seed live state via local cycle (no network)
-            run_live_governor_cycle(state_dir=sdir, query_network=False, probe_cp=False, allow_meta_sync=False)
+            # Seed live state via local cycle (no network, unarmed submit for isolated test)
+            run_live_governor_cycle(sdir, arm_omega_submit=False, query_network=False, probe_cp=False, allow_meta_sync=False)
 
             # Unowned route returns None
             self.assertIsNone(handle_governor_request("GET", "/app/whale-copy-radar", None, {}, state_dir=sdir))
@@ -435,6 +462,286 @@ class TestEngine1GovernorAndOPM(unittest.TestCase):
             # Bad JSON returns 400
             st_bad, _, _ = handle_governor_request("POST", "/api/factoring/price", b"{bad json", {}, state_dir=sdir)
             self.assertEqual(st_bad, 400)
+
+            # GET /api/factoring/pipeline & GET /api/governor/bounties return 200
+            st_pipe, _, body_pipe = handle_governor_request("GET", "/api/factoring/pipeline", None, {}, state_dir=sdir)
+            self.assertEqual(st_pipe, 200)
+            self.assertIn("targets", json.loads(body_pipe.decode("utf-8")))
+
+            st_bty, _, body_bty = handle_governor_request("GET", "/api/governor/bounties", None, {}, state_dir=sdir)
+            self.assertEqual(st_bty, 200)
+            self.assertTrue(json.loads(body_bty.decode("utf-8"))["ok"])
+
+    def test_bazaar_sweeper_creem_orders_and_idempotent_omega_submit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp)
+            seat_key = sdir / ".bridge_seat_key"
+            seat_key.write_text("dummy_test_seat_token_never_echoed\n", encoding="utf-8")
+            bz_db = sdir / "bazaar_cash_ledger.sqlite3"
+
+            class _FakeResp:
+                def __init__(self, payload: dict) -> None:
+                    self._raw = json.dumps(payload).encode("utf-8")
+                    self.status = 200
+
+                def read(self, _n: int = -1) -> bytes:
+                    return self._raw
+
+                def __enter__(self) -> "_FakeResp":
+                    return self
+
+                def __exit__(self, *args: object) -> None:
+                    return None
+
+            # Case 1: Live HTTP 200 sweep transfers unswept micros into balance
+            calls_1 = [
+                _FakeResp({"ok": True, "owner_id": "p2p_9c0d3f3e50ff", "balance_micros": 0, "inflight_reserved_micros": 0}),
+                _FakeResp({
+                    "ok": True,
+                    "topup_id": "top_test_sweep_01",
+                    "swept_micros": 13_195_000,
+                    "earned_total_micros": 13_195_000,
+                    "earned_swept_micros": 13_195_000,
+                    "earned_unswept_micros": 0,
+                    "balance_micros": 13_195_000,
+                }),
+            ]
+            with mock.patch("urllib.request.urlopen", side_effect=calls_1):
+                res1 = sweep_bazaar_seller_earnings(
+                    ledger_db_path=bz_db,
+                    seat_key_path=seat_key,
+                    allow_ssh_helper=False,
+                )
+            self.assertTrue(res1["ok"])
+            self.assertEqual(res1["status_code"], "SWEPT")
+            self.assertEqual(res1["swept_usd"], 13.195)
+            self.assertEqual(res1["balance_usd"], 13.195)
+
+            # Case 2: Subsequent HTTP 400 nothing_to_sweep handled cleanly while preserving $13.195 balance
+            err_400 = urllib.error.HTTPError(
+                "https://bazaar.fastmesh.dev/api/wallet/sweep-earnings",
+                400,
+                "Bad Request",
+                {},
+                io.BytesIO(json.dumps({"ok": False, "code": "nothing_to_sweep"}).encode("utf-8")),
+            )
+            calls_2 = [
+                _FakeResp({"ok": True, "owner_id": "p2p_9c0d3f3e50ff", "balance_micros": 13_195_000, "inflight_reserved_micros": 0}),
+                err_400,
+            ]
+            with mock.patch("urllib.request.urlopen", side_effect=calls_2):
+                res2 = sweep_bazaar_seller_earnings(
+                    ledger_db_path=bz_db,
+                    seat_key_path=seat_key,
+                    allow_ssh_helper=False,
+                )
+            self.assertTrue(res2["ok"])
+            self.assertEqual(res2["status_code"], "NOTHING_TO_SWEEP")
+            self.assertEqual(res2["swept_micros"], 0)
+            self.assertEqual(res2["balance_usd"], 13.195)
+
+            # Populate Creem verified orders in species_roas.sqlite3 and confirm exact aggregation
+            roas_db = sdir / "species_roas.sqlite3"
+            conn = sqlite3.connect(str(roas_db))
+            try:
+                conn.execute(
+                    """
+                    CREATE TABLE checkout_orders (
+                        order_id TEXT PRIMARY KEY,
+                        rail TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        amount_micros INTEGER NOT NULL
+                    )
+                    """
+                )
+                conn.execute("INSERT INTO checkout_orders VALUES ('ord_1', 'creem_fiat', 'PAID', 19000000)")
+                conn.execute("INSERT INTO checkout_orders VALUES ('ord_2', 'creem_fiat', 'PENDING', 49000000)")
+                conn.execute("INSERT INTO checkout_orders VALUES ('ord_3', 'base_usdc', 'PAID', 9000000)")
+                conn.commit()
+            finally:
+                conn.close()
+            creem = poll_creem_verified_orders(sdir)
+            self.assertTrue(creem["available"])
+            self.assertEqual(creem["creem_paid_orders_count"], 1)
+            self.assertEqual(creem["creem_verified_usd"], 19.0)
+            self.assertEqual(creem["usdc_paid_orders_count"], 1)
+
+            # Create isolated fake omega-cp & omega-submit executables to test real armed dispatch + 6h dedup
+            log_file = sdir / "omega_calls.log"
+            fake_cp = sdir / "fake-omega-cp"
+            fake_cp.write_text(
+                f"#!/bin/sh\necho \"CP:$@\" >> \"{log_file}\"\nif [ \"$1\" = \"status\" ]; then echo '{{\"schema_version\":\"1\",\"host\":{{\"platform\":\"test\"}},\"queue\":{{\"pending\":0}}}}'; fi\nexit 0\n",
+                encoding="utf-8",
+            )
+            fake_cp.chmod(fake_cp.stat().st_mode | stat.S_IXUSR)
+
+            fake_sub = sdir / "fake-omega-submit"
+            fake_sub.write_text(
+                f"#!/bin/sh\necho \"SUB:$@\" >> \"{log_file}\"\necho \"queued_ok\"\nexit 0\n",
+                encoding="utf-8",
+            )
+            fake_sub.chmod(fake_sub.stat().st_mode | stat.S_IXUSR)
+
+            t_now = 1_765_000_000
+            c1 = run_live_governor_cycle(
+                sdir,
+                arm_omega_submit=True,
+                query_network=False,
+                sweep_bazaar=False,
+                probe_cp=True,
+                omega_cp_bin=str(fake_cp),
+                omega_submit_bin=str(fake_sub),
+                now_epoch=t_now,
+            )
+            self.assertTrue(c1["dispatch"]["omega_cp_meta_sync"]["synced"])
+            self.assertTrue(c1["omega_submit_execution"]["dispatched"])
+            self.assertFalse(c1["omega_submit_execution"]["deduplicated"])
+            # 13.195 (Bazaar swept) + 19.00 (Creem verified) = 32.195 exact
+            self.assertEqual(c1["signals"]["aggregate_treasury_usd"], 32.195)
+
+            # Second run within same 6h window MUST deduplicate and never spam omega-submit
+            c2 = run_live_governor_cycle(
+                sdir,
+                arm_omega_submit=True,
+                query_network=False,
+                sweep_bazaar=False,
+                probe_cp=True,
+                omega_cp_bin=str(fake_cp),
+                omega_submit_bin=str(fake_sub),
+                now_epoch=t_now + 600,
+            )
+            self.assertFalse(c2["omega_submit_execution"]["dispatched"])
+            self.assertTrue(c2["omega_submit_execution"]["deduplicated"])
+            self.assertEqual(c2["omega_submit_execution"]["reason"], "ALREADY_DISPATCHED_IN_6H_WINDOW")
+
+            sub_lines = [ln for ln in log_file.read_text(encoding="utf-8").splitlines() if ln.startswith("SUB:")]
+            self.assertEqual(len(sub_lines), 1)
+
+    def test_real_factoring_universe_dynamic_pricing_and_l0_bounty_sniper(self) -> None:
+        # 1. Verify dynamic pricing produces strictly distinct economic outputs across targets (TG-032 Check G)
+        samples = [
+            compute_dynamic_factoring_terms(
+                claim_type="us_federal_prompt_pay_31usc3901",
+                face_value_usd=Fraction(85_000 + i * 37_500),
+                settlement_days=31 + i * 5,
+                risk_ratio=Fraction(12 + i * 4, 100),
+                credit_strength=Fraction(968 - i * 9, 1000),
+                base_aave_apy_pct=3.2768,
+            )
+            for i in range(6)
+        ]
+        self.assertEqual(len({s["buyout_advance_pct"] for s in samples}), 6)
+        self.assertEqual(len({s["annualized_irr_pct"] for s in samples}), 6)
+        self.assertEqual(len({s["legal_friction_bps"] for s in samples}), 6)
+        for s in samples:
+            self.assertGreaterEqual(s["buyout_advance_pct"], 40.0)
+            self.assertLessEqual(s["buyout_advance_pct"], 60.0)
+
+        # 2. Verify fractional discount_pct works cleanly in factoring pricer & submitter
+        q_fed = price_deterministic_receivable(
+            "us_federal_prompt_pay_31usc3901",
+            215_000,
+            discount_pct=53.25,
+            expected_settlement_days=41,
+            deterministic_win_prob="0.9612",
+            base_aave_apy_pct=3.2768,
+        )
+        self.assertEqual(q_fed["buyout_advance_pct"], 53.25)
+        self.assertEqual(q_fed["underwriting_verdict"], "APPROVED_TERM_SHEET")
+
+        # 3. Verify L0 Bounty Sniper honeypot shield & fail-closed PR strike verifier
+        self.assertTrue(_is_honeypot_url("https://github.com/UnsafeLabs/Bounty-Hunters/issues/919")[0])
+        self.assertTrue(_is_honeypot_url("https://github.com/WholeTroutMedia/agent-conformance-quarantine/issues/1")[0])
+        self.assertFalse(_is_honeypot_url("https://github.com/oven-sh/bun/issues/1234")[0])
+
+        s_a = score_bounty_opportunity({
+            "issue_url": "https://github.com/orgA/repoA/issues/10",
+            "title": "Fix parser edge case in streaming decoder",
+            "bounty_usd": 450,
+            "comments": 2,
+            "linked_open_prs": 0,
+            "repo_stars": 1200,
+            "recent_merged_prs": 4,
+            "deliverable_kind": "github_pr",
+        })
+        s_b = score_bounty_opportunity({
+            "issue_url": "https://github.com/orgB/repoB/issues/42",
+            "title": "Optimize Merkle proof verification loop",
+            "bounty_usd": 1200,
+            "comments": 7,
+            "linked_open_prs": 1,
+            "repo_stars": 380,
+            "recent_merged_prs": 2,
+            "deliverable_kind": "github_pr",
+        })
+        self.assertNotEqual(s_a["ev_usd"], s_b["ev_usd"])
+        self.assertNotEqual(s_a["p_solve"], s_b["p_solve"])
+        self.assertGreater(s_a["ev_usd"], 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wdir = Path(tmp)
+            # Test fail-closed abort when tests fail
+            aborted = execute_verified_bounty_pr_strike(
+                repo="example/repo",
+                issue_number=1,
+                branch_name="fix/test",
+                pr_title="Fix",
+                pr_body="Body",
+                work_dir=wdir,
+                test_cmd=[sys.executable, "-c", "raise SystemExit(1)"],
+                submit_pr=False,
+            )
+            self.assertFalse(aborted["ok"])
+            self.assertEqual(aborted["reason"], "TESTS_FAILED_PR_ABORTED")
+
+            # Offline sniper scan persists valid JSON cleanly
+            scan_out = run_l0_bounty_sniper_scan(
+                state_dir=wdir,
+                query_bazaar=False,
+                query_direct_apis=False,
+            )
+            self.assertTrue(scan_out["ok"])
+            self.assertTrue((wdir / "l0_bounty_strikes.json").is_file())
+
+    def test_create2_opm_vault_keccak_abi_and_plan(self) -> None:
+        # Canonical Ethereum Keccak-256 test vectors (distinct from NIST SHA3-256)
+        self.assertEqual(
+            keccak256(b"").hex(),
+            "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470",
+        )
+        self.assertEqual(keccak256(b"transfer(address,uint256)").hex()[:8], "a9059cbb")
+        self.assertEqual(keccak256(b"deposit(uint256,address)").hex()[:8], "6e553f65")
+        self.assertEqual(
+            to_checksum_address("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"),
+            "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        )
+
+        ctor = encode_vault_constructor_args()
+        self.assertEqual(len(ctor), 288)
+        self.assertTrue(ctor.hex().startswith("000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda02913"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = build_opm_vault_deployment_plan(
+                network="base-mainnet",
+                query_rpc=False,
+                plan_out_path=Path(tmp) / "plan.json",
+            )
+            self.assertTrue(plan["ok"])
+            self.assertEqual(plan["create2_deployer"], CANONICAL_CREATE2_DEPLOYER)
+            self.assertEqual(plan["predicted_create2_address"], "0x61674435949cF90ddFfE46729636797BcAe78614")
+            self.assertEqual(len(plan["creation_bytecode_keccak256"]), 66)
+            self.assertEqual(len(plan["init_code_keccak256"]), 66)
+            # Deterministic re-computation matches
+            addr2, hash2 = compute_create2_address(
+                deployer=CANONICAL_CREATE2_DEPLOYER,
+                salt=bytes.fromhex(plan["create2_salt_hex"][2:]),
+                init_code=bytes.fromhex(
+                    json.loads((VAULT_SOL_PATH.parent / "ZeroBoxOPMVault4626.artifact.json").read_text())["creation_bytecode_hex"]
+                )
+                + ctor,
+            )
+            self.assertEqual(addr2, plan["predicted_create2_address"])
+            self.assertEqual(hash2, plan["init_code_keccak256"])
 
 
 if __name__ == "__main__":

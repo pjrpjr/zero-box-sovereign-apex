@@ -37,7 +37,7 @@ REPO_ROOT = ENGINE1_DIR.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from net_pipe import fetch_json_with_receipt, json_rpc_call
+from net_pipe import _racknerd_py, fetch_json_with_receipt, is_us_cloud_host, json_rpc_call
 from sovereign_yield_float import (
     AAVE_V3_BASE_POOL,
     BASE_RPC_URL,
@@ -55,6 +55,13 @@ DEFAULT_ROAS_DB = DEFAULT_STATE_DIR / "species_roas.sqlite3"
 DEFAULT_BANK_DB = DEFAULT_STATE_DIR / "agent_capital_bank.sqlite3"
 DEFAULT_FACTORING_DB = DEFAULT_STATE_DIR / "factoring_clearing.sqlite3"
 DEFAULT_LIVE_STATE_PATH = DEFAULT_STATE_DIR / "engine1_governor_live.json"
+DEFAULT_L0_BOUNTY_STRIKES_PATH = DEFAULT_STATE_DIR / "l0_bounty_strikes.json"
+DEFAULT_BRIDGE_SEAT_KEY_PATH = Path("/root/ainaive-work/bazaar-hand-runner/state/.bridge_seat_key")
+CREEM_ORDER_DB_CANDIDATES: Tuple[str, ...] = (
+    "species_roas.sqlite3",
+    "creem_orders.sqlite3",
+    "species_checkout_orders.sqlite3",
+)
 
 BAZAAR_STORE_URL = os.environ.get("BAZAAR_STORE_URL", "https://bazaar.fastmesh.dev").rstrip("/")
 DEFAULT_BAZAAR_SELLER_ID = os.environ.get("APEX_BAZAAR_SELLER_ID", "p2p_9c0d3f3e50ff")
@@ -64,6 +71,40 @@ DEFAULT_SELLER_CARD_IDS: Tuple[str, ...] = (
     "zero_box_agent_royalty_float_bank_v1",
 )
 MICROS_PER_USD = Fraction(1_000_000)
+
+# Operational track scheduling parameters (no synthetic revenue fabrication; revenue comes strictly from live DBs/APIs)
+TRACK_SCHEDULE_PROFILES: Dict[str, Dict[str, Any]] = {
+    "engine2_precog_cannon": {
+        "engine_name": "CausalPrecognitionCannon",
+        "baseline_p_clear": Fraction(35, 100),
+        "days_to_cash": Fraction(1),
+        "compute_cost": Fraction(1, 2),
+    },
+    "engine3_c_end_viral_factory": {
+        "engine_name": "NegativeCACSpeciesFactory",
+        "baseline_p_clear": Fraction(95, 100),
+        "days_to_cash": Fraction(1),
+        "compute_cost": Fraction(1, 4),
+    },
+    "engine4_agent_capital_bank": {
+        "engine_name": "PlanetaryAgentCapitalBank",
+        "baseline_p_clear": Fraction(99, 100),
+        "days_to_cash": Fraction(1),
+        "compute_cost": Fraction(1, 4),
+    },
+    "engine1_receivables_factoring": {
+        "engine_name": "OPMReceivablesFactoring",
+        "baseline_p_clear": Fraction(88, 100),
+        "days_to_cash": Fraction(45),
+        "compute_cost": Fraction(1, 5),
+    },
+    "l0_bounty_seed_ignition": {
+        "engine_name": "L0BountySeedSniper",
+        "baseline_p_clear": Fraction(65, 100),
+        "days_to_cash": Fraction(7),
+        "compute_cost": Fraction(1, 10),
+    },
+}
 
 
 def _utc_now() -> str:
@@ -123,6 +164,21 @@ def _init_governor_db(db_path: Path) -> sqlite3.Connection:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS governor_submit_dedup (
+            dedup_key TEXT PRIMARY KEY,
+            job_id TEXT NOT NULL,
+            track_id TEXT NOT NULL,
+            priority INTEGER NOT NULL,
+            window_id TEXT NOT NULL,
+            submitted INTEGER NOT NULL,
+            returncode INTEGER,
+            stdout_snippet TEXT NOT NULL DEFAULT '',
+            created_at_utc TEXT NOT NULL
+        )
+        """
+    )
     return conn
 
 
@@ -141,6 +197,22 @@ def _init_bazaar_ledger_db(db_path: Path) -> sqlite3.Connection:
             paid_micros INTEGER NOT NULL,
             receipt_sig TEXT NOT NULL,
             created_at TEXT NOT NULL,
+            recorded_at_utc TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS bazaar_wallet_sweeps (
+            sweep_id TEXT PRIMARY KEY,
+            seller_id TEXT NOT NULL,
+            topup_id TEXT NOT NULL,
+            swept_micros INTEGER NOT NULL,
+            earned_total_micros INTEGER,
+            earned_swept_micros INTEGER,
+            earned_unswept_micros INTEGER,
+            balance_micros INTEGER,
+            status_code TEXT NOT NULL,
             recorded_at_utc TEXT NOT NULL
         )
         """
@@ -322,6 +394,366 @@ def record_bazaar_receipt_to_ledger(
         conn.close()
 
 
+def record_bazaar_sweep_to_ledger(
+    *,
+    seller_id: str,
+    topup_id: str,
+    swept_micros: int,
+    earned_total_micros: Optional[int],
+    earned_swept_micros: Optional[int],
+    earned_unswept_micros: Optional[int],
+    balance_micros: Optional[int],
+    status_code: str,
+    ledger_db_path: Path = DEFAULT_BAZAAR_LEDGER_DB,
+) -> None:
+    """Idempotently record a Bazaar seller wallet sweep or live balance observation into SQLite WAL."""
+    ts = _utc_now()
+    sweep_key = topup_id.strip() if topup_id and topup_id.strip() else f"obs:{seller_id}:{status_code}"
+    conn = _init_bazaar_ledger_db(ledger_db_path)
+    try:
+        conn.execute(
+            """
+            INSERT INTO bazaar_wallet_sweeps
+            (sweep_id, seller_id, topup_id, swept_micros, earned_total_micros,
+             earned_swept_micros, earned_unswept_micros, balance_micros, status_code, recorded_at_utc)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(sweep_id) DO UPDATE SET
+                swept_micros=excluded.swept_micros,
+                earned_total_micros=COALESCE(excluded.earned_total_micros, bazaar_wallet_sweeps.earned_total_micros),
+                earned_swept_micros=COALESCE(excluded.earned_swept_micros, bazaar_wallet_sweeps.earned_swept_micros),
+                earned_unswept_micros=COALESCE(excluded.earned_unswept_micros, bazaar_wallet_sweeps.earned_unswept_micros),
+                balance_micros=COALESCE(excluded.balance_micros, bazaar_wallet_sweeps.balance_micros),
+                status_code=excluded.status_code,
+                recorded_at_utc=excluded.recorded_at_utc
+            """,
+            (
+                sweep_key,
+                seller_id,
+                topup_id or "",
+                int(swept_micros),
+                int(earned_total_micros) if earned_total_micros is not None else None,
+                int(earned_swept_micros) if earned_swept_micros is not None else None,
+                int(earned_unswept_micros) if earned_unswept_micros is not None else None,
+                int(balance_micros) if balance_micros is not None else None,
+                str(status_code),
+                ts,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def summarize_bazaar_wallet_sweeps(
+    ledger_db_path: Path = DEFAULT_BAZAAR_LEDGER_DB,
+    *,
+    seller_id: str = DEFAULT_BAZAAR_SELLER_ID,
+) -> Dict[str, Any]:
+    """Summarize durable Bazaar 0%-rake sweep receipts & latest observed seller balance."""
+    if not ledger_db_path.is_file():
+        return {
+            "available": False,
+            "sweeps_count": 0,
+            "total_swept_micros": None,
+            "latest_balance_micros": None,
+            "max_earned_total_micros": None,
+            "last_topup_id": None,
+            "last_recorded_at_utc": None,
+        }
+    conn = _init_bazaar_ledger_db(ledger_db_path)
+    try:
+        agg = conn.execute(
+            """
+            SELECT
+                SUM(CASE WHEN topup_id != '' AND swept_micros > 0 THEN 1 ELSE 0 END),
+                COALESCE(SUM(CASE WHEN topup_id != '' AND swept_micros > 0 THEN swept_micros ELSE 0 END), 0),
+                MAX(earned_total_micros),
+                MAX(balance_micros)
+            FROM bazaar_wallet_sweeps
+            WHERE seller_id = ?
+            """,
+            (seller_id,),
+        ).fetchone()
+        latest_row = conn.execute(
+            """
+            SELECT balance_micros, topup_id, recorded_at_utc
+            FROM bazaar_wallet_sweeps
+            WHERE seller_id = ?
+            ORDER BY recorded_at_utc DESC
+            LIMIT 1
+            """,
+            (seller_id,),
+        ).fetchone()
+        last_topup = conn.execute(
+            """
+            SELECT topup_id
+            FROM bazaar_wallet_sweeps
+            WHERE seller_id = ? AND topup_id != ''
+            ORDER BY recorded_at_utc DESC
+            LIMIT 1
+            """,
+            (seller_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+
+    if latest_row is None:
+        return {
+            "available": False,
+            "sweeps_count": 0,
+            "total_swept_micros": None,
+            "latest_balance_micros": None,
+            "max_earned_total_micros": None,
+            "last_topup_id": None,
+            "last_recorded_at_utc": None,
+        }
+    sweeps_cnt = int(agg[0] or 0)
+    total_swept = int(agg[1] or 0)
+    max_earned = int(agg[2]) if agg[2] is not None else None
+    latest_bal = int(latest_row[0]) if latest_row[0] is not None else (int(agg[3]) if agg[3] is not None else None)
+    return {
+        "available": True,
+        "sweeps_count": sweeps_cnt,
+        "total_swept_micros": total_swept,
+        "latest_balance_micros": latest_bal,
+        "max_earned_total_micros": max_earned,
+        "last_topup_id": str(last_topup[0]) if last_topup and last_topup[0] else None,
+        "last_recorded_at_utc": str(latest_row[2]) if latest_row[2] else None,
+    }
+
+
+def _read_seat_key_in_memory(seat_key_path: Optional[Path] = None) -> str:
+    """Load Bazaar bridge seat key strictly into memory (NEVER log, return, or echo)."""
+    if seat_key_path is not None and seat_key_path.is_file():
+        try:
+            return seat_key_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            return ""
+    env_key = os.environ.get("BAZAAR_SELLER_KEY", "").strip()
+    if env_key:
+        return env_key
+    if DEFAULT_BRIDGE_SEAT_KEY_PATH.is_file():
+        try:
+            return DEFAULT_BRIDGE_SEAT_KEY_PATH.read_text(encoding="utf-8").strip()
+        except OSError:
+            return ""
+    return ""
+
+
+def sweep_bazaar_seller_earnings(
+    *,
+    seller_id: str = DEFAULT_BAZAAR_SELLER_ID,
+    store_base_url: str = BAZAAR_STORE_URL,
+    ledger_db_path: Path = DEFAULT_BAZAAR_LEDGER_DB,
+    seat_key_path: Optional[Path] = None,
+    allow_ssh_helper: bool = True,
+    timeout_s: int = 15,
+) -> Dict[str, Any]:
+    """Check `/whoami` and sweep 0%-rake seller earnings via `POST /api/wallet/sweep-earnings`.
+
+    Loads `.bridge_seat_key` strictly in memory (on RackNerd directly or via zero-echo
+    in-memory SSH helper when run locally on Mac). NEVER echoes or logs raw credentials.
+    Handles HTTP 400 `nothing_to_sweep` cleanly as `swept_micros=0`.
+    """
+    import urllib.error
+    import urllib.request
+
+    ts = _utc_now()
+    base = store_base_url.rstrip("/")
+    local_key = _read_seat_key_in_memory(seat_key_path)
+
+    def _call_direct(api_key: str) -> Dict[str, Any]:
+        hdrs = {
+            "Authorization": f"Bearer {api_key}",
+            "X-API-Key": api_key,
+            "Content-Type": "application/json",
+            "User-Agent": "ZeroBoxGovernorSweeper/2.0",
+        }
+        whoami_obj: Dict[str, Any] = {}
+        try:
+            req_w = urllib.request.Request(f"{base}/whoami", headers=hdrs, method="GET")
+            with urllib.request.urlopen(req_w, timeout=timeout_s) as resp:
+                whoami_obj = json.loads(resp.read(16384).decode("utf-8", "replace"))
+        except urllib.error.HTTPError as exc:
+            try:
+                return {"ok": False, "error": f"whoami_http_{exc.code}", "status_code": "WHOAMI_ERROR"}
+            finally:
+                exc.close()
+        except Exception as exc:
+            return {"ok": False, "error": f"whoami_err:{exc}", "status_code": "WHOAMI_ERROR"}
+
+        owner_id = str(whoami_obj.get("owner_id") or seller_id)
+        pre_balance = int(whoami_obj["balance_micros"]) if whoami_obj.get("balance_micros") is not None else None
+        inflight = (
+            int(whoami_obj["inflight_reserved_micros"])
+            if whoami_obj.get("inflight_reserved_micros") is not None
+            else None
+        )
+
+        sweep_req = urllib.request.Request(
+            f"{base}/api/wallet/sweep-earnings",
+            data=b"{}",
+            headers=hdrs,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(sweep_req, timeout=timeout_s) as sresp:
+                sdata = json.loads(sresp.read(16384).decode("utf-8", "replace"))
+                swept_m = int(sdata.get("swept_micros") or 0)
+                bal_m = int(sdata["balance_micros"]) if sdata.get("balance_micros") is not None else pre_balance
+                return {
+                    "ok": bool(sdata.get("ok", True)),
+                    "owner_id": owner_id,
+                    "status_code": "SWEPT" if swept_m > 0 else "NO_DELTA",
+                    "topup_id": str(sdata.get("topup_id") or ""),
+                    "swept_micros": swept_m,
+                    "earned_total_micros": (
+                        int(sdata["earned_total_micros"]) if sdata.get("earned_total_micros") is not None else None
+                    ),
+                    "earned_swept_micros": (
+                        int(sdata["earned_swept_micros"]) if sdata.get("earned_swept_micros") is not None else None
+                    ),
+                    "earned_unswept_micros": (
+                        int(sdata["earned_unswept_micros"]) if sdata.get("earned_unswept_micros") is not None else 0
+                    ),
+                    "balance_micros": bal_m,
+                    "inflight_reserved_micros": inflight,
+                    "transport": "direct_in_memory",
+                }
+        except urllib.error.HTTPError as exc:
+            try:
+                err_raw = exc.read(4096).decode("utf-8", "replace")
+            finally:
+                exc.close()
+            err_obj: Dict[str, Any] = {}
+            try:
+                err_obj = json.loads(err_raw)
+            except ValueError:
+                err_obj = {}
+            code = str(err_obj.get("code") or "")
+            if exc.code == 400 and code == "nothing_to_sweep":
+                return {
+                    "ok": True,
+                    "owner_id": owner_id,
+                    "status_code": "NOTHING_TO_SWEEP",
+                    "topup_id": "",
+                    "swept_micros": 0,
+                    "earned_total_micros": None,
+                    "earned_swept_micros": None,
+                    "earned_unswept_micros": 0,
+                    "balance_micros": pre_balance,
+                    "inflight_reserved_micros": inflight,
+                    "transport": "direct_in_memory",
+                }
+            return {
+                "ok": False,
+                "owner_id": owner_id,
+                "status_code": f"SWEEP_HTTP_{exc.code}",
+                "error": code or f"http_{exc.code}",
+                "balance_micros": pre_balance,
+                "transport": "direct_in_memory",
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "owner_id": owner_id,
+                "status_code": "SWEEP_ERROR",
+                "error": str(exc),
+                "balance_micros": pre_balance,
+                "transport": "direct_in_memory",
+            }
+
+    outcome: Dict[str, Any]
+    if local_key:
+        outcome = _call_direct(local_key)
+    elif not is_us_cloud_host() and allow_ssh_helper and seat_key_path is None:
+        # Execute zero-echo sweep strictly inside RackNerd process memory so key never crosses SSH stdout
+        remote_worker = (
+            "import json,sys,urllib.request,urllib.error\n"
+            "from pathlib import Path\n"
+            "cfg=json.loads(sys.stdin.read())\n"
+            "kp=Path(cfg['key_path'])\n"
+            "if not kp.is_file():\n"
+            "  print(json.dumps({'ok':False,'status_code':'SEAT_KEY_MISSING'})); sys.exit(0)\n"
+            "k=kp.read_text(encoding='utf-8').strip()\n"
+            "base=cfg['base'].rstrip('/')\n"
+            "hdrs={'Authorization':f'Bearer {k}','X-API-Key':k,'Content-Type':'application/json','User-Agent':'ZeroBoxGovSweeper/2.0'}\n"
+            "try:\n"
+            "  with urllib.request.urlopen(urllib.request.Request(base+'/whoami',headers=hdrs,method='GET'),timeout=cfg['timeout']) as r:\n"
+            "    w=json.loads(r.read(16384).decode('utf-8','replace'))\n"
+            "except Exception as e:\n"
+            "  print(json.dumps({'ok':False,'status_code':'WHOAMI_ERROR','error':str(e)})); sys.exit(0)\n"
+            "owner=str(w.get('owner_id') or cfg['seller_id'])\n"
+            "pre_bal=int(w['balance_micros']) if w.get('balance_micros') is not None else None\n"
+            "infl=int(w['inflight_reserved_micros']) if w.get('inflight_reserved_micros') is not None else None\n"
+            "try:\n"
+            "  with urllib.request.urlopen(urllib.request.Request(base+'/api/wallet/sweep-earnings',data=b'{}',headers=hdrs,method='POST'),timeout=cfg['timeout']) as r:\n"
+            "    s=json.loads(r.read(16384).decode('utf-8','replace'))\n"
+            "    sm=int(s.get('swept_micros') or 0)\n"
+            "    out={'ok':bool(s.get('ok',True)),'owner_id':owner,'status_code':'SWEPT' if sm>0 else 'NO_DELTA','topup_id':str(s.get('topup_id') or ''),'swept_micros':sm,'earned_total_micros':s.get('earned_total_micros'),'earned_swept_micros':s.get('earned_swept_micros'),'earned_unswept_micros':s.get('earned_unswept_micros',0),'balance_micros':s.get('balance_micros',pre_bal),'inflight_reserved_micros':infl,'transport':'racknerd_in_memory_helper'}\n"
+            "    print(json.dumps(out))\n"
+            "except urllib.error.HTTPError as e:\n"
+            "  raw=e.read(4096).decode('utf-8','replace')\n"
+            "  try: eo=json.loads(raw)\n"
+            "  except Exception: eo={}\n"
+            "  if e.code==400 and eo.get('code')=='nothing_to_sweep':\n"
+            "    print(json.dumps({'ok':True,'owner_id':owner,'status_code':'NOTHING_TO_SWEEP','topup_id':'','swept_micros':0,'earned_total_micros':None,'earned_swept_micros':None,'earned_unswept_micros':0,'balance_micros':pre_bal,'inflight_reserved_micros':infl,'transport':'racknerd_in_memory_helper'}))\n"
+            "  else:\n"
+            "    print(json.dumps({'ok':False,'owner_id':owner,'status_code':f'SWEEP_HTTP_{e.code}','error':str(eo.get('code') or e.code),'balance_micros':pre_bal,'transport':'racknerd_in_memory_helper'}))\n"
+            "except Exception as e:\n"
+            "  print(json.dumps({'ok':False,'owner_id':owner,'status_code':'SWEEP_ERROR','error':str(e),'balance_micros':pre_bal,'transport':'racknerd_in_memory_helper'}))\n"
+        )
+        outcome = _racknerd_py(
+            remote_worker,
+            {
+                "key_path": str(DEFAULT_BRIDGE_SEAT_KEY_PATH),
+                "base": base,
+                "seller_id": seller_id,
+                "timeout": timeout_s,
+            },
+            timeout_s=timeout_s + 12,
+        )
+    else:
+        outcome = {
+            "ok": False,
+            "owner_id": seller_id,
+            "status_code": "SEAT_KEY_UNAVAILABLE",
+            "swept_micros": None,
+            "balance_micros": None,
+            "transport": "none",
+        }
+
+    outcome["checked_at_utc"] = ts
+    if outcome.get("swept_micros") is not None:
+        outcome["swept_usd"] = _micros_to_usd_float(int(outcome["swept_micros"]))
+    else:
+        outcome["swept_usd"] = None
+    if outcome.get("balance_micros") is not None:
+        outcome["balance_usd"] = _micros_to_usd_float(int(outcome["balance_micros"]))
+    else:
+        outcome["balance_usd"] = None
+
+    if outcome.get("ok") and outcome.get("balance_micros") is not None:
+        record_bazaar_sweep_to_ledger(
+            seller_id=str(outcome.get("owner_id") or seller_id),
+            topup_id=str(outcome.get("topup_id") or ""),
+            swept_micros=int(outcome.get("swept_micros") or 0),
+            earned_total_micros=(
+                int(outcome["earned_total_micros"]) if outcome.get("earned_total_micros") is not None else None
+            ),
+            earned_swept_micros=(
+                int(outcome["earned_swept_micros"]) if outcome.get("earned_swept_micros") is not None else None
+            ),
+            earned_unswept_micros=(
+                int(outcome["earned_unswept_micros"]) if outcome.get("earned_unswept_micros") is not None else None
+            ),
+            balance_micros=int(outcome["balance_micros"]),
+            status_code=str(outcome.get("status_code") or "OBSERVED"),
+            ledger_db_path=ledger_db_path,
+        )
+    return outcome
+
+
 def poll_bazaar_seller_earnings(
     *,
     seller_id: str = DEFAULT_BAZAAR_SELLER_ID,
@@ -410,7 +842,7 @@ def poll_bazaar_seller_earnings(
         except Exception as exc:
             api_errors.append(f"x402_credit:{exc}")
 
-    # Summarize durable SQLite WAL ledger for seller_id
+    # Summarize durable SQLite WAL ledger + wallet sweeps for seller_id
     ledger_available = ledger_db_path.is_file()
     ledger_total_micros: Optional[int] = None
     ledger_external_micros: Optional[int] = None
@@ -435,10 +867,22 @@ def poll_bazaar_seller_earnings(
         finally:
             conn.close()
 
+    sweep_summary = summarize_bazaar_wallet_sweeps(ledger_db_path, seller_id=seller_id)
+    wallet_balance_micros = sweep_summary.get("latest_balance_micros")
+    max_earned_micros = sweep_summary.get("max_earned_total_micros")
+
     api_ok = api_success_count > 0
-    best_micros = ledger_total_micros if ledger_total_micros is not None else (
-        sum(c["recent_verified_paid_micros"] for c in live_cards) if api_ok else None
-    )
+    candidate_micros: List[int] = []
+    if ledger_total_micros is not None:
+        candidate_micros.append(ledger_total_micros)
+    elif api_ok:
+        candidate_micros.append(sum(c["recent_verified_paid_micros"] for c in live_cards))
+    if wallet_balance_micros is not None:
+        candidate_micros.append(int(wallet_balance_micros))
+    if max_earned_micros is not None:
+        candidate_micros.append(int(max_earned_micros))
+
+    best_micros = max(candidate_micros) if candidate_micros else None
     return {
         "ok": api_ok or ledger_available,
         "api_ok": api_ok,
@@ -449,12 +893,87 @@ def poll_bazaar_seller_earnings(
         "cards": live_cards,
         "verified_earnings_micros": best_micros,
         "verified_earnings_usd": _micros_to_usd_float(best_micros),
+        "receipt_ledger_micros": ledger_total_micros,
+        "wallet_balance_micros": wallet_balance_micros,
+        "wallet_balance_usd": _micros_to_usd_float(wallet_balance_micros),
+        "total_swept_micros": sweep_summary.get("total_swept_micros"),
+        "total_swept_usd": _micros_to_usd_float(sweep_summary.get("total_swept_micros")),
+        "last_sweep_topup_id": sweep_summary.get("last_topup_id"),
         "external_caller_earnings_micros": ledger_external_micros,
         "external_caller_earnings_usd": _micros_to_usd_float(ledger_external_micros),
         "verified_paid_runs": ledger_paid_runs,
         "x402_wallet_credit_micros": x402_credit_micros,
         "x402_wallet_credit_usd": _micros_to_usd_float(x402_credit_micros),
         "errors": api_errors,
+    }
+
+
+def poll_creem_verified_orders(state_dir: Path = DEFAULT_STATE_DIR) -> Dict[str, Any]:
+    """Read LIVE verified PAID Creem & Base USDC checkout orders from Engine 3 SQLite WAL."""
+    ts = _utc_now()
+    found_dbs: List[str] = []
+    seen_orders: Dict[str, Tuple[str, int]] = {}
+    for fname in CREEM_ORDER_DB_CANDIDATES:
+        db_path = state_dir / fname
+        if not db_path.is_file():
+            continue
+        conn = sqlite3.connect(str(db_path), timeout=10.0)
+        try:
+            tbl = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='checkout_orders'"
+            ).fetchone()
+            if not tbl:
+                continue
+            found_dbs.append(str(db_path))
+            rows = conn.execute(
+                "SELECT order_id, rail, amount_micros FROM checkout_orders WHERE status = 'PAID'"
+            ).fetchall()
+            for oid, rail, amt in rows:
+                seen_orders[str(oid)] = (str(rail or "").lower(), int(amt or 0))
+        finally:
+            conn.close()
+
+    if not found_dbs:
+        return {
+            "available": False,
+            "checked_at_utc": ts,
+            "db_paths": [],
+            "creem_paid_orders_count": None,
+            "creem_verified_micros": None,
+            "creem_verified_usd": None,
+            "usdc_paid_orders_count": None,
+            "usdc_verified_micros": None,
+            "total_paid_orders_count": None,
+            "total_paid_micros": None,
+            "total_paid_usd": None,
+        }
+
+    creem_cnt = 0
+    creem_micros = 0
+    usdc_cnt = 0
+    usdc_micros = 0
+    total_micros = 0
+    for rail, amt in seen_orders.values():
+        total_micros += amt
+        if "creem" in rail:
+            creem_cnt += 1
+            creem_micros += amt
+        elif "usdc" in rail or "base" in rail:
+            usdc_cnt += 1
+            usdc_micros += amt
+
+    return {
+        "available": True,
+        "checked_at_utc": ts,
+        "db_paths": found_dbs,
+        "creem_paid_orders_count": creem_cnt,
+        "creem_verified_micros": creem_micros,
+        "creem_verified_usd": _micros_to_usd_float(creem_micros),
+        "usdc_paid_orders_count": usdc_cnt,
+        "usdc_verified_micros": usdc_micros,
+        "total_paid_orders_count": len(seen_orders),
+        "total_paid_micros": total_micros,
+        "total_paid_usd": _micros_to_usd_float(total_micros),
     }
 
 
@@ -718,8 +1237,11 @@ def poll_live_treasury_signals(
     rpc_url: str = BASE_RPC_URL,
     store_base_url: str = BAZAAR_STORE_URL,
     query_network: bool = True,
+    sweep_bazaar: bool = False,
+    seat_key_path: Optional[Path] = None,
+    allow_ssh_helper: bool = True,
 ) -> Dict[str, Any]:
-    """Poll all live Engine 1 treasury signals across on-chain Base, Bazaar, Engine 3, Engine 4, and Factoring."""
+    """Poll all live Engine 1 treasury signals across on-chain Base, Bazaar, Creem, Engine 3, Engine 4, and Factoring."""
     base_bal = (
         poll_base_usdc_balance(wallet=wallet, rpc_url=rpc_url)
         if query_network
@@ -744,6 +1266,15 @@ def poll_live_treasury_signals(
             "error": "network_poll_skipped",
         }
     )
+    bazaar_sweep: Optional[Dict[str, Any]] = None
+    if sweep_bazaar:
+        bazaar_sweep = sweep_bazaar_seller_earnings(
+            seller_id=seller_id,
+            store_base_url=store_base_url,
+            ledger_db_path=state_dir / "bazaar_cash_ledger.sqlite3",
+            seat_key_path=seat_key_path,
+            allow_ssh_helper=allow_ssh_helper,
+        )
     bazaar_earn = poll_bazaar_seller_earnings(
         seller_id=seller_id,
         ledger_db_path=state_dir / "bazaar_cash_ledger.sqlite3",
@@ -751,6 +1282,7 @@ def poll_live_treasury_signals(
         wallet=wallet,
         query_live_api=query_network,
     )
+    creem_orders = poll_creem_verified_orders(state_dir)
     engine3 = poll_engine3_species_roas(state_dir / "species_roas.sqlite3")
     engine4 = poll_engine4_capital_bank(state_dir / "agent_capital_bank.sqlite3")
     factoring = poll_engine1_factoring_ledger(state_dir / "factoring_clearing.sqlite3")
@@ -764,9 +1296,16 @@ def poll_live_treasury_signals(
     if bazaar_earn.get("verified_earnings_micros") is not None:
         total_micros += int(bazaar_earn["verified_earnings_micros"])
         observed_sources.append("bazaar_seller_earnings")
-    if engine3.get("total_revenue_micros") is not None:
-        total_micros += int(engine3["total_revenue_micros"])
+    e3_rev_m = int(engine3["total_revenue_micros"]) if engine3.get("total_revenue_micros") is not None else None
+    creem_m = int(creem_orders["creem_verified_micros"]) if creem_orders.get("creem_verified_micros") is not None else None
+    if e3_rev_m is not None:
+        total_micros += e3_rev_m
         observed_sources.append("engine3_species_roas")
+    if creem_m is not None:
+        # Avoid double-counting Creem orders already booked in Engine 3 species_metrics
+        unbooked_creem = creem_m if e3_rev_m is None else max(0, creem_m - e3_rev_m)
+        total_micros += unbooked_creem
+        observed_sources.append("creem_verified_orders")
     if engine4.get("treasury_royalty_micros") is not None:
         total_micros += int(engine4["treasury_royalty_micros"])
         observed_sources.append("engine4_bank_royalties")
@@ -785,7 +1324,9 @@ def poll_live_treasury_signals(
         "aggregate_treasury_usd": round(float(total_frac), 6) if total_frac is not None else None,
         "base_usdc": base_bal,
         "aave_v3_hurdle": aave_hurdle,
+        "bazaar_sweep": bazaar_sweep,
         "bazaar_seller": bazaar_earn,
+        "creem_orders": creem_orders,
         "engine3_species": engine3,
         "engine4_bank": engine4,
         "engine1_factoring": factoring,
@@ -914,6 +1455,7 @@ def queue_winner_omega_submit_job(
     cwd: Path = REPO_ROOT,
     priority: int = 2,
     engine: str = "auto",
+    job_id: Optional[str] = None,
     allow_submit: bool = False,
     omega_submit_bin: str = "omega-submit",
     timeout_s: int = 10,
@@ -930,6 +1472,7 @@ def queue_winner_omega_submit_job(
             "track_id": track_id,
             "priority": int(priority),
             "engine": engine,
+            "job_id": job_id,
             "reason": "SUBMIT_REQUIRES_EXPLICIT_ARM",
         }
     resolved = shutil.which(omega_submit_bin)
@@ -939,6 +1482,7 @@ def queue_winner_omega_submit_job(
             "track_id": track_id,
             "priority": int(priority),
             "engine": engine,
+            "job_id": job_id,
             "reason": "omega_submit_binary_not_on_host",
         }
     cmd = [
@@ -951,17 +1495,160 @@ def queue_winner_omega_submit_job(
         str(engine),
         "--tags",
         f"zero-box-governor,{track_id}",
-        "--prompt",
-        clean_prompt,
     ]
+    if job_id:
+        cmd.extend(["--job-id", str(job_id)])
+    cmd.extend(["--prompt", clean_prompt])
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
     return {
         "submitted": proc.returncode == 0,
         "track_id": track_id,
         "priority": int(priority),
         "engine": engine,
+        "job_id": job_id,
         "returncode": proc.returncode,
         "stdout": (proc.stdout or "").strip()[:300],
+    }
+
+
+def dispatch_winner_omega_submit(
+    dispatch_manifest: Mapping[str, Any],
+    *,
+    db_path: Path = DEFAULT_GOV_DB,
+    now_epoch: Optional[int] = None,
+    arm_omega_submit: bool = False,
+    omega_cp_bin: str = "omega-cp",
+    omega_submit_bin: str = "omega-submit",
+    cwd: Path = REPO_ROOT,
+    window_seconds: int = 21_600,
+) -> Dict[str, Any]:
+    """Idempotently dispatch the #1 cash-velocity WINNER_80 track via `omega-submit` (1 job per 6h window)."""
+    if not arm_omega_submit:
+        return {"armed": False, "dispatched": False, "deduplicated": False, "reason": "SUBMIT_NOT_ARMED"}
+
+    priorities = list(dispatch_manifest.get("omega_submit_priorities") or [])
+    winners = [p for p in priorities if p.get("bucket") == "WINNER_80"]
+    if not winners:
+        return {"armed": True, "dispatched": False, "deduplicated": False, "reason": "NO_ACTIVE_WINNER_TRACK"}
+
+    top = winners[0]
+    track_id = str(top.get("track_id") or "")
+    vel = float(top.get("cash_velocity") or 0.0)
+    proofs = int(top.get("external_proofs_count") or 0)
+    if vel <= 0.0 and proofs <= 0:
+        return {
+            "armed": True,
+            "dispatched": False,
+            "deduplicated": False,
+            "track_id": track_id,
+            "reason": "NO_POSITIVE_VELOCITY_OR_EXTERNAL_PROOF",
+        }
+
+    ts_epoch = int(now_epoch if now_epoch is not None else datetime.now(timezone.utc).timestamp())
+    window_id = f"w{ts_epoch // max(60, int(window_seconds))}"
+    dedup_key = f"{track_id}:{window_id}"
+    job_id = "zb-gov-" + hashlib.sha256(dedup_key.encode("utf-8")).hexdigest()[:10]
+    priority = int(top.get("omega_cp_priority") or 1)
+
+    conn = _init_governor_db(db_path)
+    try:
+        existing = conn.execute(
+            "SELECT job_id, submitted, created_at_utc FROM governor_submit_dedup WHERE dedup_key = ?",
+            (dedup_key,),
+        ).fetchone()
+        if existing:
+            return {
+                "armed": True,
+                "dispatched": False,
+                "deduplicated": True,
+                "track_id": track_id,
+                "window_id": window_id,
+                "job_id": str(existing[0]),
+                "previous_submitted": bool(existing[1]),
+                "previous_at_utc": str(existing[2]),
+                "reason": "ALREADY_DISPATCHED_IN_6H_WINDOW",
+            }
+    finally:
+        conn.close()
+
+    # Check live omega-cp pending queue to avoid duplicating across hosts/restarts
+    cp_resolved = shutil.which(omega_cp_bin)
+    if cp_resolved:
+        try:
+            lproc = subprocess.run(
+                [cp_resolved, "list", "--status", "pending", "--limit", "50"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if lproc.returncode == 0 and (job_id in lproc.stdout or f"zero-box-governor,{track_id}" in lproc.stdout):
+                return {
+                    "armed": True,
+                    "dispatched": False,
+                    "deduplicated": True,
+                    "track_id": track_id,
+                    "window_id": window_id,
+                    "job_id": job_id,
+                    "reason": "ALREADY_PENDING_IN_OMEGA_CP",
+                }
+        except Exception:
+            pass
+
+    prompt = (
+        f"[Engine 1 Governor 80/20 Priority Shift] Allocate {top.get('compute_pct')}% compute & "
+        f"{top.get('capital_pct')}% capital (${top.get('capital_usd')}) to champion track `{track_id}` "
+        f"(engine={top.get('engine_name')}, cash_velocity={top.get('cash_velocity')} $/day/$, "
+        f"settleable=${top.get('settleable_usd')}, ext_proofs={proofs}, window={window_id}). "
+        "Execute next irreversible external cash/settlement action cleanly and persist proof."
+    )
+    sub = queue_winner_omega_submit_job(
+        track_id=track_id,
+        prompt=prompt,
+        cwd=cwd,
+        priority=priority,
+        engine="auto",
+        job_id=job_id,
+        allow_submit=True,
+        omega_submit_bin=omega_submit_bin,
+    )
+    # Record attempt in dedup table when actually submitted (or binary present) to guarantee idempotency
+    if sub.get("submitted"):
+        conn = _init_governor_db(db_path)
+        try:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO governor_submit_dedup
+                (dedup_key, job_id, track_id, priority, window_id, submitted, returncode, stdout_snippet, created_at_utc)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    dedup_key,
+                    job_id,
+                    track_id,
+                    priority,
+                    window_id,
+                    1,
+                    sub.get("returncode"),
+                    str(sub.get("stdout") or "")[:300],
+                    _utc_now(),
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    return {
+        "armed": True,
+        "dispatched": bool(sub.get("submitted")),
+        "deduplicated": False,
+        "track_id": track_id,
+        "window_id": window_id,
+        "job_id": job_id,
+        "priority": priority,
+        "returncode": sub.get("returncode"),
+        "reason": "DISPATCHED" if sub.get("submitted") else str(sub.get("reason") or "SUBMIT_FAILED"),
+        "stdout": sub.get("stdout", ""),
     }
 
 
@@ -1082,6 +1769,7 @@ def execute_80_20_allocation(
     now_epoch: Optional[int] = None,
     omega_cp_status: Optional[Mapping[str, Any]] = None,
     allow_meta_sync: bool = False,
+    omega_cp_bin: str = "omega-cp",
 ) -> Dict[str, Any]:
     """Run exact-Fraction 80/20 allocation, enforce 48h kill switch -> scar ledger, write dispatch."""
     ts_epoch = int(now_epoch if now_epoch is not None else datetime.now(timezone.utc).timestamp())
@@ -1241,7 +1929,11 @@ def execute_80_20_allocation(
             "omega_submit_priorities": priorities,
         }
 
-        sync_res = sync_dispatch_to_omega_cp(dispatch_manifest, allow_meta_sync=allow_meta_sync)
+        sync_res = sync_dispatch_to_omega_cp(
+            dispatch_manifest,
+            omega_cp_bin=omega_cp_bin,
+            allow_meta_sync=allow_meta_sync,
+        )
         dispatch_manifest["omega_cp_meta_sync"] = sync_res
 
         dispatch_sha = hashlib.sha256(
@@ -1293,55 +1985,126 @@ def read_recent_scars(scar_log_path: Path = DEFAULT_SCAR_LOG, limit: int = 20) -
     return out[-max(1, int(limit)) :][::-1]
 
 
+def _load_l0_bounty_signal(state_dir: Path) -> Dict[str, Any]:
+    path = state_dir / "l0_bounty_strikes.json"
+    if not path.is_file():
+        return {"available": False, "submitted_prs_count": 0, "top_ev_usd": Fraction(0), "candidates_count": 0}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"available": False, "submitted_prs_count": 0, "top_ev_usd": Fraction(0), "candidates_count": 0}
+    strikes = doc.get("submitted_strikes") or []
+    submitted_prs = [s for s in strikes if isinstance(s, dict) and s.get("pr_url")]
+    cands = doc.get("ranked_candidates") or []
+    ev_sum = sum(Fraction(str(s.get("ev_usd") or 0)) for s in submitted_prs)
+    return {
+        "available": True,
+        "submitted_prs_count": len(submitted_prs),
+        "top_ev_usd": ev_sum,
+        "candidates_count": len(cands),
+    }
+
+
 def run_live_governor_cycle(
+    state_dir: Path | str = DEFAULT_STATE_DIR,
+    arm_omega_submit: bool = True,
     *,
-    state_dir: Path = DEFAULT_STATE_DIR,
     wallet: str = TREASURY_WALLET,
     seller_id: str = DEFAULT_BAZAAR_SELLER_ID,
     query_network: bool = True,
     probe_cp: bool = True,
-    allow_meta_sync: bool = False,
+    allow_meta_sync: Optional[bool] = None,
+    sweep_bazaar: Optional[bool] = None,
+    seat_key_path: Optional[Path] = None,
+    allow_ssh_helper: bool = True,
+    omega_cp_bin: str = "omega-cp",
+    omega_submit_bin: str = "omega-submit",
     now_epoch: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Execute one full Engine 1 live telemetry poll + 80/20 allocation + 48h kill switch."""
-    state_dir.mkdir(parents=True, exist_ok=True)
-    gov_db = state_dir / "free_energy_governor.sqlite3"
-    dispatch_path = state_dir / "omega_submit_dispatch.json"
-    scar_log_path = state_dir / "scar_ledger.jsonl"
-    live_out_path = state_dir / "engine1_governor_live.json"
+    """Execute full Engine 1 live sweep + telemetry poll + 80/20 allocation + omega-submit + 48h kill switch."""
+    sdir = Path(state_dir)
+    sdir.mkdir(parents=True, exist_ok=True)
+    gov_db = sdir / "free_energy_governor.sqlite3"
+    dispatch_path = sdir / "omega_submit_dispatch.json"
+    scar_log_path = sdir / "scar_ledger.jsonl"
+    live_out_path = sdir / "engine1_governor_live.json"
+
+    do_sweep = query_network if sweep_bazaar is None else bool(sweep_bazaar)
+    do_meta_sync = bool(arm_omega_submit) if allow_meta_sync is None else bool(allow_meta_sync)
 
     signals = poll_live_treasury_signals(
-        state_dir=state_dir,
+        state_dir=sdir,
         wallet=wallet,
         seller_id=seller_id,
         query_network=query_network,
+        sweep_bazaar=do_sweep,
+        seat_key_path=seat_key_path,
+        allow_ssh_helper=allow_ssh_helper,
     )
-    cp_status = probe_omega_cp_status() if probe_cp else None
+    cp_status = probe_omega_cp_status(omega_cp_bin=omega_cp_bin) if probe_cp else None
 
     # Derive live per-engine track telemetry strictly from polled SQLite/API state (zero synthetic fills)
     bazaar = signals["bazaar_seller"]
+    creem = signals["creem_orders"]
     eng3 = signals["engine3_species"]
     eng4 = signals["engine4_bank"]
     fact = signals["engine1_factoring"]
+    l0_sig = _load_l0_bounty_signal(sdir)
 
-    bazaar_usd = Fraction(int(bazaar["verified_earnings_micros"]), 1_000_000) if bazaar.get("verified_earnings_micros") is not None else Fraction(0)
-    bazaar_runs = int(bazaar.get("verified_paid_runs") or 0)
+    bazaar_usd = (
+        Fraction(int(bazaar["verified_earnings_micros"]), 1_000_000)
+        if bazaar.get("verified_earnings_micros") is not None
+        else Fraction(0)
+    )
+    bazaar_runs = int(bazaar.get("verified_paid_runs") or 0) + (
+        1 if (bazaar.get("wallet_balance_micros") or 0) > 0 else 0
+    )
 
-    e3_rev = Fraction(int(eng3["total_revenue_micros"]), 1_000_000) if eng3.get("total_revenue_micros") is not None else Fraction(0)
-    e3_spend = Fraction(int(eng3["total_spend_micros"]), 1_000_000) if eng3.get("total_spend_micros") is not None else Fraction(0)
-    e3_convs = int(eng3.get("paid_conversions") or 0)
+    e3_rev = (
+        Fraction(int(eng3["total_revenue_micros"]), 1_000_000)
+        if eng3.get("total_revenue_micros") is not None
+        else Fraction(0)
+    )
+    creem_rev = (
+        Fraction(int(creem["creem_verified_micros"]), 1_000_000)
+        if creem.get("creem_verified_micros") is not None
+        else Fraction(0)
+    )
+    e3_total_rev = max(e3_rev, creem_rev)
+    e3_spend = (
+        Fraction(int(eng3["total_spend_micros"]), 1_000_000)
+        if eng3.get("total_spend_micros") is not None
+        else Fraction(0)
+    )
+    e3_convs = max(int(eng3.get("paid_conversions") or 0), int(creem.get("total_paid_orders_count") or 0))
 
-    e4_royalty = Fraction(int(eng4["treasury_royalty_micros"]), 1_000_000) if eng4.get("treasury_royalty_micros") is not None else Fraction(0)
-    e4_adv = Fraction(int(eng4["outstanding_advances_micros"]), 1_000_000) if eng4.get("outstanding_advances_micros") is not None else Fraction(0)
+    e4_royalty = (
+        Fraction(int(eng4["treasury_royalty_micros"]), 1_000_000)
+        if eng4.get("treasury_royalty_micros") is not None
+        else Fraction(0)
+    )
+    e4_adv = (
+        Fraction(int(eng4["outstanding_advances_micros"]), 1_000_000)
+        if eng4.get("outstanding_advances_micros") is not None
+        else Fraction(0)
+    )
     e4_accts = int(eng4.get("accounts_count") or 0)
 
-    f_profit = Fraction(int(fact["realized_profit_micros"]), 1_000_000) if fact.get("realized_profit_micros") is not None else Fraction(0)
-    f_locked = Fraction(int(fact["total_buyout_micros"]), 1_000_000) if fact.get("total_buyout_micros") is not None else Fraction(0)
+    f_profit = (
+        Fraction(int(fact["realized_profit_micros"]), 1_000_000)
+        if fact.get("realized_profit_micros") is not None
+        else Fraction(0)
+    )
+    f_locked = (
+        Fraction(int(fact["total_buyout_micros"]), 1_000_000)
+        if fact.get("total_buyout_micros") is not None
+        else Fraction(0)
+    )
     f_deals = int(fact.get("deals_count") or 0)
 
     # Check Engine 2 verified capsules if DB exists
     e2_proofs = 0
-    cap_db = state_dir / "precog_capsules.sqlite3"
+    cap_db = sdir / "precog_capsules.sqlite3"
     if cap_db.is_file():
         c2 = sqlite3.connect(str(cap_db), timeout=10.0)
         try:
@@ -1351,55 +2114,73 @@ def run_live_governor_cycle(
         finally:
             c2.close()
 
-    # Track update: use observed real revenue/proofs & operational compute cost fractions
+    # Upsert tracks from live observed telemetry and operational schedule profiles
+    p_e2 = TRACK_SCHEDULE_PROFILES["engine2_precog_cannon"]
     upsert_governor_track(
         "engine2_precog_cannon",
-        "CausalPrecognitionCannon",
+        p_e2["engine_name"],
         settleable_usd=bazaar_usd,
-        p_clear=Fraction(1, 1) if bazaar_usd > 0 else Fraction(35, 100),
-        days_to_cash=Fraction(1),
-        compute_cost_usd=Fraction(1, 2),
+        p_clear=Fraction(1, 1) if bazaar_usd > 0 else p_e2["baseline_p_clear"],
+        days_to_cash=p_e2["days_to_cash"],
+        compute_cost_usd=p_e2["compute_cost"],
         capital_locked_usd=Fraction(0),
         external_proofs_count=e2_proofs + bazaar_runs,
         started_at_epoch=now_epoch,
         db_path=gov_db,
     )
+    p_e3 = TRACK_SCHEDULE_PROFILES["engine3_c_end_viral_factory"]
     upsert_governor_track(
         "engine3_c_end_viral_factory",
-        "NegativeCACSpeciesFactory",
-        settleable_usd=e3_rev,
-        p_clear=Fraction(95, 100),
-        days_to_cash=Fraction(1),
-        compute_cost_usd=Fraction(1, 4),
+        p_e3["engine_name"],
+        settleable_usd=e3_total_rev,
+        p_clear=p_e3["baseline_p_clear"],
+        days_to_cash=p_e3["days_to_cash"],
+        compute_cost_usd=p_e3["compute_cost"],
         capital_locked_usd=e3_spend,
         external_proofs_count=e3_convs,
         started_at_epoch=now_epoch,
         db_path=gov_db,
     )
+    p_e4 = TRACK_SCHEDULE_PROFILES["engine4_agent_capital_bank"]
     upsert_governor_track(
         "engine4_agent_capital_bank",
-        "PlanetaryAgentCapitalBank",
+        p_e4["engine_name"],
         settleable_usd=e4_royalty,
-        p_clear=Fraction(99, 100),
-        days_to_cash=Fraction(1),
-        compute_cost_usd=Fraction(1, 4),
+        p_clear=p_e4["baseline_p_clear"],
+        days_to_cash=p_e4["days_to_cash"],
+        compute_cost_usd=p_e4["compute_cost"],
         capital_locked_usd=e4_adv,
         external_proofs_count=e4_accts,
         started_at_epoch=now_epoch,
         db_path=gov_db,
     )
+    p_e1 = TRACK_SCHEDULE_PROFILES["engine1_receivables_factoring"]
     upsert_governor_track(
         "engine1_receivables_factoring",
-        "OPMReceivablesFactoring",
+        p_e1["engine_name"],
         settleable_usd=f_profit,
-        p_clear=Fraction(88, 100),
-        days_to_cash=Fraction(45),
-        compute_cost_usd=Fraction(1, 5),
+        p_clear=p_e1["baseline_p_clear"],
+        days_to_cash=p_e1["days_to_cash"],
+        compute_cost_usd=p_e1["compute_cost"],
         capital_locked_usd=f_locked,
         external_proofs_count=f_deals,
         started_at_epoch=now_epoch,
         db_path=gov_db,
     )
+    if l0_sig["available"] and l0_sig["submitted_prs_count"] > 0:
+        p_l0 = TRACK_SCHEDULE_PROFILES["l0_bounty_seed_ignition"]
+        upsert_governor_track(
+            "l0_bounty_seed_ignition",
+            p_l0["engine_name"],
+            settleable_usd=l0_sig["top_ev_usd"],
+            p_clear=p_l0["baseline_p_clear"],
+            days_to_cash=p_l0["days_to_cash"],
+            compute_cost_usd=p_l0["compute_cost"],
+            capital_locked_usd=Fraction(0),
+            external_proofs_count=l0_sig["submitted_prs_count"],
+            started_at_epoch=now_epoch,
+            db_path=gov_db,
+        )
 
     treasury_usd_frac = (
         Fraction(int(signals["aggregate_treasury_micros"]), 1_000_000)
@@ -1413,14 +2194,30 @@ def run_live_governor_cycle(
         scar_log_path=scar_log_path,
         now_epoch=now_epoch,
         omega_cp_status=cp_status,
-        allow_meta_sync=allow_meta_sync,
+        allow_meta_sync=do_meta_sync,
+        omega_cp_bin=omega_cp_bin,
     )
+    omega_submit_result = dispatch_winner_omega_submit(
+        dispatch,
+        db_path=gov_db,
+        now_epoch=now_epoch,
+        arm_omega_submit=arm_omega_submit,
+        omega_cp_bin=omega_cp_bin,
+        omega_submit_bin=omega_submit_bin,
+    )
+    dispatch["omega_submit_execution"] = omega_submit_result
+
+    # Persist updated dispatch including omega_submit execution receipt
+    tmp_d = dispatch_path.with_suffix(".tmp")
+    tmp_d.write_text(json.dumps(dispatch, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp_d.replace(dispatch_path)
 
     result = {
         "ok": True,
         "cycled_at_utc": _utc_now(),
         "signals": signals,
         "omega_cp": cp_status,
+        "omega_submit_execution": omega_submit_result,
         "dispatch": dispatch,
         "recent_scars": read_recent_scars(scar_log_path, limit=10),
     }
@@ -1434,14 +2231,18 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Engine 1 Live Free-Energy Capital Governor Executor")
     ap.add_argument("--state-dir", default=str(DEFAULT_STATE_DIR))
     ap.add_argument("--no-network", action="store_true")
+    ap.add_argument("--no-sweep", action="store_true")
+    ap.add_argument("--arm-omega-submit", action="store_true", default=False)
     ap.add_argument("--sync-omega-cp", action="store_true")
     args = ap.parse_args()
 
     out = run_live_governor_cycle(
-        state_dir=Path(args.state_dir),
+        Path(args.state_dir),
+        arm_omega_submit=args.arm_omega_submit,
         query_network=not args.no_network,
+        sweep_bazaar=not (args.no_network or args.no_sweep),
         probe_cp=True,
-        allow_meta_sync=args.sync_omega_cp,
+        allow_meta_sync=True if args.sync_omega_cp else args.arm_omega_submit,
     )
     print(
         json.dumps(
@@ -1452,7 +2253,11 @@ def main() -> None:
                 "base_usdc_usd": out["signals"]["base_usdc"]["usdc_usd"],
                 "aave_v3_apy_pct": out["signals"]["aave_v3_hurdle"]["supply_apy_pct"],
                 "bazaar_verified_usd": out["signals"]["bazaar_seller"]["verified_earnings_usd"],
+                "bazaar_wallet_balance_usd": out["signals"]["bazaar_seller"]["wallet_balance_usd"],
+                "bazaar_sweep_status": (out["signals"].get("bazaar_sweep") or {}).get("status_code"),
+                "creem_verified_usd": out["signals"]["creem_orders"]["creem_verified_usd"],
                 "omega_cp_available": (out["omega_cp"] or {}).get("available"),
+                "omega_submit_reason": (out["omega_submit_execution"] or {}).get("reason"),
                 "allocation_sum_pct": out["dispatch"]["allocation_sum_pct"],
                 "killed_48h_tracks": out["dispatch"]["killed_48h_tracks"],
             },

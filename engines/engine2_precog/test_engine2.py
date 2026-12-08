@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 ENGINE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = ENGINE_DIR.parent.parent
@@ -27,6 +28,24 @@ if str(ENGINE_DIR) not in sys.path:
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from base_mainnet_flash_hunter import (  # noqa: E402
+    BASE_AERODROME_V2_ROUTER,
+    BASE_UNIV3_SWAP_ROUTER_02,
+    BASE_USDC,
+    BASE_WETH,
+    SEL_EXECUTE_FLASH_ARB,
+    build_flash_liquidation_calldata,
+    compute_atomic_flash_arb_routes,
+    decode_sqrt_price_x96_usdc_per_weth,
+    decode_v2_reserves_usdc_per_weth,
+    encode_aerodrome_v2_swap,
+    encode_univ3_exact_input_single,
+    encode_zero_box_flash_arb_calldata,
+    parse_live_base_hunt_snapshot,
+)
+from bulk_10k_sec_z3 import (  # noqa: E402
+    scan_companyfacts_zip_z3_local,
+)
 from detonator_bundle import (  # noqa: E402
     build_locked_detonation_bundle,
     generate_repro_script,
@@ -443,6 +462,184 @@ class TestDetonatorAndPrecogRouter(unittest.TestCase):
         # Unmatched route MUST return None per router contract
         self.assertIsNone(handle_precog_request("GET", "/app/ai-glow-remix", None, {}, state_path=self.state_path))
         self.assertIsNone(handle_precog_request("GET", "/bank", None, {}, state_path=self.state_path))
+
+
+class TestBulk10kZipZ3AndBaseFlashHunter(unittest.TestCase):
+    def test_streaming_companyfacts_zip_z3_audit_and_sigma_ranking(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            zpath = Path(td) / "companyfacts_test.zip"
+            tmap = {
+                "100001": {"ticker": "CLEAN1", "title": "Clean Mega Cap 1"},
+                "100002": {"ticker": "CLEAN2", "title": "Clean Mega Cap 2"},
+                "100003": {"ticker": "CLEAN3", "title": "Clean Mega Cap 3"},
+                "100004": {"ticker": "BLOW1", "title": "Extreme Anomaly Corp"},
+                "100005": {"ticker": "BLOW2", "title": "Debt Insolvency Corp"},
+            }
+            payloads = {
+                "CIK0000100001.json": _sample_xbrl(entity_name="Clean Mega Cap 1", assets=80_000_000_000, liabilities=30_000_000_000, equity=50_000_000_000, lt_debt=10_000_000_000, net_income=6_000_000_000, ocf=7_000_000_000),
+                "CIK0000100002.json": _sample_xbrl(entity_name="Clean Mega Cap 2", assets=90_000_000_000, liabilities=35_000_000_000, equity=55_000_000_000, lt_debt=12_000_000_000, net_income=7_000_000_000, ocf=8_500_000_000),
+                "CIK0000100003.json": _sample_xbrl(entity_name="Clean Mega Cap 3", assets=60_000_000_000, liabilities=20_000_000_000, equity=40_000_000_000, lt_debt=8_000_000_000, net_income=4_000_000_000, ocf=4_500_000_000),
+                "CIK0000100004.json": _sample_xbrl(entity_name="Extreme Anomaly Corp", assets=400_000_000, liabilities=310_000_000, equity=40_000_000, lt_debt=190_000_000, net_income=95_000_000, ocf=4_000_000, ar_curr=90_000_000, ar_prev=30_000_000, rev_curr=160_000_000, rev_prev=200_000_000),
+                "CIK0000100005.json": _sample_xbrl(entity_name="Debt Insolvency Corp", assets=550_000_000, liabilities=610_000_000, equity=-60_000_000, lt_debt=320_000_000, net_income=70_000_000, ocf=-12_000_000),
+            }
+            with zipfile.ZipFile(zpath, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for fname, doc in payloads.items():
+                    zf.writestr(fname, json.dumps(doc))
+
+            res = scan_companyfacts_zip_z3_local(zpath, tmap, top_n=10, workers=1)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["zip_total_cik_files"], 5)
+            self.assertEqual(res["z3_valid_issuers_audited"], 5)
+            self.assertEqual(res["total_z3_unsat_issuers"], 2)
+            self.assertEqual(len(res["top_anomalies"]), 2)
+            self.assertEqual(len(res["clean_controls_sample"]), 3)
+            self.assertEqual(len(res["all_audited_cik_digest_sha256"]), 64)
+            # Distinct scores & sigma across distinct anomalies
+            self.assertNotEqual(res["top_anomalies"][0]["dislocation_score"], res["top_anomalies"][1]["dislocation_score"])
+            self.assertEqual(res["top_anomalies"][0]["target_id"], "BLOW1")
+            self.assertEqual(res["top_anomalies"][0]["violated_axioms_count"], 4)
+
+    def test_base_mainnet_dex_pricing_calldata_and_flash_live_route(self) -> None:
+        # 1. Exact rational sqrtPriceX96 & V2 reserves decoding
+        # sqrt(2000 * 1e-12) * 2^96
+        sqrt_p_2000 = int(((2000.0 * 1e-12) ** 0.5) * (1 << 96))
+        p_cl = float(decode_sqrt_price_x96_usdc_per_weth(sqrt_p_2000, token0_is_weth=True))
+        self.assertAlmostEqual(p_cl, 2000.0, delta=0.5)
+
+        p_v2 = float(decode_v2_reserves_usdc_per_weth(100 * 10**18, 205_000 * 10**6, token0_is_weth=True))
+        self.assertAlmostEqual(p_v2, 2050.0, places=4)
+
+        # 2. Pairwise atomic flash-arb calculation + ready ZeroBoxFlashArb calldata
+        pools = [
+            {
+                "pool_id": "u_500", "pool_kind": "uniswap_v3", "venue": "UniV3 5bps",
+                "pool_address": "0xd0b53d9277642d899df5c87a3966a349a798f224",
+                "price_usdc_per_weth": 2000.0, "fee_raw": 500, "fee_bps": 5.0,
+                "safe_notional_usdc": 25000.0,
+            },
+            {
+                "pool_id": "a_v2", "pool_kind": "aerodrome_v2", "venue": "Aerodrome V2",
+                "pool_address": "0xcdac0d6c6c59727a65f871236188350531885c43",
+                "price_usdc_per_weth": 2050.0, "fee_raw": 30, "fee_bps": 30.0, "stable": False,
+                "safe_notional_usdc": 15000.0,
+            },
+        ]
+        routes = compute_atomic_flash_arb_routes(
+            pools, aave_flash_premium_bps=5, gas_price_wei=6_000_000,
+            executor_address="0x1111111111111111111111111111111111111111", deadline_ts=1800000000,
+        )
+        self.assertEqual(len(routes), 1)
+        r0 = routes[0]
+        # Gross = 250 bps, fees = 5 + 5 + 30 = 40 bps -> net = 210 bps -> positive EV!
+        self.assertAlmostEqual(r0["gross_spread_bps"], 250.0, places=2)
+        self.assertAlmostEqual(r0["net_spread_bps"], 210.0, places=2)
+        self.assertTrue(r0["positive_ev"])
+        self.assertIsNotNone(r0["zero_box_calldata"])
+        cd = r0["zero_box_calldata"]["calldata"]
+        self.assertTrue(cd.startswith("0x" + SEL_EXECUTE_FLASH_ARB.hex()))
+
+        if shutil.which("cast"):
+            decoded = subprocess.check_output(
+                [
+                    "cast", "calldata-decode",
+                    "executeFlashArb(address,uint256,(uint256,uint256,(address,address,uint256,bytes)[]))",
+                    cd,
+                ],
+                text=True,
+            )
+            self.assertIn("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", decoded)
+            self.assertIn(BASE_UNIV3_SWAP_ROUTER_02, decoded)
+            self.assertIn(BASE_AERODROME_V2_ROUTER, decoded)
+
+        # 3. Full Base RPC snapshot parser with <1.0 executable liquidation & <1.15 at-risk borrower
+        raw_rpc = {
+            "ok": True,
+            "rpc_url": "https://base-rpc.publicnode.com",
+            "head_block": 67707500,
+            "from_block": 67557500,
+            "chunks_scanned": 6,
+            "gas_price_wei": 6_000_000,
+            "aave_flash_premium_bps": 5,
+            "total_borrow_logs": 42,
+            "unique_borrowers_scanned": 2,
+            "accounts": [
+                {
+                    "address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "last_borrowed_reserve": BASE_USDC,
+                    "last_borrow_block": 67707400,
+                    "last_borrow_tx": "0x" + "11" * 32,
+                    "total_collateral_base_raw": 100_000 * 10**8,
+                    "total_debt_base_raw": 96_000 * 10**8,
+                    "available_borrows_base_raw": 0,
+                    "current_liq_threshold_bps": 8500,
+                    "ltv_bps": 8000,
+                    "health_factor_wad": str(int(0.96 * 10**18)),
+                },
+                {
+                    "address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    "last_borrowed_reserve": BASE_WETH,
+                    "last_borrow_block": 67707450,
+                    "last_borrow_tx": "0x" + "22" * 32,
+                    "total_collateral_base_raw": 250_000 * 10**8,
+                    "total_debt_base_raw": 210_000 * 10**8,
+                    "available_borrows_base_raw": 4_000 * 10**8,
+                    "current_liq_threshold_bps": 9000,
+                    "ltv_bps": 8600,
+                    "health_factor_wad": str(int(1.07 * 10**18)),
+                },
+            ],
+            "raw_pools": [
+                {
+                    "pool_id": "u_500", "pool_kind": "uniswap_v3", "venue": "UniV3 5bps",
+                    "pool_address": "0xd0b53d9277642d899df5c87a3966a349a798f224",
+                    "token0": BASE_WETH, "token1": BASE_USDC,
+                    "sqrt_price_x96": str(sqrt_p_2000),
+                    "liquidity": str(500_000_000_000_000_000),
+                    "fee_raw": 500, "tick_spacing": None,
+                },
+                {
+                    "pool_id": "a_v2", "pool_kind": "aerodrome_v2", "venue": "Aerodrome V2",
+                    "pool_address": "0xcdac0d6c6c59727a65f871236188350531885c43",
+                    "token0": BASE_WETH, "token1": BASE_USDC,
+                    "reserve0": str(100 * 10**18), "reserve1": str(205_000 * 10**6),
+                    "fee_bps_raw": 30, "stable": False,
+                },
+            ],
+            "head_rpc_sha256": "a" * 64,
+            "dex_rpc_sha256": "b" * 64,
+        }
+        snap = parse_live_base_hunt_snapshot(raw_rpc)
+        self.assertTrue(snap["ok"])
+        self.assertEqual(snap["summary"]["executable_liquidations_hf_lt_1_count"], 1)
+        self.assertEqual(snap["summary"]["at_risk_borrowers_hf_lt_115_count"], 1)
+        self.assertEqual(snap["summary"]["positive_ev_flash_arb_routes_count"], 1)
+        liq_cd = snap["aave_v3_liquidations"]["executable_hf_lt_1"][0]["zero_box_liquidation_calldata"]["calldata"]
+        self.assertTrue(liq_cd.startswith("0x" + SEL_EXECUTE_FLASH_ARB.hex()))
+
+        # 4. Router serves GET /api/precog/flash-live and renders inside GET /precog
+        with tempfile.TemporaryDirectory() as td:
+            sdir = Path(td)
+            (sdir / "precog_flash_live.json").write_text(json.dumps(snap), encoding="utf-8")
+            (sdir / "precog_10k_z3.json").write_text(
+                json.dumps({"schema_version": "engine2-10k-z3-precog/3.0", "summary": {"sec_ciks_verified": 10432}, "verified_anomalies": []}),
+                encoding="utf-8",
+            )
+            r_fl = handle_precog_request("GET", "/api/precog/flash-live", None, {}, state_dir=sdir)
+            assert r_fl is not None
+            self.assertEqual(r_fl[0], 200)
+            fl_body = json.loads(r_fl[2].decode("utf-8"))
+            self.assertEqual(fl_body["summary"]["executable_liquidations_hf_lt_1_count"], 1)
+
+            r_z3 = handle_precog_request("GET", "/api/precog/z3", None, {}, state_dir=sdir)
+            assert r_z3 is not None
+            z3_body = json.loads(r_z3[2].decode("utf-8"))
+            self.assertEqual(z3_body["summary"]["sec_ciks_verified"], 10432)
+
+            r_ui = handle_precog_request("GET", "/precog", None, {}, state_dir=sdir)
+            assert r_ui is not None
+            self.assertIn(b"10,432", r_ui[2])
+            self.assertIn(b"/api/precog/flash-live", r_ui[2])
+            self.assertIn(b"0xaaaaaaaaaa", r_ui[2])
 
 
 if __name__ == "__main__":

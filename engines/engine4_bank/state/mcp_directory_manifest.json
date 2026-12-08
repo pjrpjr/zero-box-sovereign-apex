@@ -1,6 +1,6 @@
 {
   "schema_version": "mcp-directory/1.0",
-  "generated_at_utc": "2026-12-07T22:46:07Z",
+  "generated_at_utc": "2026-12-08T12:16:30Z",
   "name": "zero-box-agent-capital-bank",
   "title": "Zero-Box Planetary Agent Capital & Royalty Bank",
   "description": "Reverse-funded working capital advances, live Creem + Base Mainnet USDC escrow checkout, exact-Fraction 10,000-bps 30%/50% royalty clearing, and Day-1 Base Aave V3 float yield for open-source AI agents and MCP servers.",
@@ -23,10 +23,10 @@
     ]
   },
   "featured_claim_urls": [
-    "https://zerobox.fastmesh.dev/bank/claim/stickerdaniel__linkedin-mcp-server",
-    "https://zerobox.fastmesh.dev/bank/claim/kajisho5__ffmpeg-skill",
-    "https://zerobox.fastmesh.dev/bank/claim/rocketride-org__rocketride-server",
-    "https://zerobox.fastmesh.dev/bank/claim/chrisleekr__binance-trading-bot",
-    "https://zerobox.fastmesh.dev/bank/claim/evil0ctal__douyin_tiktok_download_api"
+    "https://zerobox.fastmesh.dev/bank/hosted",
+    "https://zerobox.fastmesh.dev/bank/hosted/chrisleekr__binance-trading-bot",
+    "https://zerobox.fastmesh.dev/bank/hosted/kajisho5__ffmpeg-skill",
+    "https://zerobox.fastmesh.dev/bank/hosted/evil0ctal__douyin_tiktok_download_api",
+    "https://zerobox.fastmesh.dev/bank/hosted/stickerdaniel__linkedin-mcp-server"
   ]
 }

@@ -18,7 +18,10 @@ from typing import Any, Dict, List, Mapping
 ROOT = Path(__file__).resolve().parent
 DOCS_DIR = ROOT / "docs"
 DEFAULT_SNAP = ROOT / "state" / "apex_snapshot.json"
+DEFAULT_PRECOG_10K = ROOT / "state" / "precog_10k_z3.json"
 DEFAULT_PRECOG_Z3 = ROOT / "state" / "precog_z3_verified.json"
+DEFAULT_PRECOG_FLASH = ROOT / "state" / "precog_flash_live.json"
+DEFAULT_FACTORING_UNIVERSE = ROOT / "state" / "factoring_universe_live.json"
 DEFAULT_BANK_OFFERS = ROOT / "engines" / "engine4_bank" / "state" / "underwritten_candidates.json"
 LIVE_BASE_URL = "https://zerobox.fastmesh.dev"
 
@@ -48,9 +51,11 @@ def _page_shell(title: str, nav_prefix: str, body_html: str) -> str:
         f"<a href='{LIVE_BASE_URL}/'>Live Cloud Hub</a>"
         f"<a href='{LIVE_BASE_URL}/governor'>Governor</a>"
         f"<a href='{LIVE_BASE_URL}/factoring'>Factoring</a>"
-        f"<a href='{LIVE_BASE_URL}/precog'>Pre-Cog Z3</a>"
-        f"<a href='{LIVE_BASE_URL}/bank'>Agent Capital Bank</a>"
-        f"<a href='{LIVE_BASE_URL}/app/whale-copy-radar'>Whale Radar</a>"
+        f"<a href='{LIVE_BASE_URL}/precog'>10k+ Z3</a>"
+        f"<a href='{LIVE_BASE_URL}/bank/hosted'>Hosted OSS</a>"
+        f"<a href='{LIVE_BASE_URL}/bank'>Agent Bank</a>"
+        f"<a href='{LIVE_BASE_URL}/app/tg-miniapp'>TG MiniApp</a>"
+        f"<a href='{LIVE_BASE_URL}/app/creatives'>Creatives</a>"
         f"<a href='{nav_prefix}llms.txt'>llms.txt</a>"
         "</nav>"
         f"{body_html}"
@@ -69,7 +74,13 @@ def build_portal(snapshot: Mapping[str, Any] | None = None, *, docs_dir: Path = 
 
     species_list = ((snap.get("c_end_species") or {}).get("species")) or build_species_manifest()["species"]
     precog = snap.get("precog") or {}
-    precog_z3 = json.loads(DEFAULT_PRECOG_Z3.read_text(encoding="utf-8")) if DEFAULT_PRECOG_Z3.is_file() else {}
+    precog_z3 = (
+        json.loads(DEFAULT_PRECOG_10K.read_text(encoding="utf-8"))
+        if DEFAULT_PRECOG_10K.is_file()
+        else (json.loads(DEFAULT_PRECOG_Z3.read_text(encoding="utf-8")) if DEFAULT_PRECOG_Z3.is_file() else {})
+    )
+    precog_flash = json.loads(DEFAULT_PRECOG_FLASH.read_text(encoding="utf-8")) if DEFAULT_PRECOG_FLASH.is_file() else {}
+    factoring_doc = json.loads(DEFAULT_FACTORING_UNIVERSE.read_text(encoding="utf-8")) if DEFAULT_FACTORING_UNIVERSE.is_file() else {}
     bank_offers_doc = json.loads(DEFAULT_BANK_OFFERS.read_text(encoding="utf-8")) if DEFAULT_BANK_OFFERS.is_file() else {}
     bank = snap.get("agent_capital_bank") or {}
     aave = bank.get("aave_v3_base_float") or {}
@@ -144,57 +155,69 @@ def build_portal(snapshot: Mapping[str, Any] | None = None, *, docs_dir: Path = 
 
     # 3. Main Hub Index (< 50 KB)
     sec_stats = precog.get("sec") or {}
+    p_sum = precog_z3.get("summary") or {}
     z3_sec = precog_z3.get("sec_gaap_z3") or {}
-    z3_ciks = int(z3_sec.get("audited_count") or sec_stats.get("ciks_evaluated") or 0)
-    z3_anoms = int(z3_sec.get("anomalies_count") or sec_stats.get("anomalous_count") or 0)
-    z3_tsa = int((precog_z3.get("tsa_proofs") or {}).get("stamped_count") or 0)
+    z3_ciks = int(p_sum.get("sec_ciks_verified") or z3_sec.get("valid_issuers_audited") or z3_sec.get("audited_count") or sec_stats.get("ciks_evaluated") or 0)
+    z3_anoms = int(p_sum.get("total_z3_unsat_issuers") or z3_sec.get("anomalies_count") or sec_stats.get("anomalous_count") or 0)
+    va = precog_z3.get("verified_anomalies") or []
+    u_proof = precog_z3.get("universe_proof") or {}
+    z3_tsa = int(p_sum.get("tsa_receipts_count") or (precog_z3.get("tsa_proofs") or {}).get("stamped_count") or 0)
+    if z3_tsa == 0 and (va or u_proof):
+        z3_tsa = sum(1 for a in va if isinstance(a, Mapping) and a.get("tsa_receipt")) + (1 if u_proof.get("tsa_receipt") else 0)
+    f_sum = precog_flash.get("summary") or {}
+    flash_low_hf = int(f_sum.get("at_risk_borrowers_hf_lt_115_count") or 0)
+    flash_pos_routes = int(f_sum.get("positive_net_spread_routes_count") or 0)
+    fact_targets = int(factoring_doc.get("targets_count") or len(factoring_doc.get("targets") or []) or 0)
     hl_stats = precog.get("hyperliquid") or {}
-    pm_stats = precog.get("polymarket") or {}
     hub_body = (
-        "<span class='tag'>Zero-Box Sovereign Apex</span>"
+        "<span class='tag'>Zero-Box Sovereign Apex v3.0</span>"
         "<h1>Four-Engine Autonomous Cash &amp; Capital Reactor</h1>"
-        "<p class='mut'>1. Free-Energy Capital Governor &amp; Factoring · 2. Global Causal Pre-Cognition Z3 Cannon · "
-        "3. Negative-CAC Pure Consumer Species Factory (0% B2B) · 4. Planetary Agent Capital &amp; Royalty Bank.</p>"
+        "<p class='mut'>1. Live Free-Energy Governor, L0 Sniper &amp; Factoring · 2. 10k+ SEC Z3 Pre-Cognition &amp; Base Flash Arb · "
+        "3. Negative-CAC AI Consumer Species Factory + Telegram Mini App (0% B2B) · 4. Planetary Agent Bank + 5 Live Hosted OSS APIs.</p>"
         "<div class='grid'>"
-        "<div class='card'><span class='tag'>Engine 1 · Governor &amp; OPM</span><h3>80/20 Allocator + Factoring</h3>"
-        "<p class='mut'>Live Base USDC ERC-4626 OPM Vault (20% HWM) and deterministic 40%-60% receivables buyout pricer.</p>"
+        f"<div class='card'><span class='tag'>Engine 1 · Governor &amp; OPM</span><h3>{fact_targets} Live Targets + CREATE2</h3>"
+        "<p class='mut'>Live 0%-rake Bazaar sweeper, 80/20 allocator, CREATE2 Base USDC ERC-4626 OPM Vault, and live federal/SEC/agent receivables factoring.</p>"
         f"<a class='btn' href='{LIVE_BASE_URL}/governor'>Open Governor</a>"
         f"<a class='btn sec' href='{LIVE_BASE_URL}/factoring'>Factoring</a></div>"
-        f"<div class='card'><span class='tag'>Engine 2 · Pre-Cognition Z3</span><h3>{z3_anoms} Z3 UNSAT / {z3_ciks} CIKs</h3>"
-        f"<p class='mut'>{sec_stats.get('sec_universe_tickers_indexed', 10341):,} SEC tickers · {z3_tsa} DigiCert TSA proofs · {hl_stats.get('perp_markets_count', 235)} Hyperliquid perps · {pm_stats.get('dislocations_found', 0)} Polymarket arbs.</p>"
-        f"<a class='btn' href='{LIVE_BASE_URL}/precog'>Open Z3 Explorer</a></div>"
-        f"<div class='card'><span class='tag'>Engine 4 · Agent Bank</span><h3>${total_credit_pool:,} Pool · {apy_val}% APY</h3>"
-        f"<p class='mut'>{len(offers)} pre-approved high-star repos · Immutable 10,000-bps 30%-50% royalty clearing.</p>"
-        f"<a class='btn' href='{LIVE_BASE_URL}/bank'>Open Live Bank</a>"
+        f"<div class='card'><span class='tag'>Engine 2 · 10k+ SEC Z3</span><h3>{z3_anoms:,} UNSAT / {z3_ciks:,} CIKs</h3>"
+        f"<p class='mut'>{z3_tsa} DigiCert TSA proofs · {flash_low_hf} Base Aave V3 borrowers (&lt;1.15 HF) · {flash_pos_routes} positive-EV Base DEX flash-arb routes · {hl_stats.get('perp_markets_count', 235)} Hyperliquid perps.</p>"
+        f"<a class='btn' href='{LIVE_BASE_URL}/precog'>10k Z3 Explorer</a>"
+        f"<a class='btn sec' href='{LIVE_BASE_URL}/api/precog/flash-live'>Base Flash</a></div>"
+        f"<div class='card'><span class='tag'>Engine 4 · Agent Bank</span><h3>5 Hosted · ${total_credit_pool:,} Pool</h3>"
+        f"<p class='mut'>5 live MIT/Apache hosted OSS APIs (70% creator escrow / 30% bank) · {len(offers)} underwritten repos · {apy_val}% Base Aave V3 APY.</p>"
+        f"<a class='btn' href='{LIVE_BASE_URL}/bank/hosted'>Hosted OSS APIs</a>"
         "<a class='btn sec' href='bank/index.html'>Offers Index</a></div></div>"
-        "<h2>Engine 3 · Six Live Interactive Pure Consumer &amp; Trading Micro-Species (0% B2B)</h2>"
+        "<h2>Engine 3 · Six Live Interactive Pure Consumer AI Apps + Telegram Mini App (0% B2B)</h2>"
+        f"<p class='mut'><a href='{LIVE_BASE_URL}/app/tg-miniapp'>Launch Telegram Mini App</a> · "
+        f"<a href='{LIVE_BASE_URL}/app/creatives'>View 6 AI 9:16 Ad Creatives</a></p>"
         f"<div class='grid'>{''.join(species_cards_html)}</div>"
     )
     index_path = docs_dir / "index.html"
-    index_html = _page_shell("Zero-Box Sovereign Apex", "", hub_body)
+    index_html = _page_shell("Zero-Box Sovereign Apex v3.0", "", hub_body)
     index_path.write_text(index_html, encoding="utf-8")
 
     # 4. Public Agent Specs (0 internal leaks)
     (docs_dir / "llms.txt").write_text(
-        "# Zero-Box Sovereign Apex\n"
-        "> Four-engine capital allocator, Z3 causal pre-cognition cannon, 0% B2B consumer micro-species factory, and agent royalty bank.\n\n"
+        "# Zero-Box Sovereign Apex v3.0\n"
+        "> Four-engine live capital governor, 10k+ SEC Z3 pre-cognition & Base flash-arb hunter, 0% B2B AI consumer micro-species factory + Telegram Mini App, and agent royalty bank hosting live OSS APIs.\n\n"
         f"- Live Cloud Hub: {LIVE_BASE_URL}/\n"
-        f"- Streamable HTTP MCP: {LIVE_BASE_URL}/mcp\n"
-        f"- Engine 1 Governor & Factoring: {LIVE_BASE_URL}/governor | {LIVE_BASE_URL}/factoring\n"
-        f"- Engine 2 Pre-Cognition Z3 Explorer: {LIVE_BASE_URL}/precog | {LIVE_BASE_URL}/api/precog/z3\n"
-        f"- Engine 3 Live Consumer Apps: {LIVE_BASE_URL}/app/whale-copy-radar | /app/sub-bleed-killer | /app/ai-glow-remix | /app/pulse-arena-pool | /app/yield-card-arb | /app/twist-drama-unlock\n"
-        f"- Engine 4 Capital Bank: {LIVE_BASE_URL}/bank | {LIVE_BASE_URL}/api/bank/offers\n"
+        f"- Streamable HTTP MCP (9 tools): {LIVE_BASE_URL}/mcp\n"
+        f"- Engine 1 Governor & Factoring: {LIVE_BASE_URL}/governor | {LIVE_BASE_URL}/factoring | {LIVE_BASE_URL}/api/factoring/pipeline | {LIVE_BASE_URL}/api/governor/bounties\n"
+        f"- Engine 2 10k+ SEC Z3 & Base Flash: {LIVE_BASE_URL}/precog | {LIVE_BASE_URL}/api/precog/z3 | {LIVE_BASE_URL}/api/precog/flash-live\n"
+        f"- Engine 3 Live Consumer AI Apps: {LIVE_BASE_URL}/app/tg-miniapp | {LIVE_BASE_URL}/app/creatives | /app/whale-copy-radar | /app/sub-bleed-killer | /app/ai-glow-remix | /app/pulse-arena-pool | /app/yield-card-arb | /app/twist-drama-unlock\n"
+        f"- Engine 4 Capital Bank & Hosted OSS: {LIVE_BASE_URL}/bank | {LIVE_BASE_URL}/bank/hosted | {LIVE_BASE_URL}/api/bank/hosted | {LIVE_BASE_URL}/api/bank/offers\n"
         "- Static Mirror: https://pjrpjr.github.io/zero-box-sovereign-apex/\n"
         "- Settlement Rail: Live Creem Checkout + Base Mainnet USDC (eip155:8453, 0x3A12566500467fa34987BB54791E450680Aa4d7B)\n",
         encoding="utf-8",
     )
     (docs_dir / "SKILL.md").write_text(
-        "---\nname: zero-box-sovereign-apex\ndescription: Connect external agents to live Creem/Base USDC checkout, Z3 pre-cognition proofs, receivables factoring, and positive-ROAS capital advances.\n---\n"
-        "# Zero-Box Sovereign Apex Agent Onboarding\n"
-        f"- Connect via Streamable HTTP MCP at `{LIVE_BASE_URL}/mcp`.\n"
+        "---\nname: zero-box-sovereign-apex\ndescription: Connect external agents to live Creem/Base USDC checkout, 10k+ SEC Z3 & Base flash-arb proofs, hosted OSS APIs, live factoring pipeline, and positive-ROAS capital advances.\n---\n"
+        "# Zero-Box Sovereign Apex v3.0 Agent Onboarding\n"
+        f"- Connect via Streamable HTTP MCP (9 tools) at `{LIVE_BASE_URL}/mcp`.\n"
+        f"- Invoke 5 live hosted MIT/Apache OSS APIs at `{LIVE_BASE_URL}/bank/hosted` (1 free demo/day, then x402/Creem, 70% creator escrow).\n"
         f"- Submit your public repository or endpoint to `POST {LIVE_BASE_URL}/bank/onboard` for automated sandbox verification, "
         "30% hosted / 50% funded revenue-share waterfall settlement, and Base Mainnet Aave V3 float yield.\n"
-        f"- Price deterministic receivables via `POST {LIVE_BASE_URL}/api/factoring/price`.\n",
+        f"- Query live receivables pipeline via `GET {LIVE_BASE_URL}/api/factoring/pipeline` or price deals via `POST {LIVE_BASE_URL}/api/factoring/price`.\n",
         encoding="utf-8",
     )
 
