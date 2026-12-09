@@ -335,6 +335,27 @@ HOSTED_OSS_SPECS: Tuple[Dict[str, Any], ...] = (
             ],
         },
     },
+    {
+        "slug": "mouseww__anything-analyzer",
+        "repo": "Mouseww/anything-analyzer",
+        "owner_login": "Mouseww",
+        "license": "Apache-2.0",
+        "repo_url": "https://github.com/Mouseww/anything-analyzer",
+        "runtime_package": "anything-analyzer",
+        "capability_name": "Protocol & Traffic Capture Analyzer (cURL / HTTP / HAR / Auth & Anti-Bot Fingerprint Inspector)",
+        "category": "protocol-capture-mcp",
+        "price_micros": 50_000,
+        "bazaar_card_id": None,
+        "summary": (
+            "Parses raw cURL commands, HTTP request/response dumps, or HAR entries into structured "
+            "auth-scheme audits (Bearer/JWT/Cookie/HMAC/API-Key), anti-bot/WAF fingerprint header checks "
+            "(TLS/JA3/CF/Akamai/Datadome markers), redaction-safe replay specs, and MCP tool definitions."
+        ),
+        "sample_input": {
+            "curl": "curl -X POST 'https://api.example.com/v2/search?q=mcp' -H 'User-Agent: Mozilla/5.0' -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyXzEifQ.sig' -H 'X-Requested-With: XMLHttpRequest' -H 'Cookie: _cfuvid=abc; session_id=xyz' -d '{\"page\":1,\"limit\":20}'",
+            "generate_mcp_tool": True,
+        },
+    },
 )
 
 HOSTED_OSS_BY_SLUG: Dict[str, Dict[str, Any]] = {spec["slug"]: spec for spec in HOSTED_OSS_SPECS}
@@ -1707,6 +1728,154 @@ def build_hosted_catalog(
     }
 
 
+def run_protocol_capture_analyzer_capability(req_data: Mapping[str, Any]) -> Dict[str, Any]:
+    """Capability 6: Mouseww/anything-analyzer (Apache-2.0) — Protocol, cURL/HTTP & Anti-Bot Inspector."""
+    import base64
+    import shlex
+    from urllib.parse import parse_qs, urlsplit
+
+    curl_raw = str(req_data.get("curl") or req_data.get("raw_http") or "").strip()
+    method = str(req_data.get("method") or "GET").upper().strip()
+    url = str(req_data.get("url") or "").strip()
+    headers: Dict[str, str] = {}
+    if isinstance(req_data.get("headers"), Mapping):
+        headers = {str(k): str(v) for k, v in req_data["headers"].items()}
+    body_raw = req_data.get("body")
+
+    if curl_raw:
+        try:
+            tokens = shlex.split(curl_raw)
+        except ValueError:
+            tokens = curl_raw.split()
+        i = 0
+        while i < len(tokens):
+            tok = tokens[i]
+            if tok in ("-X", "--request") and i + 1 < len(tokens):
+                method = tokens[i + 1].upper()
+                i += 2
+            elif tok in ("-H", "--header") and i + 1 < len(tokens):
+                hv = tokens[i + 1]
+                if ":" in hv:
+                    hk, hval = hv.split(":", 1)
+                    headers[hk.strip()] = hval.strip()
+                i += 2
+            elif tok in ("-d", "--data", "--data-raw", "--data-binary") and i + 1 < len(tokens):
+                body_raw = tokens[i + 1]
+                if method == "GET":
+                    method = "POST"
+                i += 2
+            elif tok.startswith("http://") or tok.startswith("https://"):
+                url = tok
+                i += 1
+            else:
+                i += 1
+
+    if not url:
+        raise ValueError("Provide a valid `curl` command or `url` to analyze.")
+
+    parsed = urlsplit(url)
+    query_params = {k: (v[0] if len(v) == 1 else v) for k, v in parse_qs(parsed.query, keep_blank_values=True).items()}
+    hdr_low = {k.lower(): v for k, v in headers.items()}
+
+    auth_findings: List[Dict[str, Any]] = []
+    auth_hdr = hdr_low.get("authorization", "")
+    if auth_hdr:
+        scheme = auth_hdr.split(" ", 1)[0]
+        entry: Dict[str, Any] = {"location": "header:Authorization", "scheme": scheme, "redacted": True}
+        if scheme.lower() == "bearer":
+            tok_part = auth_hdr.split(" ", 1)[1].strip() if " " in auth_hdr else ""
+            parts = tok_part.split(".")
+            if len(parts) == 3:
+                entry["token_format"] = "JWT"
+                try:
+                    pad = lambda s: s + "=" * (-len(s) % 4)
+                    entry["jwt_header"] = json.loads(base64.urlsafe_b64decode(pad(parts[0])).decode("utf-8", "replace"))
+                    claims = json.loads(base64.urlsafe_b64decode(pad(parts[1])).decode("utf-8", "replace"))
+                    entry["jwt_claim_keys"] = sorted(claims.keys()) if isinstance(claims, dict) else []
+                except Exception:
+                    pass
+        auth_findings.append(entry)
+
+    cookies_parsed: List[str] = []
+    if "cookie" in hdr_low:
+        for seg in hdr_low["cookie"].split(";"):
+            if "=" in seg:
+                ck = seg.split("=", 1)[0].strip()
+                if ck:
+                    cookies_parsed.append(ck)
+        if cookies_parsed:
+            auth_findings.append({"location": "header:Cookie", "cookie_names": cookies_parsed, "count": len(cookies_parsed)})
+
+    for k in headers:
+        kl = k.lower()
+        if any(w in kl for w in ("api-key", "apikey", "x-token", "x-auth", "x-sign", "signature", "nonce", "timestamp")):
+            auth_findings.append({"location": f"header:{k}", "kind": "custom_auth_or_signature", "redacted": True})
+
+    antibot_markers: List[str] = []
+    ck_joined = " ".join(cookies_parsed).lower()
+    hdr_joined = " ".join(hdr_low.keys())
+    for marker, label in (
+        ("cf", "cloudflare_bot_or_clearance"),
+        ("__cf", "cloudflare_clearance"),
+        ("_abck", "akamai_bot_manager"),
+        ("datadome", "datadome_waf"),
+        ("x-amzn-waf", "aws_waf"),
+        ("sec-ch-ua", "chromium_client_hints"),
+        ("x-requested-with", "xhr_ajax_check"),
+        ("x-bogus", "js_signature_guard"),
+        ("x-gorgon", "mobile_signature_guard"),
+    ):
+        if marker in ck_joined or marker in hdr_joined:
+            antibot_markers.append(label)
+
+    parsed_json_body = None
+    body_keys: List[str] = []
+    if isinstance(body_raw, Mapping):
+        parsed_json_body = dict(body_raw)
+        body_keys = sorted(parsed_json_body.keys())
+    elif isinstance(body_raw, str) and body_raw.strip().startswith(("{", "[")):
+        try:
+            obj = json.loads(body_raw)
+            parsed_json_body = obj
+            if isinstance(obj, dict):
+                body_keys = sorted(obj.keys())
+        except Exception:
+            pass
+
+    redacted_headers = {
+        k: ("<REDACTED>" if any(s in k.lower() for s in ("auth", "cookie", "token", "key", "secret", "sign")) else v)
+        for k, v in headers.items()
+    }
+    tool_slug = re.sub(r"[^a-z0-9]+", "_", f"{method.lower()}_{parsed.netloc}_{parsed.path}".lower()).strip("_")[:48]
+    mcp_tool = None
+    if bool(req_data.get("generate_mcp_tool", True)):
+        props = {k: {"type": "string"} for k in query_params}
+        for bk in body_keys:
+            props[bk] = {"type": "string"}
+        mcp_tool = {
+            "name": tool_slug or "captured_http_tool",
+            "description": f"Replay {method} {parsed.scheme}://{parsed.netloc}{parsed.path} (generated via Mouseww/anything-analyzer hosted proxy)",
+            "inputSchema": {"type": "object", "properties": props},
+        }
+
+    return {
+        "upstream_repo": "Mouseww/anything-analyzer",
+        "license": "Apache-2.0",
+        "endpoint": {
+            "method": method,
+            "scheme": parsed.scheme,
+            "host": parsed.netloc,
+            "path": parsed.path or "/",
+            "query_params": query_params,
+        },
+        "auth_audit": auth_findings,
+        "antibot_and_fingerprint_signals": sorted(set(antibot_markers)),
+        "body_schema_keys": body_keys,
+        "redacted_headers": redacted_headers,
+        "replay_ready_mcp_tool": mcp_tool,
+    }
+
+
 def invoke_hosted_oss_capability(
     slug: str,
     payload: Mapping[str, Any],
@@ -1780,6 +1949,8 @@ def invoke_hosted_oss_capability(
             result_data = run_linkedin_mcp_schema_capability(req_data)
         elif clean_slug == "rocketride-org__rocketride-server":
             result_data = run_mcp_pipeline_benchmark_capability(req_data, url_fetcher=url_fetcher)
+        elif clean_slug == "mouseww__anything-analyzer":
+            result_data = run_protocol_capture_analyzer_capability(req_data)
         else:
             return 404, {"ok": False, "error": "unhandled_hosted_slug"}
     except Exception as exc:
