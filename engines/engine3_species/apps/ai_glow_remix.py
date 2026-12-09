@@ -755,7 +755,7 @@ def render_ai_glow_remix(live_bundle: Mapping[str, Any] | None = None, *, lang: 
 
     extra_head = (
         "<style>"
-        ".glow-stage{position:relative;width:100%;aspect-ratio:3/4;max-height:540px;background:radial-gradient(circle at 30% 20%,#262B3A,#10110F 72%);"
+        ".glow-stage{position:relative;width:100%;aspect-ratio:3/4;max-height:430px;background:radial-gradient(circle at 30% 20%,#262B3A,#10110F 72%);"
         "border-radius:12px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;cursor:ew-resize}"
         ".glow-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}"
         ".glow-after-clip{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;will-change:clip-path}"
@@ -793,8 +793,8 @@ def render_ai_glow_remix(live_bundle: Mapping[str, Any] | None = None, *, lang: 
         "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px'>"
         "<strong>Before &amp; After Portrait Studio</strong>"
         "<div style='display:flex;gap:8px;flex-wrap:wrap;align-items:center'>"
-        "<label class='btn sm' style='cursor:pointer'>Upload Your Photo<input id='glow-file' type='file' accept='image/*' style='display:none'></label>"
-        "<button type='button' id='btn-demo-portrait-ai' class='btn sec sm glow-demo-btn js-glow-gen-btn' data-idle='No Selfie Handy? Try Live AI on Sample Portrait (3s)' onclick='window.__tryDemoPortraitAi()'>No Selfie Handy? Try Live AI on Sample Portrait (3s)</button>"
+        "<label class='btn sm' style='cursor:pointer'>Upload Selfie &rarr; Free AI Portrait<input id='glow-file' type='file' accept='image/*' style='display:none'></label>"
+        "<button type='button' id='btn-demo-portrait-ai' class='btn sec sm glow-demo-btn js-glow-gen-btn' data-idle='1-Tap Live AI Demo (No Selfie Needed)' onclick='window.__tryDemoPortraitAi()'>1-Tap Live AI Demo (No Selfie Needed)</button>"
         "</div></div>"
         f"<div id='ai-mode-badge' class='surf' style='margin-bottom:10px;font-size:12px'><strong>Studio Status:</strong> {ai_status_label}. "
         "Drag the divider below to compare Before &amp; After, or tap <strong>Try Live AI on Sample Portrait</strong> with no upload needed.</div>"
@@ -1100,7 +1100,7 @@ function drawEditorialFallback(){
   if(!lastAiDataUrl)window.__toggleCanvasView();
   window.__renderGlow();
 }
-function loadImageIntoSource(srcUrl,userFlag,onFail){
+function loadImageIntoSource(srcUrl,userFlag,onFail,onReady){
   const im=new Image();
   if(/^https?:|^\//.test(srcUrl))im.crossOrigin='anonymous';
   im.onload=function(){
@@ -1118,6 +1118,7 @@ function loadImageIntoSource(srcUrl,userFlag,onFail){
     drawBeforeCanvas();
     if(!lastAiDataUrl)window.__toggleCanvasView();
     window.__renderGlow();
+    if(typeof onReady==='function')onReady();
   };
   im.onerror=function(){if(onFail)onFail();};
   im.src=srcUrl;
@@ -1660,7 +1661,11 @@ document.getElementById('glow-file').addEventListener('change',function(ev){
     lastPreviewId='';
     lastAiDataUrl='';
     lastAiPaidClean=false;
-    loadImageIntoSource(e.target.result,true,drawEditorialFallback);
+    loadImageIntoSource(e.target.result,true,drawEditorialFallback,function(){
+      if(!isGenerating&&typeof window.__runRealAiRemix==='function'){
+        window.__runRealAiRemix();
+      }
+    });
   };
   rd.readAsDataURL(f);
 });
