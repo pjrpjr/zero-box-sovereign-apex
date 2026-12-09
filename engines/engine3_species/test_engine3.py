@@ -1330,6 +1330,84 @@ class TestEngine3SpeciesFactory(unittest.TestCase):
             self.assertNotIn("USD / USD", zh_page)
             self.assertNotIn(BASE_PAY_TO, zh_page)
 
+    def test_13_ai_glow_async_job_and_one_click_checkout(self) -> None:
+        """Async AI Glow job returns 202 immediately (<1s) so 10s proxy timeouts never drop renders; 1-click checkout wired."""
+        import base64
+        import time
+        from engines.engine3_species.apps.ai_glow_remix import (
+            get_ai_glow_remix_job,
+            start_ai_glow_remix_job,
+        )
+
+        # Tiny valid 1x1 PNG bytes
+        png_1x1 = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+        )
+        png_b64 = base64.b64encode(png_1x1).decode("ascii")
+
+        def fake_slow_ai(**kwargs):
+            time.sleep(0.08)
+            return {
+                "ok": True,
+                "ai_generated": True,
+                "mode": "img2img_ai",
+                "provider": "mock_gemini",
+                "model": "mock-image",
+                "style_name": "Tokyo Neon",
+                "mime_type": "image/png",
+                "image_base64": png_b64,
+                "bytes_len": len(png_1x1),
+            }
+
+        with tempfile.TemporaryDirectory() as td:
+            sdir = Path(td)
+            roas_db = sdir / "species_roas.sqlite3"
+            start = start_ai_glow_remix_job(
+                {"style_id": "tokyo", "image_base64": f"data:image/png;base64,{png_b64}", "async_mode": True},
+                db_path=roas_db,
+                session_key="198.51.100.77",
+                ai_generator=fake_slow_ai,
+            )
+            self.assertEqual(start.get("http_status"), 202)
+            self.assertTrue(start.get("async"))
+            jid = str(start.get("job_id") or "")
+            self.assertTrue(len(jid) >= 16)
+
+            # Wrong session cannot read another user's job
+            wrong = get_ai_glow_remix_job(jid, session_key="198.51.100.99")
+            self.assertEqual(wrong.get("http_status"), 404)
+
+            # Poll until done
+            done = {}
+            for _ in range(30):
+                done = get_ai_glow_remix_job(jid, session_key="198.51.100.77")
+                if done.get("status") == "done":
+                    break
+                time.sleep(0.03)
+            self.assertEqual(done.get("status"), "done")
+            self.assertEqual(done.get("http_status"), 200)
+            self.assertTrue(done.get("ok"))
+            self.assertTrue(done.get("watermark_applied"))
+            self.assertTrue(bool(done.get("preview_id")))
+
+            # Router GET /api/species/ai-glow/job returns 404 on unknown job_id
+            st404, _, body404 = handle_species_request(
+                "GET", "/api/species/ai-glow/job?job_id=deadbeefdeadbeef", state_dir=sdir
+            )
+            self.assertEqual(st404, 404)
+            self.assertFalse(body404.get("ok"))
+
+            # Verify 1-click __quickCreemCheckout + dynamic modal price + sub-roi-cta in rendered HTML
+            _, _, glow_html = handle_species_request("GET", "/app/ai-glow-remix", state_dir=sdir)
+            self.assertIn("window.__quickCreemCheckout", glow_html)
+            self.assertIn("async_mode:true", glow_html)
+            self.assertIn("/api/species/ai-glow/job?job_id=", glow_html)
+            self.assertIn("Pay $9 One-Time", glow_html)
+
+            _, _, sub_html = handle_species_request("GET", "/app/sub-bleed-killer", state_dir=sdir)
+            self.assertIn("sub-roi-cta", sub_html)
+            self.assertIn("window.__quickCreemCheckout(9,this)", sub_html)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,8 @@ import re
 import secrets
 import sqlite3
 import struct
+import threading
+import time
 from typing import Any, Dict, Mapping, Optional, Tuple
 
 from ..ai_provider_client import (
@@ -47,6 +49,11 @@ PREVIEW_JPEG_QUALITY = 65
 PREVIEW_WATERMARK_TEXT = "GLOW STUDIO PREVIEW \u00b7 UNLOCK HD"
 
 _HEX_PREVIEW_ID_RE = re.compile(r"^[0-9a-f]{8,64}$")
+
+_AI_GLOW_JOBS: Dict[str, Dict[str, Any]] = {}
+_AI_GLOW_JOBS_LOCK = threading.Lock()
+_AI_GLOW_JOBS_MAX = 120
+_AI_GLOW_JOBS_TTL_SEC = 600.0
 
 
 def _utc_now() -> str:
@@ -577,6 +584,165 @@ def execute_ai_glow_remix_request(
     }
 
 
+def _prune_ai_glow_jobs_locked(now_ts: float) -> None:
+    expired = [
+        jid
+        for jid, rec in _AI_GLOW_JOBS.items()
+        if (now_ts - float(rec.get("created_ts") or 0.0)) > _AI_GLOW_JOBS_TTL_SEC
+    ]
+    for jid in expired:
+        _AI_GLOW_JOBS.pop(jid, None)
+    if len(_AI_GLOW_JOBS) > _AI_GLOW_JOBS_MAX:
+        ordered = sorted(
+            _AI_GLOW_JOBS.items(),
+            key=lambda kv: float(kv[1].get("created_ts") or 0.0),
+        )
+        for jid, _ in ordered[: len(_AI_GLOW_JOBS) - _AI_GLOW_JOBS_MAX]:
+            _AI_GLOW_JOBS.pop(jid, None)
+
+
+def start_ai_glow_remix_job(
+    payload: Mapping[str, Any],
+    *,
+    db_path: Path = DEFAULT_ROAS_DB,
+    session_key: str = "anon",
+    ai_generator: Any = None,
+) -> Dict[str, Any]:
+    """Start async AI portrait render so upstream proxy timeouts never drop slow (>10s) renders."""
+    db_path = Path(db_path)
+    unlock_token = str(payload.get("unlock_token") or "").strip()
+    ver = verify_unlock_token(unlock_token, slug="ai-glow-remix", db_path=db_path) if unlock_token else {"valid": False}
+    is_paid = bool(ver.get("valid"))
+    order_id = str(ver.get("order_id") or "") if is_paid else ""
+    tier_usd = int(ver.get("tier_usd") or 9) if is_paid else 0
+    paid_cap = _tier_render_quota(tier_usd) if is_paid else 0
+    clean_sess = str(session_key or "anon").strip()[:64]
+    today_utc = _utc_day()
+
+    conn = _init_glow_audit_db(db_path)
+    try:
+        if is_paid:
+            used = int(
+                conn.execute(
+                    "SELECT COUNT(*) FROM ai_glow_renders WHERE order_id = ? AND ai_generated = 1",
+                    (order_id,),
+                ).fetchone()[0]
+            )
+            if used >= paid_cap:
+                return {
+                    "ok": False,
+                    "http_status": 429,
+                    "ai_generated": False,
+                    "paid_hd_unlocked": True,
+                    "tier_usd": tier_usd,
+                    "renders_remaining": 0,
+                    "renders_cap": paid_cap,
+                    "error": f"order_ai_quota_reached:{paid_cap}",
+                }
+        else:
+            used = int(
+                conn.execute(
+                    """
+                    SELECT COUNT(*) FROM ai_glow_renders
+                    WHERE paid = 0 AND session_key = ? AND ai_generated = 1
+                      AND substr(created_at_utc, 1, 10) = ?
+                    """,
+                    (clean_sess, today_utc),
+                ).fetchone()[0]
+            )
+            if used >= FREE_AI_PREVIEWS_PER_DAY:
+                return {
+                    "ok": False,
+                    "http_status": 402,
+                    "ai_generated": False,
+                    "error": "free_ai_preview_limit_reached",
+                    "checkout_endpoint": "/api/species/checkout",
+                    "price_usd": 9,
+                    "window_utc_day": today_utc,
+                }
+    finally:
+        conn.close()
+
+    job_id = secrets.token_hex(12)
+    payload_copy = dict(payload)
+    payload_copy.pop("async_mode", None)
+    now_ts = time.time()
+    with _AI_GLOW_JOBS_LOCK:
+        _prune_ai_glow_jobs_locked(now_ts)
+        _AI_GLOW_JOBS[job_id] = {
+            "status": "pending",
+            "created_ts": now_ts,
+            "session_key": clean_sess,
+            "result": None,
+        }
+
+    def _worker() -> None:
+        try:
+            res = execute_ai_glow_remix_request(
+                payload_copy,
+                db_path=db_path,
+                session_key=clean_sess,
+                ai_generator=ai_generator,
+            )
+            with _AI_GLOW_JOBS_LOCK:
+                rec = _AI_GLOW_JOBS.get(job_id)
+                if rec is not None:
+                    rec["status"] = "done"
+                    rec["result"] = res
+                    rec["finished_ts"] = time.time()
+        except Exception as exc:
+            with _AI_GLOW_JOBS_LOCK:
+                rec = _AI_GLOW_JOBS.get(job_id)
+                if rec is not None:
+                    rec["status"] = "done"
+                    rec["result"] = {
+                        "ok": False,
+                        "http_status": 503,
+                        "ai_generated": False,
+                        "fallback_mode": "client_lut_studio",
+                        "honest_notice": "AI portrait queue is briefly busy. Please try again in a moment.",
+                        "error": f"async_worker_error:{type(exc).__name__}",
+                    }
+                    rec["finished_ts"] = time.time()
+
+    t = threading.Thread(target=_worker, name=f"ai-glow-job-{job_id[:8]}", daemon=True)
+    t.start()
+    return {
+        "ok": True,
+        "http_status": 202,
+        "async": True,
+        "status": "pending",
+        "job_id": job_id,
+    }
+
+
+def get_ai_glow_remix_job(job_id: str, *, session_key: str = "") -> Dict[str, Any]:
+    """Poll status/result of an async AI portrait render job (`GET /api/species/ai-glow/job`)."""
+    clean_id = str(job_id or "").strip().lower()
+    if not _HEX_PREVIEW_ID_RE.fullmatch(clean_id):
+        return {"ok": False, "http_status": 404, "error": "invalid_job_id"}
+    now_ts = time.time()
+    with _AI_GLOW_JOBS_LOCK:
+        _prune_ai_glow_jobs_locked(now_ts)
+        rec = _AI_GLOW_JOBS.get(clean_id)
+        if not rec:
+            return {"ok": False, "http_status": 404, "error": "job_not_found"}
+        if session_key and rec.get("session_key") and rec["session_key"] != str(session_key).strip()[:64]:
+            return {"ok": False, "http_status": 404, "error": "job_not_found"}
+        if rec.get("status") != "done" or not isinstance(rec.get("result"), dict):
+            return {
+                "ok": True,
+                "http_status": 202,
+                "async": True,
+                "status": "pending",
+                "job_id": clean_id,
+            }
+        out = dict(rec["result"])
+        out["job_id"] = clean_id
+        out["status"] = "done"
+        return out
+
+
 def render_ai_glow_remix(live_bundle: Mapping[str, Any] | None = None, *, lang: str = "en") -> str:
     _ = live_bundle  # Reserved for shared species renderer interface
     caps = inspect_ai_and_mail_capabilities()
@@ -653,9 +819,11 @@ def render_ai_glow_remix(live_bundle: Mapping[str, Any] | None = None, *, lang: 
         "</div>"
         "<div id='glow-preview-upsell' class='glow-upsell-bar'>"
         "<div style='display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'>"
-        "<div style='font-size:13px'><strong>Your portrait is ready!</strong> Remove the watermark &amp; download the clean HD Studio photo immediately.</div>"
-        "<button type='button' class='btn sm' onclick='window.__startGlowCheckout(9)'>Unlock Clean HD ($9)</button>"
-        "</div></div>"
+        "<div style='font-size:13px'><strong>Your clean HD portrait is saved &amp; ready!</strong> Remove the watermark + unlock 15 HD renders &amp; all 6 LUTs.</div>"
+        "<button type='button' class='btn sm' onclick='window.__quickCreemCheckout(9,this)'>Unlock Clean HD ($9 &middot; Card / Apple Pay)</button>"
+        "</div>"
+        "<div class='mut' style='margin-top:6px;font-size:12px'>One-time payment &middot; Instant download &middot; "
+        "<a href='#' style='color:var(--acc);font-weight:600' onclick='window.__startGlowCheckout(19);return false'>$19 Creator / $49 Studio / Base USDC / Restore Key</a></div></div>"
         "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px'>"
         "<button type='button' id='btn-real-ai-remix' class='btn sm js-glow-gen-btn' data-idle='Generate Cinema Portrait' onclick='window.__runRealAiRemix()'>Generate Cinema Portrait</button>"
         "<button type='button' class='btn sec sm' onclick='window.__toggleCanvasView()'>Instant Color View</button>"
@@ -684,7 +852,9 @@ def render_ai_glow_remix(live_bundle: Mapping[str, Any] | None = None, *, lang: 
         "<div id='free-lut-status' class='mut' style='margin-top:6px;font-size:12px'></div>"
         "<div id='glow-lut-upsell' class='glow-lut-upsell'>"
         "<div style='font-size:13px;line-height:1.4'>Loved the look? Unlock all 6 Cinema .CUBE LUTs + 15 Watermark-Free HD AI Portrait Remixes — $9 One-Time</div>"
-        "<button type='button' id='btn-lut-upsell-9' class='btn full glow-upsell-cta' style='margin-top:8px' onclick='window.__openCheckout(9)'>Unlock All 6 LUTs + 15 HD Remixes — $9 One-Time</button>"
+        "<button type='button' id='btn-lut-upsell-9' class='btn full glow-upsell-cta' style='margin-top:8px' onclick='window.__quickCreemCheckout(9,this)'>Unlock All 6 LUTs + 15 HD Remixes &mdash; $9 One-Time (Card / Apple Pay)</button>"
+        "<div style='margin-top:6px;font-size:11px;text-align:center;color:rgba(251,251,248,.76)'>Instant browser unlock &middot; No renewal &middot; "
+        "<a href='#' style='color:#6EE7B7;font-weight:600' onclick='window.__startGlowCheckout(19);return false'>See $19/$49 plans or Base USDC</a></div>"
         "</div></div>"
         "<label class='fld' for='ai-custom-prompt'>Optional Lighting Note</label>"
         "<input id='ai-custom-prompt' placeholder='e.g. rain reflections, soft golden bokeh, magazine studio light'>"
@@ -707,7 +877,9 @@ def render_ai_glow_remix(live_bundle: Mapping[str, Any] | None = None, *, lang: 
         "<li>All 6 Cinema <code>.CUBE</code> 3D LUT files (CapCut / Premiere / DaVinci Resolve)</li>"
         "<li>Upgrade anytime to Creator ($19 &middot; 50 renders + batch 6-look export) or Studio Collector ($49 &middot; 200 renders)</li>"
         "</ul>"
-        "<button type='button' class='btn full' onclick='window.__startGlowCheckout(9)'>Unlock HD Photo &amp; 6-LUT Pack &mdash; $9 (Card / Apple Pay / USDC)</button>"
+        "<button type='button' class='btn full' onclick='window.__quickCreemCheckout(9,this)'>Unlock HD Photo &amp; 6-LUT Pack &mdash; $9 One-Time (Card / Apple Pay)</button>"
+        "<div class='mut' style='margin-top:6px;font-size:12px;text-align:center'>No account needed &middot; 14-day refund &middot; "
+        "<a href='#' style='color:var(--acc);font-weight:600' onclick='window.__startGlowCheckout(19);return false'>$19/$49 Plans, Base USDC &amp; Restore Key</a></div>"
         "</div>"
         "<div id='glow-unlocked-box' class='glow-unlocked-card' style='display:none'>"
         "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap'>"
@@ -1099,6 +1271,7 @@ function fileExtForMime(mime){
   if(m.indexOf('webp')>=0)return 'webp';
   return 'png';
 }
+window.__beforeCheckoutRedirect=saveGlowState;
 window.__startGlowCheckout=function(usd){
   saveGlowState();
   if(typeof window.__openCheckout==='function')window.__openCheckout(usd||9);
@@ -1227,7 +1400,7 @@ async function executeAiRemixFlow(isDemo){
     const dataUrl=canvasToCleanJpegDataUrl(srcCanvas,768,0.86);
     const u=typeof window.__getSpeciesUnlock==='function'?window.__getSpeciesUnlock():null;
     const promptEl=document.getElementById('ai-custom-prompt');
-    const r=await fetch('/api/species/ai-glow/remix',{
+    let r=await fetch('/api/species/ai-glow/remix',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
@@ -1236,10 +1409,20 @@ async function executeAiRemixFlow(isDemo){
         image_base64:dataUrl,
         image_mime:'image/jpeg',
         aspect_ratio:'3:4',
-        unlock_token:(u&&u.unlock_token)||unlockedToken||''
+        unlock_token:(u&&u.unlock_token)||unlockedToken||'',
+        async_mode:true
       })
     });
-    const d=await r.json();
+    let d=await r.json();
+    if(r.status===202&&d&&d.job_id){
+      const jid=String(d.job_id);
+      for(let poll=0;poll<40;poll++){
+        await new Promise(function(res){setTimeout(res,1200);});
+        r=await fetch('/api/species/ai-glow/job?job_id='+encodeURIComponent(jid),{cache:'no-store'});
+        d=await r.json();
+        if(r.status!==202&&(!d||d.status!=='pending'))break;
+      }
+    }
     if(r.status===402){
       if(msg)msg.textContent='Your 2 free daily previews are used — unlock the $9 HD Photo + 6-LUT Pack for 15 clean HD renders + all 6 .CUBE LUTs (or return tomorrow for fresh free previews).';
       window.__startGlowCheckout(9);
@@ -1272,7 +1455,7 @@ async function executeAiRemixFlow(isDemo){
           window.__postSpeciesEvent('hook_complete','ai_glow_demo_portrait',selectedStyle);
         }
       }else{
-        emitHookOnce('ai:'+selectedStyle,selectedStyle);
+        emitHookOnce('ai:'+selectedStyle+':'+(d.preview_id||'paid'),selectedStyle);
       }
       if(badge){
         badge.innerHTML=lastAiPaidClean

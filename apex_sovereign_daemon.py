@@ -646,7 +646,10 @@ def make_handler(state_dir: Path):
             self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Admin-Token, creem-signature, X-Payment, Payment-Signature, X-Telegram-Bot-Api-Secret-Token, X-Unlock-Token, X-ZeroBox-Internal")
             self.end_headers()
             if not head_only:
-                self.wfile.write(body)
+                try:
+                    self.wfile.write(body)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
 
         def _send_json(self, code: int, payload: Any, *, head_only: bool = False) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")

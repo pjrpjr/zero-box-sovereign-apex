@@ -62,11 +62,13 @@ from .apps import (
     generate_paid_drama_ending,
     generate_statutory_refund_letters,
     get_ai_glow_hd_download,
+    get_ai_glow_remix_job,
     get_paid_drama_chapters,
     get_pro_whale_feed,
     redact_whales_for_public_preview,
     render_species_app,
     render_species_index,
+    start_ai_glow_remix_job,
 )
 from .creative_pack_generator import (
     STATIC_CREATIVES_DIR,
@@ -658,12 +660,24 @@ def handle_species_request(
         payload, err = _parse_json_body(body)
         if err or payload is None:
             return (400, JSON_CT, {"ok": False, "error": err or "invalid_json"})
+        if payload.get("async_mode"):
+            res = start_ai_glow_remix_job(
+                payload,
+                db_path=roas_db,
+                session_key=_session_key_from_headers(headers),
+            )
+            return (int(res.get("http_status") or 202), JSON_CT, res)
         res = execute_ai_glow_remix_request(
             payload,
             db_path=roas_db,
             session_key=_session_key_from_headers(headers),
         )
         return (int(res.get("http_status") or (200 if res.get("ok") else 503)), JSON_CT, res)
+
+    if meth == "GET" and clean_path == "/api/species/ai-glow/job":
+        job_id = str((query.get("job_id") or [""])[0]).strip()
+        res = get_ai_glow_remix_job(job_id, session_key=_session_key_from_headers(headers))
+        return (int(res.get("http_status") or (200 if res.get("ok") else 404)), JSON_CT, res)
 
     if meth == "POST" and clean_path == "/api/species/ai-glow/download":
         payload, err = _parse_json_body(body)

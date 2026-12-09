@@ -438,6 +438,12 @@ def render_sub_bleed_killer(live_bundle: Mapping[str, Any] | None = None, *, lan
         "<div class='kpi'><div class='lbl'>5-Yr Compounded</div><div class='val' id='kpi-5yr'>$0</div></div>"
         "<div class='kpi'><div class='lbl'>10-Yr Bleed</div><div class='val' id='kpi-10yr' style='color:var(--danger)'>$0</div></div>"
         "</div>"
+        "<div id='sub-roi-cta' class='lock-box' style='display:none;margin:10px 0'>"
+        "<div id='sub-roi-copy' style='font-size:13px;font-weight:700;margin-bottom:8px'>Stop recurring bleed — unlock your ready-to-send statutory cancellation &amp; refund letters.</div>"
+        "<button type='button' id='btn-sub-quick-9' class='btn full' onclick='window.__quickCreemCheckout(9,this)'>Unlock &amp; Send Legal Cancellation Letters &mdash; $9 One-Time (Card / Apple Pay)</button>"
+        "<div class='mut' style='margin-top:6px;font-size:12px;text-align:center'>Pays for itself in month 1 &middot; No auto-renewal &middot; "
+        "<a href='#' style='color:var(--acc);font-weight:600' onclick='window.__openCheckout(9);return false'>$19/$49 Plans, Base USDC &amp; Restore Key</a></div>"
+        "</div>"
         "<div class='surf' style='margin:10px 0'>"
         "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap'>"
         "<strong>Share Your Bleed Score (Zero-Upload Privacy)</strong>"
@@ -1141,6 +1147,20 @@ function renderBleedTable(){
   const k10=document.getElementById('kpi-10yr');
   if(k10)k10.textContent='$'+Math.round(fv10).toLocaleString();
 
+  const roiBox=document.getElementById('sub-roi-cta');
+  const roiCopy=document.getElementById('sub-roi-copy');
+  if(roiBox){
+    if(!unlocked&&yr>0){
+      roiBox.style.display='block';
+      if(roiCopy){
+        const mult=Math.max(1,Math.round(yr/9));
+        roiCopy.textContent='Stop losing $'+yr.toFixed(2)+'/yr ('+mult+'x return on a $9 one-time kit) — unlock & send formal FTC/CFPB/EU cancellation letters now:';
+      }
+    }else{
+      roiBox.style.display='none';
+    }
+  }
+
   const infoEl=document.getElementById('csv-parse-info');
   if(infoEl)infoEl.textContent=lastParseMeta;
 
@@ -1460,6 +1480,8 @@ window.__shareBleed=function(channel){
 
 window.__onSpeciesUnlocked=function(rec){
   unlocked=true;
+  const roiBox=document.getElementById('sub-roi-cta');
+  if(roiBox)roiBox.style.display='none';
   const b=document.getElementById('btn-unlock-letters');
   if(b)b.textContent='Generate All Legal Letters';
   const tier=rec&&rec.tier_usd?Number(rec.tier_usd):9;
@@ -1471,6 +1493,7 @@ window.__onSpeciesUnlocked=function(rec){
   if(detected.length)window.__generateOrUnlockLetters();
 };
 
+window.__beforeCheckoutRedirect=saveState;
 // Wrap checkout helpers so user state is ALWAYS persisted before leaving for checkout
 if(typeof window.__openCheckout==='function'){
   const _origOpen=window.__openCheckout;

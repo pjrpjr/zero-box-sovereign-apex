@@ -12,7 +12,9 @@ from typing import Any, Callable, Dict, Mapping, Tuple
 from .ai_glow_remix import (
     execute_ai_glow_remix_request,
     get_ai_glow_hd_download,
+    get_ai_glow_remix_job,
     render_ai_glow_remix,
+    start_ai_glow_remix_job,
 )
 from .pulse_arena_pool import render_pulse_arena_pool
 from .shared_ui import SHARED_CSS, SPECIES_BRAND_LABELS
