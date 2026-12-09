@@ -344,7 +344,68 @@ def handle_species_request(
             return (404, JSON_CT, {"ok": False, "error": f"creative_asset_not_found:{fname}"})
         return (200, resolved[0], resolved[1])
 
-    # 4. `/app` Directory & `/app/<slug>` & `/app/<slug>/<lang>`
+    # 4. `/app` Legal Pages, Directory, `/app/<slug>` & `/app/<slug>/<lang>`
+    if meth == "GET" and clean_path in ("/app/privacy", "/app/terms", "/app/refund"):
+        kind = clean_path.rsplit("/", 1)[-1]
+        from .apps.shared_ui import SHARED_CSS
+        titles = {
+            "privacy": "Privacy Policy — Zero-Box Apps",
+            "terms": "Terms of Service — Zero-Box Apps",
+            "refund": "Refund Policy — Zero-Box Apps",
+        }
+        bodies = {
+            "privacy": (
+                "<h1>Privacy Policy</h1>"
+                "<p class='lead'>Zero-Box Apps builds privacy-first consumer utilities. No account signup is required to preview any app.</p>"
+                "<div class='panel'>"
+                "<h3>1. Local-First Processing</h3>"
+                "<p>Bank CSV files scanned in Sub-Bleed Killer are parsed 100% inside your browser and are never uploaded to our servers. "
+                "Uploaded portrait previews in AI Glow Studio are temporarily cached solely to deliver your paid watermark-free HD download and automatically purged on rolling retention.</p>"
+                "<h3>2. Payments &amp; Receipts</h3>"
+                "<p>Card and Apple Pay purchases are processed securely by our Merchant of Record. We never see or store full card numbers. "
+                "We retain only order IDs, unlock tokens, and optional alert destinations you explicitly provide.</p>"
+                "<h3>3. Contact &amp; Deletion Requests</h3>"
+                "<p>Email <a href='mailto:support@fastmesh.dev'>support@fastmesh.dev</a> anytime to request deletion of any alert subscription or order record.</p>"
+                "</div>"
+            ),
+            "terms": (
+                "<h1>Terms of Service</h1>"
+                "<p class='lead'>Clear, plain-English terms for all six Zero-Box Apps consumer web utilities.</p>"
+                "<div class='panel'>"
+                "<h3>1. One-Time Purchases (No Hidden Subscriptions)</h3>"
+                "<p>All passes ($9, $19, and $49) are strictly one-time, tax-inclusive payments with zero auto-renewal or recurring billing.</p>"
+                "<h3>2. Informational &amp; Creative Tools</h3>"
+                "<p>AI Glow Studio and TwistFate are consumer creative and entertainment apps. Sub-Bleed Killer provides consumer cancellation letter templates and is not a law firm. "
+                "Hyperliquid Whale Radar, Pulse Arena, and Yield &amp; Card Arb display live public market data for informational use only and are not financial or investment advice.</p>"
+                "<h3>3. Support</h3>"
+                "<p>Questions or unlock-key recovery: <a href='mailto:support@fastmesh.dev'>support@fastmesh.dev</a>.</p>"
+                "</div>"
+            ),
+            "refund": (
+                "<h1>Refund Policy</h1>"
+                "<p class='lead'>Every paid pass on Zero-Box Apps is a single one-time payment — zero recurring charges.</p>"
+                "<div class='panel'>"
+                "<h3>14-Day Fair Refund Guarantee</h3>"
+                "<p>If your paid unlock did not activate cleanly, a generated asset failed to deliver, or you were charged in error, "
+                "email <a href='mailto:support@fastmesh.dev'>support@fastmesh.dev</a> within 14 days with your order ID or payment receipt for a prompt full refund or instant unlock restoration.</p>"
+                "<h3>No Auto-Renewal</h3>"
+                "<p>Because all $9, $19, and $49 passes are one-time purchases, you never need to cancel a subscription to prevent future charges.</p>"
+                "</div>"
+            ),
+        }
+        legal_html = (
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            f"<title>{titles[kind]}</title><style>{SHARED_CSS}</style></head><body><div class='wrap'>"
+            "<nav class='top'><a class='brand' href='/app'>Zero-Box Apps</a>"
+            "<div class='nav-links'><a href='/app'>All Apps</a></div></nav>"
+            f"<div class='hero'><span class='pill'>Consumer Policy</span>{bodies[kind]}</div>"
+            "<footer class='zb-footer'><a href='/app/privacy'>Privacy</a><span>·</span>"
+            "<a href='/app/terms'>Terms</a><span>·</span><a href='/app/refund'>Refund Policy</a><span>·</span>"
+            "<a href='mailto:support@fastmesh.dev'>Support</a></footer></div></body></html>\n"
+        )
+        return (200, HTML_CT, legal_html)
+
     if meth == "GET" and clean_path == "/app":
         return (200, HTML_CT, render_species_index(_get_bundle()))
 

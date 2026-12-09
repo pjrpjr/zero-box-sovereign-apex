@@ -3,176 +3,194 @@
   "by_slug_tier": {
     "ai-glow-remix": {
       "9": {
-        "product_id": "prod_4xQEhwpAKuMvxko0Bo3Vpf",
-        "name": "AI Glow Studio — 4K Unwatermarked Portrait Pack (One-Time)",
+        "product_id": "prod_5PKmo0H0NOeQBCZUVNGrPx",
+        "name": "AI Glow Studio — HD Photo Pack (15 Renders)",
         "price_usd": 9,
         "price_cents": 900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_4xQEhwpAKuMvxko0Bo3Vpf"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_5PKmo0H0NOeQBCZUVNGrPx"
       },
       "19": {
-        "product_id": "prod_2igRCI1NhykkuZPjlDOpmY",
-        "name": "AI Glow Studio — Creator 25-Look HD Bundle (One-Time)",
+        "product_id": "prod_6S1B7kAG20Jp2mkHNpbncn",
+        "name": "AI Glow Studio — All-6-Styles Creator Pack (50 Renders)",
         "price_usd": 19,
         "price_cents": 1900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_2igRCI1NhykkuZPjlDOpmY"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_6S1B7kAG20Jp2mkHNpbncn"
       },
       "49": {
-        "product_id": "prod_1c4fD1WUcLtbYzXoYj0DN3",
-        "name": "AI Glow Studio — Lifetime Studio Pass (One-Time)",
+        "product_id": "prod_7bAFzcztSmOIx3Y4bgUoZr",
+        "name": "AI Glow Studio — Studio Collector Pass (200 Renders)",
         "price_usd": 49,
         "price_cents": 4900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_1c4fD1WUcLtbYzXoYj0DN3"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_7bAFzcztSmOIx3Y4bgUoZr"
       }
     },
     "sub-bleed-killer": {
       "9": {
-        "product_id": "prod_5JoFlHCuj8joNsvb3cbImz",
-        "name": "Sub-Bleed Killer — Refund & Cancellation Letter Pack (One-Time)",
+        "product_id": "prod_Ud2BeujTLTPThxTvLzQ0u",
+        "name": "Sub-Bleed Killer — Cancellation & Refund Letter Kit",
         "price_usd": 9,
         "price_cents": 900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_5JoFlHCuj8joNsvb3cbImz"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_Ud2BeujTLTPThxTvLzQ0u"
       },
       "19": {
-        "product_id": "prod_4Wzdg9DRwFThnExGjtiKkV",
-        "name": "Sub-Bleed Killer — Multi-Card Audit & Dispute Kit (One-Time)",
+        "product_id": "prod_2gikQeLYjV5q5tciuQq54F",
+        "name": "Sub-Bleed Killer — Household Multi-Account Pack",
         "price_usd": 19,
         "price_cents": 1900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_4Wzdg9DRwFThnExGjtiKkV"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_2gikQeLYjV5q5tciuQq54F"
       },
       "49": {
-        "product_id": "prod_2zSKXQfVARuSBpCIxzuVk0",
-        "name": "Sub-Bleed Killer — Annual Shield & Unlimited Letters (One-Time)",
+        "product_id": "prod_6ZMjUF6AgQe8hgmjf0OAov",
+        "name": "Sub-Bleed Killer — 1-Year Consumer Dispute Pass",
         "price_usd": 49,
         "price_cents": 4900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_2zSKXQfVARuSBpCIxzuVk0"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_6ZMjUF6AgQe8hgmjf0OAov"
       }
     },
     "whale-copy-radar": {
       "9": {
-        "product_id": "prod_2aBBwfFYcB74jd1XBHnEKE",
-        "name": "Whale Copy Radar — 7-Day Live Smart-Money Feed Pass (One-Time)",
+        "product_id": "prod_7PozPqGxNnxnt0J6Uhnj8S",
+        "name": "Hyperliquid Whale Radar — 7-Day Full Leaderboard Pass",
         "price_usd": 9,
         "price_cents": 900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_2aBBwfFYcB74jd1XBHnEKE"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_7PozPqGxNnxnt0J6Uhnj8S"
       },
       "19": {
-        "product_id": "prod_E71zb9a37e90TY0Kg3G3h",
-        "name": "Whale Copy Radar — 30-Day Real-Time Whale Alert Pass (One-Time)",
+        "product_id": "prod_1qjMg8R3wJlu5y1qcpZNhn",
+        "name": "Hyperliquid Whale Radar — 30-Day Pro Positions & Alerts",
         "price_usd": 19,
         "price_cents": 1900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_E71zb9a37e90TY0Kg3G3h"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_1qjMg8R3wJlu5y1qcpZNhn"
       },
       "49": {
-        "product_id": "prod_2yGX0tnUYluNF4xhRjysBm",
-        "name": "Whale Copy Radar — 90-Day Pro Desk & Webhook Feed (One-Time)",
+        "product_id": "prod_5VW2pdjCZiJF5omlyuHOtm",
+        "name": "Hyperliquid Whale Radar — 90-Day Pro Alerts & Snapshots",
         "price_usd": 49,
         "price_cents": 4900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_2yGX0tnUYluNF4xhRjysBm"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_5VW2pdjCZiJF5omlyuHOtm"
       }
     },
     "twist-drama-unlock": {
       "9": {
-        "product_id": "prod_1r9oPmCjXo7g2kFYoGIdoq",
-        "name": "TwistFate Drama — Full Season & Alternate Ending Pack (One-Time)",
+        "product_id": "prod_690e4y8ZDYZi0IQGMa9mkZ",
+        "name": "TwistFate — Full Season 1 + 10 Custom AI Endings",
         "price_usd": 9,
         "price_cents": 900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_1r9oPmCjXo7g2kFYoGIdoq"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_690e4y8ZDYZi0IQGMa9mkZ"
       },
       "19": {
-        "product_id": "prod_7SiKgAbN0EYqdD8Gy0cJXX",
-        "name": "TwistFate Drama — Unlimited Custom Endings Pass (One-Time)",
+        "product_id": "prod_4H7pagKKcQplcS9QsH9tZf",
+        "name": "TwistFate — Director's Cut (30 Custom AI Endings)",
         "price_usd": 19,
         "price_cents": 1900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_7SiKgAbN0EYqdD8Gy0cJXX"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_4H7pagKKcQplcS9QsH9tZf"
       },
       "49": {
-        "product_id": "prod_4ogwMVfRVI4p0OxthuntAw",
-        "name": "TwistFate Drama — All-Seasons VIP Library Pass (One-Time)",
+        "product_id": "prod_34HKme0gndHx3qegSA38Le",
+        "name": "TwistFate — Collector's Pass (100 Custom AI Endings)",
         "price_usd": 49,
         "price_cents": 4900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_4ogwMVfRVI4p0OxthuntAw"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_34HKme0gndHx3qegSA38Le"
       }
     },
     "yield-card-arb": {
       "9": {
-        "product_id": "prod_5qTzxAs98RZ0piNIB8g7MF",
-        "name": "Yield Card Arb — Live Spread Sheet & Calculator Pack (One-Time)",
+        "product_id": "prod_6VsB04x8DbyTdlaY86I6Rm",
+        "name": "Yield & Card Arb — Personal Switch Action Kit",
         "price_usd": 9,
         "price_cents": 900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_5qTzxAs98RZ0piNIB8g7MF"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_6VsB04x8DbyTdlaY86I6Rm"
       },
       "19": {
-        "product_id": "prod_7k3fyFNWwGQZYD3C9Udl8m",
-        "name": "Yield Card Arb — Multi-Chain Strategy Bundle (One-Time)",
+        "product_id": "prod_3kUlXsPht3dxtIsETHmFUP",
+        "name": "Yield & Card Arb — Full Rates & Funding Comparator",
         "price_usd": 19,
         "price_cents": 1900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_7k3fyFNWwGQZYD3C9Udl8m"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_3kUlXsPht3dxtIsETHmFUP"
       },
       "49": {
-        "product_id": "prod_bTH5TAom0z09oFHUKQ3w9",
-        "name": "Yield Card Arb — Lifetime Live Spread & Updates Pass (One-Time)",
+        "product_id": "prod_1gli2vSFzMJGKwvFUGWDlO",
+        "name": "Yield & Card Arb — Complete Personal Yield Workbook",
         "price_usd": 49,
         "price_cents": 4900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_bTH5TAom0z09oFHUKQ3w9"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_1gli2vSFzMJGKwvFUGWDlO"
       }
     },
     "pulse-arena-pool": {
       "9": {
-        "product_id": "prod_2RBtcg6yMEu5BBox1HFJXm",
-        "name": "Pulse Arena — Live Odds Divergence & Sharp Flow Pack (One-Time)",
+        "product_id": "prod_4nOquDK6S2xr8tuT7QnfXD",
+        "name": "Pulse Arena — 7-Day Live Odds & Kelly Edge Pass",
         "price_usd": 9,
         "price_cents": 900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_2RBtcg6yMEu5BBox1HFJXm"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_4nOquDK6S2xr8tuT7QnfXD"
       },
       "19": {
-        "product_id": "prod_3dKfP3fyCGtEkcSLBBoBaE",
-        "name": "Pulse Arena — 30-Day Prediction Market Signals Pass (One-Time)",
+        "product_id": "prod_7jLkhvtEODc153dcXuM8BW",
+        "name": "Pulse Arena — 30-Day Pro Edge & Parlay Scanner",
         "price_usd": 19,
         "price_cents": 1900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_3dKfP3fyCGtEkcSLBBoBaE"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_7jLkhvtEODc153dcXuM8BW"
       },
       "49": {
-        "product_id": "prod_3YFubdsvycttYPy7FYe1Dy",
-        "name": "Pulse Arena — Pro Multi-Venue Signals Bundle (One-Time)",
+        "product_id": "prod_4svKEf7l4nfxoXVFkrgrXk",
+        "name": "Pulse Arena — 90-Day All-Markets Pro Pass",
         "price_usd": 49,
         "price_cents": 4900,
         "billing_type": "onetime",
         "billing_period": "once",
-        "product_url": "https://www.creem.io/product/prod_3YFubdsvycttYPy7FYe1Dy"
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_4svKEf7l4nfxoXVFkrgrXk"
       }
     },
     "bank-hosted": {
