@@ -755,7 +755,7 @@ def _html_shell(title: str, content_html: str) -> str:
         "<a href='/terms' style='color:var(--mut)'>Terms</a> · "
         "<a href='/privacy' style='color:var(--mut)'>Privacy</a> · "
         "<a href='/refund' style='color:var(--mut)'>Refunds</a> · "
-        "Support: <a href='mailto:register-anything-pjrpjr@agentmail.to' style='color:var(--mut)'>register-anything-pjrpjr@agentmail.to</a>"
+        "Support: <a href='mailto:research@fastmesh.dev' style='color:var(--mut)'>research@fastmesh.dev</a>"
         "</p></div></body></html>\n"
     )
 
@@ -1156,7 +1156,7 @@ def _render_claim_page_html(
         "<li><strong>Instant Opt-Out:</strong> Prefer not to be hosted? Email support from your GitHub-linked address for immediate removal.</li>"
         "</ul>"
         "<div class='row' style='margin-top:14px'>"
-        f"<a class='btn' href='mailto:register-anything-pjrpjr@agentmail.to?subject=Maintainer%20Claim%20-%20{html_lib.escape(repo)}&amp;body=GitHub%20Handle%3A%20%0ARepo%3A%20{html_lib.escape(repo)}%0APreferred%20Payout%20(Base%20USDC%20%2F%20PayPal%20%2F%20Wire)%3A%20'>Verify via Email ($0 Free)</a>"
+        f"<a class='btn' href='mailto:research@fastmesh.dev?subject=Maintainer%20Claim%20-%20{html_lib.escape(repo)}&amp;body=GitHub%20Handle%3A%20%0ARepo%3A%20{html_lib.escape(repo)}%0APreferred%20Payout%20(Base%20USDC%20%2F%20PayPal%20%2F%20Wire)%3A%20'>Verify via Email ($0 Free)</a>"
         "<a class='btn btn-o' href='/refund'>Zero-Fee &amp; Removal Guarantee</a>"
         "</div></div>"
         "<div class='card-w'><span class='tag'>Step 2 · Instant On-Page Claim Registration</span>"

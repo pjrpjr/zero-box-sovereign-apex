@@ -686,7 +686,7 @@ def _page_shell(title: str, active_path: str, body_html: str) -> bytes:
         "<a href='/terms' style='color:var(--mut)'>Terms</a> · "
         "<a href='/privacy' style='color:var(--mut)'>Privacy</a> · "
         "<a href='/refund' style='color:var(--mut)'>Refunds</a> · "
-        "Support: <a href='mailto:register-anything-pjrpjr@agentmail.to' style='color:var(--mut)'>register-anything-pjrpjr@agentmail.to</a>"
+        "Support: <a href='mailto:origination@fastmesh.dev' style='color:var(--mut)'>origination@fastmesh.dev</a>"
         "</p></div></body></html>\n"
     )
     return doc.encode("utf-8")
@@ -946,9 +946,9 @@ dynamically underwritten via exact <code>Fraction</code> math against the live B
   <div class='row'>
     <button type='button' onclick="buyFactoring(249,'precog-pro','factoring_tape_249')">Full 39-Name Underwriting Tape &amp; API ($249 One-Time)</button>
     <button type='button' style='background:#0F172A' onclick="buyFactoring(2500,'institutional-underwriting','factoring_syndication_2500')">Exclusive Federal &amp; SEC Receivables Syndication Pack ($2,500 One-Time)</button>
-    <a class='btn' style='background:#fff;color:var(--ink);border:1px solid var(--bd)' href='mailto:register-anything-pjrpjr@agentmail.to?subject=GovCon%20Factoring%20Co-Brokering%20Inquiry'>Zero-Retainer Co-Brokering Inquiry</a>
+    <a class='btn' style='background:#fff;color:var(--ink);border:1px solid var(--bd)' href='mailto:origination@fastmesh.dev?subject=GovCon%20Factoring%20Co-Brokering%20Inquiry'>Zero-Retainer Co-Brokering Inquiry</a>
   </div>
-  <div id='factPayOut' class='mut' style='margin-top:8px'>Base Mainnet USDC (<code>eip155:8453</code>) direct settlement: <code>0x3A12566500467fa34987BB54791E450680Aa4d7B</code> · Desk: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a></div>
+  <div id='factPayOut' class='mut' style='margin-top:8px'>Base Mainnet USDC (<code>eip155:8453</code>) direct settlement: <code>0x3A12566500467fa34987BB54791E450680Aa4d7B</code> · Desk: <a href='mailto:origination@fastmesh.dev'>origination@fastmesh.dev</a></div>
 </div>
 
 <h2>Live Statutory &amp; Corporate Receivables Pipeline ({len(targets)} Real Targets · <code>GET /api/factoring/pipeline</code>)</h2>
@@ -1024,7 +1024,7 @@ async function buyFactoring(amountUsd, slug, tier) {{
       out.innerHTML = 'One-time checkout ready — redirecting... <a href="' + d.checkout_url + '" target="_blank" rel="noopener">Open Checkout -&gt;</a>';
       window.location.href = d.checkout_url;
     }} else {{
-      out.textContent = 'Unable to create checkout session: ' + (d && d.error ? d.error : 'please email register-anything-pjrpjr@agentmail.to');
+      out.textContent = 'Unable to create checkout session: ' + (d && d.error ? d.error : 'please email origination@fastmesh.dev');
     }}
   }} catch (e) {{
     out.textContent = 'Checkout error: ' + e;

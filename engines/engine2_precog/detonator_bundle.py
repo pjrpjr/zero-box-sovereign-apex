@@ -600,7 +600,7 @@ def render_precog_explorer_html(
     <section class="panel" style="border-color:rgba(16,185,129,0.45)">
       <h2>
         <span>Institutional Data Licensing &amp; Exclusive Desk Buyout (One-Time · Card / Apple Pay / Base USDC)</span>
-        <a class="btn-sm" href="mailto:register-anything-pjrpjr@agentmail.to?subject=Zero-Box%20Z3%20Institutional%20Desk%20Inquiry">Contact Quant Desk</a>
+        <a class="btn-sm" href="mailto:research@fastmesh.dev?subject=Zero-Box%20Z3%20Institutional%20Desk%20Inquiry">Contact Quant Desk</a>
       </h2>
       <div class="sub" style="margin-bottom:12px">
         Instant one-time licensing (no recurring subscription). Every checkout issues an invoice and delivers full raw JSON + SMT-LIB2 machine proofs + DigiCert <code>.tsr</code> receipts + Form 4 XML ledger. 14-day refund guarantee (<a href="/refund" style="color:#6ee7b7">Refund Policy</a>).
@@ -610,7 +610,7 @@ def render_precog_explorer_html(
         <button class="btn-sm" style="background:#38bdf8;color:#082f49;font-weight:700;padding:10px 14px" onclick="buyInstitutional(1495,'precog-institutional','precog_onetime_1495')">14,656-Issuer Z3 Forensic Vault — $1,495 One-Time</button>
         <button class="btn-sm" style="background:#f59e0b;color:#451a03;font-weight:700;padding:10px 14px" onclick="buyInstitutional(4950,'institutional-embargo','precog_onetime_4950')">30-Day Exclusive Desk Embargo — $4,950 One-Time</button>
       </div>
-      <div id="instPayStatus" class="sub" style="margin-top:8px">Base Mainnet USDC (<code>eip155:8453</code>, USDC <code>0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913</code>) direct settlement: <code>0x3A12566500467fa34987BB54791E450680Aa4d7B</code> · Desk: <a href="mailto:register-anything-pjrpjr@agentmail.to" style="color:#93c5fd">register-anything-pjrpjr@agentmail.to</a></div>
+      <div id="instPayStatus" class="sub" style="margin-top:8px">Base Mainnet USDC (<code>eip155:8453</code>, USDC <code>0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913</code>) direct settlement: <code>0x3A12566500467fa34987BB54791E450680Aa4d7B</code> · Desk: <a href="mailto:research@fastmesh.dev" style="color:#93c5fd">research@fastmesh.dev</a></div>
     </section>
 
     <section class="panel">
@@ -700,7 +700,7 @@ def render_precog_explorer_html(
       <a href="/terms" style="color:var(--muted)">Terms of Service</a>
       <a href="/privacy" style="color:var(--muted)">Privacy Policy</a>
       <a href="/refund" style="color:var(--muted)">Refund Policy</a>
-      <a href="mailto:register-anything-pjrpjr@agentmail.to" style="color:var(--muted)">register-anything-pjrpjr@agentmail.to</a>
+      <a href="mailto:research@fastmesh.dev" style="color:var(--muted)">research@fastmesh.dev</a>
     </footer>
   </main>
   <script>
@@ -718,7 +718,7 @@ def render_precog_explorer_html(
           st.innerHTML = 'One-time checkout ready — redirecting... <a href="' + d.checkout_url + '" target="_blank" rel="noopener" style="color:#6ee7b7;font-weight:700">Open Checkout -&gt;</a>';
           window.location.href = d.checkout_url;
         }} else {{
-          st.textContent = 'Unable to create checkout session: ' + (d && d.error ? d.error : 'please email register-anything-pjrpjr@agentmail.to');
+          st.textContent = 'Unable to create checkout session: ' + (d && d.error ? d.error : 'please email research@fastmesh.dev');
         }}
       }} catch (e) {{
         st.textContent = 'Checkout error: ' + e;
