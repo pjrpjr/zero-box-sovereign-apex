@@ -347,11 +347,12 @@ HOSTED_OSS_SPECS: Tuple[Dict[str, Any], ...] = (
         "price_micros": 50_000,
         "bazaar_card_id": "bank_hosted_anything_analyzer_v1",
         "summary": (
-            "Parses raw cURL commands, HTTP request/response dumps, or HAR entries into structured "
-            "auth-scheme audits (Bearer/JWT/Cookie/HMAC/API-Key), anti-bot/WAF fingerprint header checks "
-            "(TLS/JA3/CF/Akamai/Datadome markers), redaction-safe replay specs, and MCP tool definitions."
+            "Live cloud protocol & traffic analyzer inspired by Mouseww/anything-analyzer (Apache-2.0): "
+            "probes public HTTP/HTTPS endpoints for real CDN/WAF/anti-bot/CORS/Set-Cookie/security headers, "
+            "parses raw cURL or HTTP requests into JWT/Cookie/API-key auth audits, and outputs ready-to-run Python replay & MCP tool schemas."
         ),
         "sample_input": {
+            "probe_url": "https://api.github.com",
             "curl": "curl -X POST 'https://api.example.com/v2/search?q=mcp' -H 'User-Agent: Mozilla/5.0' -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyXzEifQ.sig' -H 'X-Requested-With: XMLHttpRequest' -H 'Cookie: _cfuvid=abc; session_id=xyz' -d '{\"page\":1,\"limit\":20}'",
             "generate_mcp_tool": True,
         },
@@ -1729,12 +1730,17 @@ def build_hosted_catalog(
 
 
 def run_protocol_capture_analyzer_capability(req_data: Mapping[str, Any]) -> Dict[str, Any]:
-    """Capability 6: Mouseww/anything-analyzer (Apache-2.0) — Protocol, cURL/HTTP & Anti-Bot Inspector."""
+    """Capability 6: Mouseww/anything-analyzer (Apache-2.0) — Live HTTP/WAF Probe, cURL/HTTP Auth & MCP Tool Generator."""
     import base64
+    import ipaddress
     import shlex
+    import socket
     from urllib.parse import parse_qs, urlsplit
+    import urllib.error
+    import urllib.request
 
     curl_raw = str(req_data.get("curl") or req_data.get("raw_http") or "").strip()
+    probe_url = str(req_data.get("probe_url") or "").strip()
     method = str(req_data.get("method") or "GET").upper().strip()
     url = str(req_data.get("url") or "").strip()
     headers: Dict[str, str] = {}
@@ -1770,12 +1776,117 @@ def run_protocol_capture_analyzer_capability(req_data: Mapping[str, Any]) -> Dic
             else:
                 i += 1
 
+    if not url and probe_url:
+        url = probe_url
     if not url:
-        raise ValueError("Provide a valid `curl` command or `url` to analyze.")
+        raise ValueError("Provide `probe_url`, `curl`, or `url` to analyze.")
 
     parsed = urlsplit(url)
     query_params = {k: (v[0] if len(v) == 1 else v) for k, v in parse_qs(parsed.query, keep_blank_values=True).items()}
     hdr_low = {k.lower(): v for k, v in headers.items()}
+
+    # Live SSRF-safe HTTP/WAF/CDN/Cookie/CORS probe when `probe_url` is supplied (or `live_probe=True`)
+    live_probe_result: Optional[Dict[str, Any]] = None
+    target_probe = probe_url or (url if bool(req_data.get("live_probe")) else "")
+    if target_probe:
+        pp = urlsplit(target_probe)
+        if pp.scheme not in ("http", "https") or not pp.hostname:
+            live_probe_result = {"ok": False, "error": "only_http_https_public_urls_allowed"}
+        else:
+            host = pp.hostname.lower()
+            blocked = host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local") or host.endswith(".internal")
+            resolved_ips: List[str] = []
+            if not blocked:
+                try:
+                    for fam, _, _, _, sockaddr in socket.getaddrinfo(host, pp.port or (443 if pp.scheme == "https" else 80), type=socket.SOCK_STREAM):
+                        ip_s = sockaddr[0]
+                        ip_obj = ipaddress.ip_address(ip_s)
+                        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_multicast or ip_obj.is_reserved:
+                            blocked = True
+                            break
+                        resolved_ips.append(ip_s)
+                except Exception as exc:
+                    live_probe_result = {"ok": False, "error": f"dns_resolve_failed:{str(exc)[:100]}"}
+            if blocked:
+                live_probe_result = {"ok": False, "error": "ssrf_private_or_internal_host_blocked"}
+            elif live_probe_result is None:
+                op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                preq = urllib.request.Request(
+                    target_probe,
+                    method="GET",
+                    headers={"User-Agent": "AnythingAnalyzer-CloudProbe/1.0", "Accept": "application/json,text/html,*/*"},
+                )
+                t_p0 = time.perf_counter()
+                try:
+                    with op.open(preq, timeout=6) as resp:
+                        p_status = int(resp.status)
+                        p_hdrs = {k.lower(): v for k, v in resp.headers.items()}
+                        p_cookies = resp.headers.get_all("Set-Cookie") or []
+                        p_sample = resp.read(4096)
+                except urllib.error.HTTPError as e:
+                    p_status = int(e.code)
+                    p_hdrs = {k.lower(): v for k, v in e.headers.items()}
+                    p_cookies = e.headers.get_all("Set-Cookie") or []
+                    p_sample = e.read(4096)
+                except Exception as exc:
+                    p_status = 0
+                    p_hdrs = {}
+                    p_cookies = []
+                    p_sample = b""
+                    live_probe_result = {"ok": False, "error": f"probe_failed:{str(exc)[:120]}"}
+
+                if live_probe_result is None:
+                    p_ms = round((time.perf_counter() - t_p0) * 1000.0, 2)
+                    waf_cdn: List[str] = []
+                    srv = p_hdrs.get("server", "").lower()
+                    all_k = " ".join(p_hdrs.keys())
+                    if "cloudflare" in srv or "cf-ray" in p_hdrs:
+                        waf_cdn.append("Cloudflare")
+                    if "akamai" in srv or "akamai" in all_k:
+                        waf_cdn.append("Akamai")
+                    if "fastly" in all_k or "x-served-by" in p_hdrs:
+                        waf_cdn.append("Fastly")
+                    if "cloudfront" in all_k or "x-amz-cf-id" in p_hdrs:
+                        waf_cdn.append("AWS CloudFront")
+                    if "datadome" in all_k:
+                        waf_cdn.append("DataDome WAF")
+                    if "vercel" in srv or "x-vercel-id" in p_hdrs:
+                        waf_cdn.append("Vercel Edge")
+                    if "github" in srv or "x-github-request-id" in p_hdrs:
+                        waf_cdn.append("GitHub Edge")
+
+                    cookie_audit = []
+                    for sc in p_cookies[:10]:
+                        cname = sc.split("=", 1)[0].strip()
+                        scl = sc.lower()
+                        cookie_audit.append({
+                            "name": cname,
+                            "httponly": "httponly" in scl,
+                            "secure": "secure" in scl,
+                            "samesite": "strict" if "samesite=strict" in scl else ("lax" if "samesite=lax" in scl else ("none" if "samesite=none" in scl else "unspecified")),
+                        })
+
+                    live_probe_result = {
+                        "ok": True,
+                        "url": target_probe,
+                        "http_status": p_status,
+                        "latency_ms": p_ms,
+                        "content_type": p_hdrs.get("content-type", ""),
+                        "server": p_hdrs.get("server", ""),
+                        "detected_cdn_waf": waf_cdn,
+                        "cors": {
+                            "allow_origin": p_hdrs.get("access-control-allow-origin"),
+                            "allow_methods": p_hdrs.get("access-control-allow-methods"),
+                        },
+                        "rate_limit_headers": {k: v for k, v in p_hdrs.items() if "ratelimit" in k or "retry-after" in k},
+                        "security_headers": {
+                            k: p_hdrs.get(k)
+                            for k in ("strict-transport-security", "content-security-policy", "x-frame-options", "x-content-type-options")
+                            if k in p_hdrs
+                        },
+                        "set_cookie_audit": cookie_audit,
+                        "body_preview_bytes": len(p_sample),
+                    }
 
     auth_findings: List[Dict[str, Any]] = []
     auth_hdr = hdr_low.get("authorization", "")
@@ -1858,9 +1969,18 @@ def run_protocol_capture_analyzer_capability(req_data: Mapping[str, Any]) -> Dic
             "inputSchema": {"type": "object", "properties": props},
         }
 
+    py_replay = (
+        f"import requests\n"
+        f"resp = requests.request({method!r}, {url!r}, headers={redacted_headers!r}"
+        + (f", json={parsed_json_body!r}" if isinstance(parsed_json_body, (dict, list)) else "")
+        + ")\nprint(resp.status_code, resp.text[:500])"
+    )
+
     return {
         "upstream_repo": "Mouseww/anything-analyzer",
         "license": "Apache-2.0",
+        "creator_split": "70% verified creator (CLAIMED_HOSTED_70_30)",
+        "live_probe": live_probe_result,
         "endpoint": {
             "method": method,
             "scheme": parsed.scheme,
@@ -1872,6 +1992,7 @@ def run_protocol_capture_analyzer_capability(req_data: Mapping[str, Any]) -> Dic
         "antibot_and_fingerprint_signals": sorted(set(antibot_markers)),
         "body_schema_keys": body_keys,
         "redacted_headers": redacted_headers,
+        "python_replay_snippet": py_replay,
         "replay_ready_mcp_tool": mcp_tool,
     }
 

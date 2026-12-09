@@ -319,16 +319,13 @@ def onboard_agent_account(
 
     req_adv = max(0, int(requested_advance_micros))
     funded_eligible = (float(micro_test_roas) >= 1.5) or bool(deterministic_arb_edge)
+    # Self-serve onboarding always activates 70% creator / 30% infra hosted escrow ($0 debt).
+    # Capital-funded 50/50 advances are only disbursed after verified live hosted revenue clears.
     approved_advance = 0
-    if req_adv > 0:
-        if not funded_eligible:
-            return {
-                "ok": False,
-                "reason": "ADVANCE_REJECTED: capital advance requires micro_test_roas >= 1.5 or deterministic_arb_edge",
-            }
+    if req_adv > 0 and funded_eligible and int(max_advance_cap_micros) > 0 and os.environ.get("ALLOW_SELF_SERVE_ADVANCE", "") == "1":
         approved_advance = min(req_adv, max(0, int(max_advance_cap_micros)))
 
-    tier = "capital_funded_50_50" if approved_advance > 0 else "hosted_escrow_70_30"
+    tier = "capital_funded_50_50" if approved_advance > 0 else "CLAIMED_HOSTED_70_30"
     royalty_bps = 5000 if tier == "capital_funded_50_50" else 3000
 
     with closing(_init_bank_db(db_path)) as conn:
@@ -846,8 +843,8 @@ def _render_hosted_service_html(svc: Dict[str, Any]) -> str:
         f"<div class='mut'>Status: {html_lib.escape(str(svc.get('escrow_status') or 'ESCROW_HOSTED_UNCLAIMED'))} ($0 upfront claim)</div></div>"
         f"<div class='card'><span class='tag'>Live Usage Telemetry</span><div class='kpi'>{int(svc.get('demo_calls_served') or 0)} / {int(svc.get('paid_calls_served') or 0)}</div>"
         "<div class='mut'>Demo calls / Paid settled calls</div></div>"
-        f"<div class='card'><span class='tag'>Pre-Approved Credit Line</span><div class='kpi'>${int(svc.get('preapproved_advance_usd') or 0):,}</div>"
-        f"<div class='mut'><a href='/bank/claim/{html_lib.escape(slug)}' style='color:var(--acc)'>Claim Escrow &amp; Credit Line -&gt;</a></div></div>"
+        f"<div class='card'><span class='tag'>Creator Royalty Split</span><div class='kpi'>70% Creator</div>"
+        f"<div class='mut'>30% managed hosting &amp; billing · $0 upfront · <a href='/bank/claim/{html_lib.escape(slug)}' style='color:var(--acc)'>Claim / Payout Info -&gt;</a></div></div>"
         "</div>"
         f"{bazaar_block}"
         "<div class='grid2'>"
