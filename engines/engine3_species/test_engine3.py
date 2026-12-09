@@ -817,18 +817,21 @@ class TestEngine3SpeciesFactory(unittest.TestCase):
     def test_direct_creem_18_product_mapping_and_no_bazaar_proxy(self) -> None:
         from unittest import mock
 
-        expected_18 = {
+        expected_21 = {
             "ai-glow-remix": {
+                4: "prod_MBGLnSCFgq42nDCucPgtx",
                 9: "prod_5PKmo0H0NOeQBCZUVNGrPx",
                 19: "prod_6S1B7kAG20Jp2mkHNpbncn",
                 49: "prod_7bAFzcztSmOIx3Y4bgUoZr",
             },
             "sub-bleed-killer": {
+                4: "prod_5FYAek4LebiW7B79pcE2gS",
                 9: "prod_Ud2BeujTLTPThxTvLzQ0u",
                 19: "prod_2gikQeLYjV5q5tciuQq54F",
                 49: "prod_6ZMjUF6AgQe8hgmjf0OAov",
             },
             "whale-copy-radar": {
+                4: "prod_6ByYxnZws9DvPImnJCzvgq",
                 9: "prod_7PozPqGxNnxnt0J6Uhnj8S",
                 19: "prod_1qjMg8R3wJlu5y1qcpZNhn",
                 49: "prod_5VW2pdjCZiJF5omlyuHOtm",
@@ -849,10 +852,10 @@ class TestEngine3SpeciesFactory(unittest.TestCase):
                 49: "prod_34HKme0gndHx3qegSA38Le",
             },
         }
-        self.assertEqual(SPECIES_CREEM_PRODUCT_IDS, expected_18)
+        self.assertEqual(SPECIES_CREEM_PRODUCT_IDS, expected_21)
         all_pids = [pid for tmap in SPECIES_CREEM_PRODUCT_IDS.values() for pid in tmap.values()]
-        self.assertEqual(len(all_pids), 18)
-        self.assertEqual(len(set(all_pids)), 18)
+        self.assertEqual(len(all_pids), 21)
+        self.assertEqual(len(set(all_pids)), 21)
 
         calls = []
 
@@ -874,7 +877,7 @@ class TestEngine3SpeciesFactory(unittest.TestCase):
             db = Path(tmp) / "species_roas.sqlite3"
             with mock.patch.object(creem_usdc_rail, "_load_creem_api_key", return_value="creem_test_key_placeholder"), \
                  mock.patch.object(creem_usdc_rail, "fetch_json_with_receipt", side_effect=_fake_fetch):
-                for slug, tier_map in expected_18.items():
+                for slug, tier_map in expected_21.items():
                     for tier, expected_pid in tier_map.items():
                         res = create_live_checkout(slug=slug, tier_usd=tier, rail="creem", db_path=db)
                         self.assertTrue(res["ok"])
@@ -884,7 +887,7 @@ class TestEngine3SpeciesFactory(unittest.TestCase):
                         self.assertNotIn("&order_id=", res["success_url"])
                         self.assertNotIn("bazaar.fastmesh.dev", res["checkout_url"])
 
-            self.assertEqual(len(calls), 18)
+            self.assertEqual(len(calls), 21)
             for c in calls:
                 self.assertEqual(c["url"], f"{creem_usdc_rail.CREEM_DIRECT_API_BASE}/v1/checkouts")
                 self.assertEqual(c["method"], "POST")
@@ -1397,16 +1400,25 @@ class TestEngine3SpeciesFactory(unittest.TestCase):
             self.assertEqual(st404, 404)
             self.assertFalse(body404.get("ok"))
 
-            # Verify 1-click __quickCreemCheckout + dynamic modal price + sub-roi-cta in rendered HTML
+            # Verify 1-click __quickCreemCheckout + dynamic modal price ($4 Gen-2 impulse) + sub-roi-cta
+            from engines.engine3_species.creem_usdc_rail import resolve_creem_product
+            self.assertEqual(resolve_creem_product("ai-glow-remix", 4)["product_id"], "prod_MBGLnSCFgq42nDCucPgtx")
+            self.assertEqual(resolve_creem_product("sub-bleed-killer", 4)["product_id"], "prod_5FYAek4LebiW7B79pcE2gS")
+            self.assertEqual(resolve_creem_product("whale-copy-radar", 4)["product_id"], "prod_6ByYxnZws9DvPImnJCzvgq")
+
             _, _, glow_html = handle_species_request("GET", "/app/ai-glow-remix", state_dir=sdir)
-            self.assertIn("window.__quickCreemCheckout", glow_html)
+            self.assertIn("window.__quickCreemCheckout(4,this)", glow_html)
             self.assertIn("async_mode:true", glow_html)
             self.assertIn("/api/species/ai-glow/job?job_id=", glow_html)
-            self.assertIn("Pay $9 One-Time", glow_html)
+            self.assertIn("Pay $4 One-Time", glow_html)
 
             _, _, sub_html = handle_species_request("GET", "/app/sub-bleed-killer", state_dir=sdir)
             self.assertIn("sub-roi-cta", sub_html)
-            self.assertIn("window.__quickCreemCheckout(9,this)", sub_html)
+            self.assertIn("window.__quickCreemCheckout(4,this)", sub_html)
+
+            _, _, whale_html = handle_species_request("GET", "/app/whale-copy-radar", state_dir=sdir)
+            self.assertIn("window.__quickCreemCheckout(4,this)", whale_html)
+            self.assertIn("Pay $4 One-Time", whale_html)
 
 
 if __name__ == "__main__":

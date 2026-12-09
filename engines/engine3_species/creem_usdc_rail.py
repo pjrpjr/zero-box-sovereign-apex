@@ -54,19 +54,22 @@ BASE_PAY_TO = "0x3A12566500467fa34987BB54791E450680Aa4d7B"
 ERC20_TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 CREEM_SKU_CATALOG_PATH = Path(__file__).resolve().parent / "creem_sku_catalog.json"
 
-# Dedicated 18 Pure-C-End ONE-TIME tax-inclusive Creem Live product IDs (6 species × $9/$19/$49)
+# Dedicated 21 Pure-C-End ONE-TIME tax-inclusive Creem Live product IDs (Gen-2 $4 impulse + $9/$19/$49)
 SPECIES_CREEM_PRODUCT_IDS: Dict[str, Dict[int, str]] = {
     "ai-glow-remix": {
+        4: "prod_MBGLnSCFgq42nDCucPgtx",
         9: "prod_5PKmo0H0NOeQBCZUVNGrPx",
         19: "prod_6S1B7kAG20Jp2mkHNpbncn",
         49: "prod_7bAFzcztSmOIx3Y4bgUoZr",
     },
     "sub-bleed-killer": {
+        4: "prod_5FYAek4LebiW7B79pcE2gS",
         9: "prod_Ud2BeujTLTPThxTvLzQ0u",
         19: "prod_2gikQeLYjV5q5tciuQq54F",
         49: "prod_6ZMjUF6AgQe8hgmjf0OAov",
     },
     "whale-copy-radar": {
+        4: "prod_6ByYxnZws9DvPImnJCzvgq",
         9: "prod_7PozPqGxNnxnt0J6Uhnj8S",
         19: "prod_1qjMg8R3wJlu5y1qcpZNhn",
         49: "prod_5VW2pdjCZiJF5omlyuHOtm",
@@ -96,6 +99,7 @@ C_END_PRODUCT_ID_TO_SPECIES: Dict[str, Tuple[str, int]] = {
 
 # Fallback tier product IDs (including institutional tiers; zero recurring SKUs)
 CREEM_LIVE_PRODUCT_IDS: Dict[int, str] = {
+    4: "prod_MBGLnSCFgq42nDCucPgtx",
     9: "prod_3665NE2okUH6rkDTn0mUTH",
     19: "prod_6QBeW1OKpeivBZbpHYfu7A",
     49: "prod_18PoBnr4jLzalZV9gFe3RX",
@@ -105,7 +109,7 @@ CREEM_LIVE_PRODUCT_IDS: Dict[int, str] = {
     4950: "prod_120wg1X9G82DgGdGs4oZ38",
 }
 
-ALLOWED_SPECIES_TIERS_USD = (9, 19, 49)
+ALLOWED_SPECIES_TIERS_USD = (4, 9, 19, 49)
 
 _RECONCILE_THROTTLE_LOCK = threading.Lock()
 _ORDER_RECONCILE_LAST_TS: Dict[str, float] = {}

@@ -2,6 +2,16 @@
   "schema_version": "zerobox-creem-onetime/1.0",
   "by_slug_tier": {
     "ai-glow-remix": {
+      "4": {
+        "product_id": "prod_MBGLnSCFgq42nDCucPgtx",
+        "name": "AI Glow Studio — Instant HD Portrait Unlock (3 Renders + Free LUT)",
+        "price_usd": 4,
+        "price_cents": 400,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_MBGLnSCFgq42nDCucPgtx"
+      },
       "9": {
         "product_id": "prod_5PKmo0H0NOeQBCZUVNGrPx",
         "name": "AI Glow Studio — HD Photo Pack (15 Renders)",
@@ -34,6 +44,16 @@
       }
     },
     "sub-bleed-killer": {
+      "4": {
+        "product_id": "prod_5FYAek4LebiW7B79pcE2gS",
+        "name": "Sub-Bleed Killer — Quick Cancellation Letter Kit (3 Direct Sends)",
+        "price_usd": 4,
+        "price_cents": 400,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_5FYAek4LebiW7B79pcE2gS"
+      },
       "9": {
         "product_id": "prod_Ud2BeujTLTPThxTvLzQ0u",
         "name": "Sub-Bleed Killer — Cancellation & Refund Letter Kit",
@@ -66,6 +86,16 @@
       }
     },
     "whale-copy-radar": {
+      "4": {
+        "product_id": "prod_6ByYxnZws9DvPImnJCzvgq",
+        "name": "Hyperliquid Whale Radar — 48-Hour Full 25-Whale Pass",
+        "price_usd": 4,
+        "price_cents": 400,
+        "billing_type": "onetime",
+        "billing_period": "once",
+        "tax_mode": "inclusive",
+        "product_url": "https://www.creem.io/product/prod_6ByYxnZws9DvPImnJCzvgq"
+      },
       "9": {
         "product_id": "prod_7PozPqGxNnxnt0J6Uhnj8S",
         "name": "Hyperliquid Whale Radar — 7-Day Full Leaderboard Pass",

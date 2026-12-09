@@ -43,10 +43,10 @@ SPECIES_CATALOG: Tuple[Dict[str, Any], ...] = (
         "short_name": "Glow Studio",
         "category": "consumer_photo_studio",
         "b2b_flag": False,
-        "hook": "Upload any portrait for cinema lighting previews, interactive Before/After wipe comparison, and CapCut/Premiere .CUBE 3D LUTs.",
-        "primary_tier_usd": 9,
-        "tiers_usd": [9, 19, 49],
-        "cta_label": "Open Glow Studio ($9 Pass)",
+        "hook": "Upload any portrait for live AI cinema lighting previews, interactive Before/After wipe comparison, and free CapCut/Premiere .CUBE 3D LUTs.",
+        "primary_tier_usd": 4,
+        "tiers_usd": [4, 9, 19, 49],
+        "cta_label": "Try Glow Studio Free ($4 Unlock)",
     },
     {
         "slug": "pulse-arena-pool",
@@ -76,10 +76,10 @@ SPECIES_CATALOG: Tuple[Dict[str, Any], ...] = (
         "short_name": "Sub-Bleed Killer",
         "category": "consumer_refund_utility",
         "b2b_flag": False,
-        "hook": "Drop any bank CSV locally in your browser (zero upload) to spot hidden recurring charges and send formal statutory refund notices.",
-        "primary_tier_usd": 9,
-        "tiers_usd": [9, 19, 49],
-        "cta_label": "Scan Subscriptions Free ($9 Kit)",
+        "hook": "Tap your apps or drop any bank CSV locally in your browser (zero upload) to expose silent price hikes and send formal statutory refund notices.",
+        "primary_tier_usd": 4,
+        "tiers_usd": [4, 9, 19, 49],
+        "cta_label": "Scan Subscriptions Free ($4 Kit)",
     },
     {
         "slug": "twist-drama-unlock",
@@ -99,9 +99,9 @@ SPECIES_CATALOG: Tuple[Dict[str, Any], ...] = (
         "category": "retail_trading_signal",
         "b2b_flag": False,
         "hook": "Search and sort live Hyperliquid top whales and open perp positions, size mirror trades, and enable instant email or Discord alerts.",
-        "primary_tier_usd": 19,
-        "tiers_usd": [19, 9, 49],
-        "cta_label": "Inspect Live Whales ($19 Pass)",
+        "primary_tier_usd": 4,
+        "tiers_usd": [4, 9, 19, 49],
+        "cta_label": "Inspect Live Whales ($4 Pass)",
     },
 )
 
@@ -129,13 +129,28 @@ def render_species_app(
     return renderer(live_bundle, lang=lang)
 
 
+FEATURED_GEN2_SLUGS: Tuple[str, ...] = (
+    "ai-glow-remix",
+    "sub-bleed-killer",
+    "whale-copy-radar",
+)
+
+
 def render_species_index(live_bundle: Mapping[str, Any] | None = None) -> str:
-    """Render `/app` clean consumer directory of all 6 interactive web apps."""
-    cards = []
-    for sp in SPECIES_CATALOG:
+    """Render `/app` clean consumer directory spotlighting the 3 Gen-2 Survivors + archived Gen-1 labs."""
+    featured_cards = []
+    archived_cards = []
+    ordered_catalog = sorted(
+        SPECIES_CATALOG,
+        key=lambda sp: (
+            0 if sp["slug"] in FEATURED_GEN2_SLUGS else 1,
+            FEATURED_GEN2_SLUGS.index(sp["slug"]) if sp["slug"] in FEATURED_GEN2_SLUGS else 99,
+        ),
+    )
+    for sp in ordered_catalog:
         slug = sp["slug"]
         cat_lbl = sp["category"].replace("consumer_", "").replace("retail_", "").replace("_", " ").title()
-        cards.append(
+        card = (
             "<div class='panel'>"
             f"<span class='pill'>{html_lib.escape(cat_lbl)}</span>"
             f"<h2 style='margin:10px 0 6px;font-size:18px'>{html_lib.escape(sp['short_name'])}</h2>"
@@ -147,6 +162,10 @@ def render_species_index(live_bundle: Mapping[str, Any] | None = None) -> str:
             f"<a class='btn sec sm' href='/app/{html_lib.escape(slug)}/ja'>日本語</a>"
             "</div></div>"
         )
+        if slug in FEATURED_GEN2_SLUGS:
+            featured_cards.append(card)
+        else:
+            archived_cards.append(card)
     whales_cnt = len(((live_bundle or {}).get("whales_feed") or {}).get("whales") or [])
     poly_cnt = len(((live_bundle or {}).get("polymarket_feed") or {}).get("events") or [])
     aave_apy = ((live_bundle or {}).get("aave_feed") or {}).get("supply_apy_pct")
@@ -155,22 +174,26 @@ def render_species_index(live_bundle: Mapping[str, Any] | None = None) -> str:
     return (
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<title>Interactive Web Apps — Photo Studio, Personal Finance, Trading &amp; Drama</title>"
+        "<title>Free Browser Apps — AI Photo Studio, Subscription Scanner &amp; Whale Radar</title>"
         f"<style>{SHARED_CSS}</style></head><body><div class='wrap'>"
         "<nav class='top'><a class='brand' href='/app'>Interactive Apps</a>"
-        "<div class='nav-links'><a href='/app' class='active'>All Apps</a>"
+        "<div class='nav-links'><a href='/app' class='active'>Featured Apps</a>"
         "<a href='/app/tg-miniapp'>Telegram Mini App</a><a href='/app/creatives'>Gallery</a></div></nav>"
         "<div class='hero'><span class='pill'>Try Free in Your Browser · No Account Required</span>"
-        "<h1>Six Interactive Consumer Apps</h1>"
-        "<p class='lead'>Try every app free right in your browser with live market data. "
-        "One-time Pro passes ($9 / $19 / $49) with Card, Apple Pay, Google Pay, or USDC — never auto-renewed.</p></div>"
+        "<h1>Three Free Interactive Consumer Apps</h1>"
+        "<p class='lead'>Try every app free right in your browser with zero signup. "
+        "Instant one-time unlocks from <strong>$4</strong> with Card, Apple Pay, Google Pay, or USDC — never auto-renewed.</p></div>"
         "<div class='kpi-row'>"
-        "<div class='kpi'><div class='lbl'>Interactive Apps</div><div class='val'>6 Live</div></div>"
+        "<div class='kpi'><div class='lbl'>Featured Apps</div><div class='val'>3 Live</div></div>"
         f"<div class='kpi'><div class='lbl'>Tracked Whales</div><div class='val'>{whales_cnt}</div></div>"
         f"<div class='kpi'><div class='lbl'>Live Markets</div><div class='val'>{poly_cnt}</div></div>"
         f"<div class='kpi'><div class='lbl'>Base USDC Yield</div><div class='val'>{html_lib.escape(aave_str)}</div></div>"
         "</div>"
-        f"<div class='grid2'>{''.join(cards)}</div>"
+        f"<div class='grid2'>{''.join(featured_cards)}</div>"
+        "<details class='zb-opt' style='margin-top:20px'>"
+        "<summary>More Interactive Labs (3 Archived Tools)</summary>"
+        f"<div class='grid2' style='margin-top:12px'>{''.join(archived_cards)}</div>"
+        "</details>"
         "<footer class='zb-footer' style='margin-top:28px;padding-top:14px;border-top:1px solid var(--bd)'>"
         "<a href='/app/privacy'>Privacy</a><span>·</span>"
         "<a href='/app/terms'>Terms</a><span>·</span>"

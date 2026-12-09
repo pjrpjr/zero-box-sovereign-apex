@@ -35,6 +35,7 @@ from .shared_ui import render_app_shell
 
 MAX_DISPATCHES_PER_PAID_ORDER = 10
 TIER_DISPATCH_CAPS: Dict[int, int] = {
+    4: 3,
     9: 10,
     19: 30,
     49: 100,
@@ -81,12 +82,14 @@ MERCHANT_EMAIL_DIRECTORY: Tuple[Dict[str, Any], ...] = (
 
 def resolve_tier_dispatch_cap(tier_usd: int) -> int:
     """Resolve enforced server-side email dispatch allowance from paid order tier."""
-    tier = int(tier_usd or 9)
+    tier = int(tier_usd or 4)
     if tier >= 49:
         return TIER_DISPATCH_CAPS[49]
     if tier >= 19:
         return TIER_DISPATCH_CAPS[19]
-    return TIER_DISPATCH_CAPS[9]
+    if tier >= 9:
+        return TIER_DISPATCH_CAPS[9]
+    return TIER_DISPATCH_CAPS[4]
 
 
 def _utc_now() -> str:
@@ -440,9 +443,9 @@ def render_sub_bleed_killer(live_bundle: Mapping[str, Any] | None = None, *, lan
         "</div>"
         "<div id='sub-roi-cta' class='lock-box' style='display:none;margin:10px 0'>"
         "<div id='sub-roi-copy' style='font-size:13px;font-weight:700;margin-bottom:8px'>Stop recurring bleed — unlock your ready-to-send statutory cancellation &amp; refund letters.</div>"
-        "<button type='button' id='btn-sub-quick-9' class='btn full' onclick='window.__quickCreemCheckout(9,this)'>Unlock &amp; Send Legal Cancellation Letters &mdash; $9 One-Time (Card / Apple Pay)</button>"
-        "<div class='mut' style='margin-top:6px;font-size:12px;text-align:center'>Pays for itself in month 1 &middot; No auto-renewal &middot; "
-        "<a href='#' style='color:var(--acc);font-weight:600' onclick='window.__openCheckout(9);return false'>$19/$49 Plans, Base USDC &amp; Restore Key</a></div>"
+        "<button type='button' id='btn-sub-quick-9' class='btn full' onclick='window.__quickCreemCheckout(4,this)'>Unlock &amp; Send Legal Cancellation Letters &mdash; $4 One-Time (Apple Pay / Card)</button>"
+        "<div class='mut' style='margin-top:6px;font-size:12px;text-align:center'>Pays for itself in week 1 &middot; No auto-renewal &middot; "
+        "<a href='#' style='color:var(--acc);font-weight:600' onclick='window.__openCheckout(9);return false'>$9 (10 Sends) / $19 Household / Base USDC / Restore Key</a></div>"
         "</div>"
         "<div class='surf' style='margin:10px 0'>"
         "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap'>"
@@ -482,7 +485,7 @@ def render_sub_bleed_killer(live_bundle: Mapping[str, Any] | None = None, *, lan
         "Tap your apps or scan your statement on the left to preview your statutory cancellation &amp; CFPB/FTC/EU refund letters."
         "</div>"
         "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px'>"
-        "<button type='button' id='btn-unlock-letters' class='btn sm' onclick='window.__generateOrUnlockLetters()'>Unlock Legal Letters ($9)</button>"
+        "<button type='button' id='btn-unlock-letters' class='btn sm' onclick='window.__generateOrUnlockLetters()'>Unlock Legal Letters ($4)</button>"
         "<button type='button' id='btn-send-email' class='btn sm' onclick='window.__sendStatutoryEmail(\"email\")'>Send Direct Email Now</button>"
         "<button type='button' class='btn sec sm' onclick='window.__sendStatutoryEmail(\"pdf\")'>Download Printable .PDF</button>"
         "<button type='button' class='btn sec sm' onclick='window.__sendStatutoryEmail(\"eml\")'>Download Ready .EML</button>"
@@ -1153,8 +1156,8 @@ function renderBleedTable(){
     if(!unlocked&&yr>0){
       roiBox.style.display='block';
       if(roiCopy){
-        const mult=Math.max(1,Math.round(yr/9));
-        roiCopy.textContent='Stop losing $'+yr.toFixed(2)+'/yr ('+mult+'x return on a $9 one-time kit) — unlock & send formal FTC/CFPB/EU cancellation letters now:';
+        const mult=Math.max(1,Math.round(yr/4));
+        roiCopy.textContent='Stop losing $'+yr.toFixed(2)+'/yr ('+mult+'x return on a $4 one-time kit) — unlock & send formal FTC/CFPB/EU cancellation letters now:';
       }
     }else{
       roiBox.style.display='none';
@@ -1484,8 +1487,8 @@ window.__onSpeciesUnlocked=function(rec){
   if(roiBox)roiBox.style.display='none';
   const b=document.getElementById('btn-unlock-letters');
   if(b)b.textContent='Generate All Legal Letters';
-  const tier=rec&&rec.tier_usd?Number(rec.tier_usd):9;
-  const cap=tier>=49?100:(tier>=19?30:10);
+  const tier=rec&&rec.tier_usd?Number(rec.tier_usd):4;
+  const cap=tier>=49?100:(tier>=19?30:(tier>=9?10:3));
   const msgEl=document.getElementById('sub-msg');
   if(msgEl&&!msgEl.textContent){
     msgEl.textContent='Unlocked ($'+tier+' tier · '+cap+' direct email sends + unlimited PDF/EML/TXT downloads).';
@@ -1677,9 +1680,9 @@ window.addEventListener('pagehide',function(){if(!isDemoMode)saveState();});
         lead="Tap your subscriptions or drop any bank/card CSV right in your browser (0 server upload) to expose quiet price hikes and 10-year waste. Unlock $9 direct legal email dispatch + printable PDF/EML FTC ROSCA, CFPB Reg E, California ARL & EU 2011/83/EU refund notices.",
         body_html=body_html,
         tiers=(
-            (9, "Refund Letter Kit", "All US/CA/EU letters + PDF/EML + 10 email sends"),
-            (19, "Household Pack", "Multi-statement kit + 30 direct email sends"),
-            (49, "1-Year Dispute Pass", "100 direct sends + escalation pack (one-time)"),
+            (4, "Quick Kill Kit", "All US/CA/EU letters + 3 direct email sends + unlimited PDF/EML"),
+            (9, "Full Refund Kit", "All letters + PDF/EML + 10 direct email sends"),
+            (19, "Household Pack", "Multi-statement kit + 30 direct email sends (one-time)"),
         ),
         app_script=app_script,
         lang=lang,

@@ -474,12 +474,12 @@ function renderWhaleRow(w){
 
 function renderUnlockCtaRow(){
   return '<tr id="whale-unlock-cta-row" class="whale-cta-row"><td colspan="6">'
-    +'<button type="button" id="whale-unlock-cta-btn" class="whale-cta-bar" onclick="window.__quickCreemCheckout(9,this)">'
-    +'<span>20 More Profitable Whales (#6–#25) Hidden — Unlock Full Live Positions & Email/Discord Alerts ($9 One-Time · Card / Apple Pay)</span>'
-    +'<span class="whale-cta-pill">Unlock $9 Now</span>'
+    +'<button type="button" id="whale-unlock-cta-btn" class="whale-cta-bar" onclick="window.__quickCreemCheckout(4,this)">'
+    +'<span>20 More Profitable Whales (#6–#25) Hidden — Unlock All 25 Live Positions & CSV Export ($4 One-Time · 48h Pass)</span>'
+    +'<span class="whale-cta-pill">Unlock $4 Now</span>'
     +'</button>'
     +'<div class="mut" style="margin-top:5px;font-size:12px;text-align:right">Instant browser unlock · No renewal · '
-    +'<a href="#" style="color:var(--acc);font-weight:600" onclick="window.__openCheckout(19);return false">$19 30-Day / $49 90-Day / Base USDC / Restore Key</a></div>'
+    +'<a href="#" style="color:var(--acc);font-weight:600" onclick="window.__openCheckout(9);return false">$9 7-Day / $19 30-Day Alerts / Base USDC / Restore Key</a></div>'
     +'</td></tr>';
 }
 
@@ -519,7 +519,7 @@ window.__selectWhale=function(origIdx){
   const w=WHALES[origIdx];
   if(!w||isRowLocked(w,origIdx)){
     emitHook('locked_whale_checkout','rank_'+((w&&w.rank)||(origIdx+1)),true);
-    window.__openCheckout(9);
+    window.__openCheckout(4);
     return;
   }
   selectedIdx=origIdx;
@@ -966,7 +966,7 @@ def render_whale_copy_radar(live_bundle: Mapping[str, Any] | None = None, *, lan
         "<label class='fld' id='al-target-lbl' for='al-target'>Alert Email Address (Verified Resend DKIM)</label>"
         "<input id='al-target' type='email' placeholder='you@example.com'>"
         "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px'>"
-        "<button type='button' id='al-submit-btn' class='btn full' onclick='window.__activateWhaleAlerts()'>Unlock 7-Day Pass ($9) or 30-Day Alerts ($19 One-Time)</button>"
+        "<button type='button' id='al-submit-btn' class='btn full' onclick='window.__activateWhaleAlerts()'>Unlock 48h Whale Pass ($4) or 7-Day Alerts ($9 One-Time)</button>"
         "</div>"
         "<div id='al-status' class='mut' style='margin-top:8px'></div>"
         "</div>"
@@ -1015,9 +1015,9 @@ def render_whale_copy_radar(live_bundle: Mapping[str, Any] | None = None, *, lan
         lead="Search and sort live Hyperliquid whales by 24h/7d/All-Time PnL, inspect open leveraged perp positions, compute proportional mirror sizing, and activate instant email or Discord alerts.",
         body_html=body_html,
         tiers=(
-            (9, "7-Day Full Pass", "Unlock all 25 whale wallets, live perp positions & alerts"),
-            (19, "30-Day Pro Alerts", "All 25 whales + 30-day email/Discord alerts (one-time)"),
-            (49, "90-Day Pro + CSV", "90-day alerts + full position snapshots (one-time)"),
+            (4, "48h Full Whale Pass", "Unmask all 25 whales, live perp positions & CSV export"),
+            (9, "7-Day Full Pass", "All 25 whales + 7-day email/Discord alerts (one-time)"),
+            (19, "30-Day Pro Alerts", "All 25 whales + 30-day real-time email/Discord alerts"),
         ),
         app_script=app_script,
         lang=lang,

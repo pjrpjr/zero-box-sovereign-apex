@@ -36,6 +36,7 @@ from .shared_ui import render_app_shell
 FREE_AI_PREVIEWS_PER_DAY = 2
 FREE_AI_PREVIEWS_PER_SESSION = FREE_AI_PREVIEWS_PER_DAY
 PAID_TIER_RENDER_QUOTAS: Dict[int, int] = {
+    4: 3,
     9: 15,
     19: 50,
     49: 200,
@@ -65,14 +66,16 @@ def _utc_day() -> str:
 
 
 def _tier_render_quota(tier_usd: int) -> int:
-    tier = int(tier_usd or 9)
+    tier = int(tier_usd or 4)
     if tier in PAID_TIER_RENDER_QUOTAS:
         return PAID_TIER_RENDER_QUOTAS[tier]
     if tier >= 49:
         return PAID_TIER_RENDER_QUOTAS[49]
     if tier >= 19:
         return PAID_TIER_RENDER_QUOTAS[19]
-    return PAID_TIER_RENDER_QUOTAS[9]
+    if tier >= 9:
+        return PAID_TIER_RENDER_QUOTAS[9]
+    return PAID_TIER_RENDER_QUOTAS[4]
 
 
 def _init_glow_audit_db(db_path: Path) -> sqlite3.Connection:
@@ -819,15 +822,15 @@ def render_ai_glow_remix(live_bundle: Mapping[str, Any] | None = None, *, lang: 
         "</div>"
         "<div id='glow-preview-upsell' class='glow-upsell-bar'>"
         "<div style='display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'>"
-        "<div style='font-size:13px'><strong>Your clean HD portrait is saved &amp; ready!</strong> Remove the watermark + unlock 15 HD renders &amp; all 6 LUTs.</div>"
-        "<button type='button' class='btn sm' onclick='window.__quickCreemCheckout(9,this)'>Unlock Clean HD ($9 &middot; Card / Apple Pay)</button>"
+        "<div style='font-size:13px'><strong>Your clean HD portrait is saved &amp; ready!</strong> Remove the watermark right now (+ 3 HD renders &amp; free LUT).</div>"
+        "<button type='button' class='btn sm' onclick='window.__quickCreemCheckout(4,this)'>Download Clean HD ($4 &middot; Apple Pay / Card)</button>"
         "</div>"
         "<div class='mut' style='margin-top:6px;font-size:12px'>One-time payment &middot; Instant download &middot; "
-        "<a href='#' style='color:var(--acc);font-weight:600' onclick='window.__startGlowCheckout(19);return false'>$19 Creator / $49 Studio / Base USDC / Restore Key</a></div></div>"
+        "<a href='#' style='color:var(--acc);font-weight:600' onclick='window.__startGlowCheckout(9);return false'>$9 (15 HD + 6 LUTs) / $19 Creator / Base USDC / Restore Key</a></div></div>"
         "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px'>"
         "<button type='button' id='btn-real-ai-remix' class='btn sm js-glow-gen-btn' data-idle='Generate Cinema Portrait' onclick='window.__runRealAiRemix()'>Generate Cinema Portrait</button>"
         "<button type='button' class='btn sec sm' onclick='window.__toggleCanvasView()'>Instant Color View</button>"
-        "<button type='button' id='btn-hd-export' class='btn sec sm' onclick='window.__exportHdOrUnlock()'>Unlock HD Studio ($9)</button>"
+        "<button type='button' id='btn-hd-export' class='btn sec sm' onclick='window.__exportHdOrUnlock()'>Unlock Clean HD ($4)</button>"
         "<button type='button' id='btn-batch-export' class='btn sec sm' onclick='window.__exportAllPresets()'>Export All 6 Looks</button>"
         "<button type='button' id='btn-cube-export' class='btn sec sm' onclick='window.__exportCubeLut()'>Download .CUBE 3D LUT</button>"
         "</div>"
@@ -851,10 +854,10 @@ def render_ai_glow_remix(live_bundle: Mapping[str, Any] | None = None, *, lang: 
         "<button type='button' id='btn-free-portra-lut' class='btn sec full glow-lut-free-btn' onclick='window.__downloadFreePortraCubeLut()'>Download Free Portra 400 .CUBE LUT (CapCut / Premiere)</button>"
         "<div id='free-lut-status' class='mut' style='margin-top:6px;font-size:12px'></div>"
         "<div id='glow-lut-upsell' class='glow-lut-upsell'>"
-        "<div style='font-size:13px;line-height:1.4'>Loved the look? Unlock all 6 Cinema .CUBE LUTs + 15 Watermark-Free HD AI Portrait Remixes — $9 One-Time</div>"
-        "<button type='button' id='btn-lut-upsell-9' class='btn full glow-upsell-cta' style='margin-top:8px' onclick='window.__quickCreemCheckout(9,this)'>Unlock All 6 LUTs + 15 HD Remixes &mdash; $9 One-Time (Card / Apple Pay)</button>"
+        "<div style='font-size:13px;line-height:1.4'>Loved the look? Download clean watermark-free HD portraits starting at $4 one-time (or $9 for all 6 Cinema .CUBE LUTs + 15 HD renders)</div>"
+        "<button type='button' id='btn-lut-upsell-9' class='btn full glow-upsell-cta' style='margin-top:8px' onclick='window.__quickCreemCheckout(4,this)'>Unlock Clean HD Portraits &mdash; $4 One-Time (Card / Apple Pay)</button>"
         "<div style='margin-top:6px;font-size:11px;text-align:center;color:rgba(251,251,248,.76)'>Instant browser unlock &middot; No renewal &middot; "
-        "<a href='#' style='color:#6EE7B7;font-weight:600' onclick='window.__startGlowCheckout(19);return false'>See $19/$49 plans or Base USDC</a></div>"
+        "<a href='#' style='color:#6EE7B7;font-weight:600' onclick='window.__startGlowCheckout(9);return false'>$9 All-6 LUT Pack / $19 Creator / Base USDC</a></div>"
         "</div></div>"
         "<label class='fld' for='ai-custom-prompt'>Optional Lighting Note</label>"
         "<input id='ai-custom-prompt' placeholder='e.g. rain reflections, soft golden bokeh, magazine studio light'>"
@@ -871,15 +874,14 @@ def render_ai_glow_remix(live_bundle: Mapping[str, Any] | None = None, *, lang: 
         "<label class='fld' for='sl-grain'>35mm Film Grain (<span id='v-grain'>12</span>%)</label>"
         "<input id='sl-grain' type='range' min='0' max='50' value='12' oninput='window.__renderGlow()'>"
         "<div id='glow-lock-box' class='lock-box'>"
-        "<strong>HD Photo &amp; 6-LUT Pack ($9 One-Time) Includes:</strong>"
+        "<strong>Instant HD Portrait Unlock ($4 One-Time) Includes:</strong>"
         "<ul class='mut' style='margin:6px 0 10px;padding-left:18px'>"
-        "<li>15 watermark-free HD Studio AI portrait renders (instant clean download)</li>"
-        "<li>All 6 Cinema <code>.CUBE</code> 3D LUT files (CapCut / Premiere / DaVinci Resolve)</li>"
-        "<li>Upgrade anytime to Creator ($19 &middot; 50 renders + batch 6-look export) or Studio Collector ($49 &middot; 200 renders)</li>"
+        "<li>Instant watermark-free download of your current portrait + 3 clean HD AI portrait renders</li>"
+        "<li>Need more? Pick $9 (15 HD renders + all 6 Cinema <code>.CUBE</code> LUTs) or $19 Creator (50 renders + batch 6-look export)</li>"
         "</ul>"
-        "<button type='button' class='btn full' onclick='window.__quickCreemCheckout(9,this)'>Unlock HD Photo &amp; 6-LUT Pack &mdash; $9 One-Time (Card / Apple Pay)</button>"
+        "<button type='button' class='btn full' onclick='window.__quickCreemCheckout(4,this)'>Download Clean HD Portrait &mdash; $4 One-Time (Apple Pay / Card)</button>"
         "<div class='mut' style='margin-top:6px;font-size:12px;text-align:center'>No account needed &middot; 14-day refund &middot; "
-        "<a href='#' style='color:var(--acc);font-weight:600' onclick='window.__startGlowCheckout(19);return false'>$19/$49 Plans, Base USDC &amp; Restore Key</a></div>"
+        "<a href='#' style='color:var(--acc);font-weight:600' onclick='window.__startGlowCheckout(9);return false'>$9 All-6 LUTs / $19 Creator / Base USDC / Restore Key</a></div>"
         "</div>"
         "<div id='glow-unlocked-box' class='glow-unlocked-card' style='display:none'>"
         "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap'>"
@@ -927,16 +929,18 @@ let progressTimers=[];
 const hookEmitted=new Set();
 
 function tierQuota(tier){
-  const t=Number(tier)||9;
+  const t=Number(tier)||4;
   if(t>=49)return 200;
   if(t>=19)return 50;
-  return 15;
+  if(t>=9)return 15;
+  return 3;
 }
 function tierLabel(tier){
-  const t=Number(tier)||9;
+  const t=Number(tier)||4;
   if(t>=49)return 'Studio Collector ($49)';
   if(t>=19)return 'Creator 6-Style Pack ($19)';
-  return 'HD Photo Pack ($9)';
+  if(t>=9)return 'HD Photo + 6-LUT Pack ($9)';
+  return 'Instant HD Unlock ($4)';
 }
 function emitHookOnce(key,styleId){
   if(hookEmitted.has(key))return;
@@ -1004,7 +1008,7 @@ function updateUnlockUi(){
     if(lockBox)lockBox.style.display='block';
     if(unBox)unBox.style.display='none';
     if(lutUpsell)lutUpsell.style.display='block';
-    if(hdBtn)hdBtn.textContent='Unlock HD Studio ($9)';
+    if(hdBtn)hdBtn.textContent='Unlock Clean HD ($4)';
   }
 }
 function setGeneratingUi(busy){
@@ -1491,7 +1495,7 @@ window.__tryDemoPortraitAi=function(){
 };
 window.__exportHdOrUnlock=async function(){
   if(!unlocked){
-    window.__startGlowCheckout(9);
+    window.__quickCreemCheckout(4,document.getElementById('btn-hd-export'));
     return;
   }
   const msg=document.getElementById('glow-msg');
@@ -1583,7 +1587,7 @@ window.__downloadFreePortraCubeLut=function(){
 };
 window.__exportCubeLut=function(){
   if(!unlocked){
-    window.__startGlowCheckout(9);
+    window.__quickCreemCheckout(4,document.getElementById('btn-hd-export'));
     return;
   }
   const p=readParams();
@@ -1708,9 +1712,9 @@ window.addEventListener('pagehide',function(){saveGlowState();});
         ),
         body_html=body_html,
         tiers=(
+            (4, "Instant HD Unlock", "Download this clean HD portrait + 3 HD renders + free LUT"),
             (9, "HD Photo + 6-LUT Pack", "15 watermark-free HD renders + all 6 .CUBE LUTs"),
             (19, "Creator 6-Style Pack", "50 HD renders + all 6 .CUBE LUTs + batch export"),
-            (49, "Studio Collector", "200 HD renders + full LUT library (one-time)"),
         ),
         app_script=app_script,
         lang=lang,
