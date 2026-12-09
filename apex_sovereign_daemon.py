@@ -140,7 +140,7 @@ def _render_legal_page_html(kind: str) -> str:
         title = "Privacy Policy — Zero-Box Sovereign Apex"
         heading = "Privacy Policy"
         sections = (
-            "<p class='mut'>Effective Date: December 2026 · Support: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a></p>"
+            "<p class='mut'>Effective Date: December 2026 · Support: <a href='mailto:research@fastmesh.dev'>research@fastmesh.dev</a></p>"
             "<h2>1. Information We Collect</h2>"
             "<p>We collect only the minimum information required to deliver requested API responses, institutional research feeds, "
             "receivables origination dossiers, and creator payout onboarding: (a) IP addresses for API rate-limiting and abuse prevention; "
@@ -152,17 +152,17 @@ def _render_legal_page_html(kind: str) -> str:
             "<h2>3. Payment Security &amp; Retention</h2>"
             "<p>Card and Apple Pay details are handled directly by Creem; Zero-Box servers never see or store raw card numbers. "
             "Request deletion or export of any submitted contact or payout record at any time by emailing "
-            "<a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a>.</p>"
+            "<a href='mailto:research@fastmesh.dev'>research@fastmesh.dev</a>.</p>"
         )
     elif k == "refund":
         title = "Refund & Cancellation Policy — Zero-Box Sovereign Apex"
         heading = "Refund &amp; Cancellation Policy"
         sections = (
-            "<p class='mut'>Effective Date: December 2026 · Billing Support: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a></p>"
+            "<p class='mut'>Effective Date: December 2026 · Billing Support: <a href='mailto:research@fastmesh.dev'>research@fastmesh.dev</a></p>"
             "<h2>1. 14-Day Straightforward Refund Guarantee</h2>"
             "<p>All card/Apple Pay purchases made via Creem are eligible for a full refund within 14 calendar days if the delivered feed, "
             "API credits, or dossier does not work as described or was purchased in error. Email "
-            "<a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a> with your checkout receipt ID "
+            "<a href='mailto:research@fastmesh.dev'>research@fastmesh.dev</a> with your checkout receipt ID "
             "and we will issue a full refund within 2 business days.</p>"
             "<h2>2. Zero Upfront Fees for Open-Source Maintainers</h2>"
             "<p>Open-source maintainers claiming a hosted API or escrow royalty account pay <strong>$0 upfront</strong>. "
@@ -175,7 +175,7 @@ def _render_legal_page_html(kind: str) -> str:
         title = "Terms of Service — Zero-Box Sovereign Apex"
         heading = "Terms of Service"
         sections = (
-            "<p class='mut'>Effective Date: December 2026 · Legal &amp; Support: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a></p>"
+            "<p class='mut'>Effective Date: December 2026 · Legal &amp; Support: <a href='mailto:research@fastmesh.dev'>research@fastmesh.dev</a></p>"
             "<h2>1. Scope of Services</h2>"
             "<p>Zero-Box Sovereign Apex provides automated quantitative forensic data tooling (reproducible Z3 SMT checks over official public SEC EDGAR, "
             "USASpending, and OpenFDA feeds), hosted open-source API infrastructure under upstream MIT/Apache-2.0 licenses, and consumer web applications.</p>"
@@ -186,10 +186,10 @@ def _render_legal_page_html(kind: str) -> str:
             "<h2>3. Open-Source Attribution &amp; Maintainer Control</h2>"
             "<p>Hosted MIT and Apache-2.0 tools preserve upstream attribution and licenses. Verified repository owners may claim 70% of settled hosted API revenue "
             "at zero upfront cost or request immediate takedown of a hosted proxy at any time by emailing "
-            "<a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a>.</p>"
+            "<a href='mailto:research@fastmesh.dev'>research@fastmesh.dev</a>.</p>"
             "<h2>4. Refunds &amp; Support</h2>"
             "<p>See our <a href='/refund'>Refund Policy</a> and <a href='/privacy'>Privacy Policy</a>. Direct inquiries to "
-            "<a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a>.</p>"
+            "<a href='mailto:research@fastmesh.dev'>research@fastmesh.dev</a>.</p>"
         )
     return (
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
@@ -200,7 +200,7 @@ def _render_legal_page_html(kind: str) -> str:
         f"<h1>{heading}</h1>{sections}"
         "<p class='mut' style='margin-top:36px;border-top:1px solid var(--bd);padding-top:14px'>"
         "Zero-Box Sovereign Apex · <a href='/terms'>Terms</a> · <a href='/privacy'>Privacy</a> · <a href='/refund'>Refunds</a> · "
-        "Support: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a>"
+        "Support: <a href='mailto:research@fastmesh.dev'>research@fastmesh.dev</a>"
         "</p></div></body></html>\n"
     )
 
@@ -503,7 +503,7 @@ def _render_root_hub_html(snap: Mapping[str, Any], state_dir: Path) -> str:
         f"<a href='{GITHUB_REPO_URL}'>GitHub Repo</a> · <a href='{GITHUB_PAGES_URL}'>Static Mirror</a></p>"
         "<p class='mut' style='margin-top:24px;border-top:1px solid var(--bd);padding-top:14px'>"
         "<a href='/terms'>Terms of Service</a> · <a href='/privacy'>Privacy Policy</a> · <a href='/refund'>Refund Policy</a> · "
-        "Support: <a href='mailto:register-anything-pjrpjr@agentmail.to'>register-anything-pjrpjr@agentmail.to</a></p>"
+        "Support: <a href='mailto:research@fastmesh.dev'>research@fastmesh.dev</a></p>"
         "</div></body></html>\n"
     )
 
