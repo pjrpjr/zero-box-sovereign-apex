@@ -345,7 +345,7 @@ HOSTED_OSS_SPECS: Tuple[Dict[str, Any], ...] = (
         "capability_name": "Protocol & Traffic Capture Analyzer (cURL / HTTP / HAR / Auth & Anti-Bot Fingerprint Inspector)",
         "category": "protocol-capture-mcp",
         "price_micros": 50_000,
-        "bazaar_card_id": None,
+        "bazaar_card_id": "bank_hosted_anything_analyzer_v1",
         "summary": (
             "Parses raw cURL commands, HTTP request/response dumps, or HAR entries into structured "
             "auth-scheme audits (Bearer/JWT/Cookie/HMAC/API-Key), anti-bot/WAF fingerprint header checks "
