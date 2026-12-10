@@ -470,8 +470,7 @@
       "anomalies": [
         "Z3_UNSAT_BALANCE_SHEET_GAP:10.105%",
         "Z3_UNSAT_RECEIVABLES_BLOAT:10.08%_assets",
-        "FORM4_INSIDER_SELLING:$45,434",
-        "OPENFDA_RECALL:D-0195-2027"
+        "FORM4_INSIDER_SELLING:$45,434"
       ],
       "axiom_proofs": {
         "balance_sheet_conservation": {
@@ -552,7 +551,7 @@
           }
         ]
       },
-      "openfda_recall_match": "D-0195-2027",
+      "openfda_recall_match": null,
       "tsa_receipt": {
         "tsa_ok": true,
         "provider": "digicert.com",
@@ -3865,13 +3864,7 @@
       "commitment_sha256": "42e4f9be87d198deb1c0d47be62b22ffadd39d6e92f67789832ed6b98a303f76"
     }
   ],
-  "cross_feed_matches": [
-    {
-      "ticker": "ASTH",
-      "feed": "openfda_enforcement",
-      "ref": "D-0195-2027"
-    }
-  ],
+  "cross_feed_matches": [],
   "ptab_proceedings": {
     "ok": true,
     "uspto_odp_authenticated": false,

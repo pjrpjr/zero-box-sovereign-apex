@@ -665,12 +665,12 @@ def build_governor_status_payload(*, state_dir: Path = DEFAULT_STATE_DIR) -> Dic
 
 def _page_shell(title: str, active_path: str, body_html: str) -> bytes:
     links = [
-        ("/", "Zero-Box Apex"),
-        ("/governor", "Engine 1: Governor & OPM"),
-        ("/factoring", "Engine 1: 40%-60% Factoring"),
-        ("/precog", "Engine 2: Precog"),
-        ("/app/whale-copy-radar", "Engine 3: C-End Species"),
-        ("/bank", "Engine 4: Agent Bank"),
+        ("/", "Zero-Box Desk"),
+        ("/factoring", "GovCon Factoring"),
+        ("/precog", "SEC Z3 Research"),
+        ("/bank", "OSS Maintainer Bank"),
+        ("/governor", "Treasury"),
+        ("/app/whale-copy-radar", "Consumer Apps"),
     ]
     nav_html = "".join(
         f"<a href='{href}' class='{'active' if href == active_path else ''}'>{html_lib.escape(lbl)}</a>"
@@ -925,16 +925,22 @@ def render_factoring_html(*, state_dir: Path = DEFAULT_STATE_DIR) -> bytes:
         deal_rows = "<tr><td colspan='6' class='mut'>No factoring claims submitted yet. Load any live pipeline target above or price a custom claim below.</td></tr>"
 
     body = f"""
-<span class='tag'>Engine 1 · Deterministic 40%-60% Receivables Factoring Desk</span>
-<h1>Mispriced Statutory, Federal &amp; Agent Receivables Clearing Portal</h1>
-<p class='mut'>Live real-world receivables universe pulled from <strong>USAspending.gov API v2</strong> (31 U.S.C. § 3901 Prompt-Pay),
-<strong>SEC EDGAR XBRL</strong> (19 U.S.C. § 1313 Duty Drawback &amp; Trade AR), and <strong>Engine 4 Hosted Agent Escrow</strong>,
-dynamically underwritten via exact <code>Fraction</code> math against the live Base Mainnet Aave V3 USDC hurdle
-(<strong>{_fmt_pct(aave_apy)}</strong> · source: <code>{html_lib.escape(aave_src)}</code>).</p>
+<span class='tag'>Zero-Box Capital Origination · Federal Prompt-Pay (31 U.S.C. § 3901) GovCon Desk</span>
+<h1>Federal Contractor Working Capital &amp; Institutional Receivables Origination</h1>
+<p class='mut'>Non-dilutive GovCon invoice factoring &amp; mobilization lines (<strong>85%–90% Day-1 advance</strong> on federal Prompt-Pay <code>31 U.S.C. § 3901</code> invoices, <strong>$0 broker fee to federal contractors</strong> — lender pays our placement fee) alongside primary-source <strong>USAspending.gov API v2</strong> and <strong>SEC EDGAR XBRL</strong> underwriting pools benchmarked against Base Mainnet Aave V3 USDC (<strong>{_fmt_pct(aave_apy)}</strong> · source: <code>{html_lib.escape(aave_src)}</code>).</p>
+
+<div class='card' style='margin:16px 0;border-left:4px solid #059669'>
+  <span class='tag'>For Small &amp; Mid-Market Federal Contractors (VA · DoD · DHS · HHS · GSA)</span>
+  <h3 style='margin:6px 0'>Bridge Federal Billing Cycles &amp; Year-End Payroll — $0 Broker Fee to Contractor</h3>
+  <p class='mut' style='margin:0 0 10px'>Holding an active federal prime or subcontract? We place non-dilutive GovCon invoice factoring and contract mobilization facilities (85%–90% advance within 24–48 hours of invoice submission, no equity dilution) across 40+ active VA/DoD factoring desks. The lender pays our placement fee — $0 cost to you.</p>
+  <div class='row'>
+    <a class='btn' style='background:#059669' href='mailto:origination@fastmesh.dev?subject=GovCon%20Working%20Capital%20Facility%20Request'>Request 2–3 Competing Term Sheets (origination@fastmesh.dev)</a>
+  </div>
+</div>
 
 <div class='grid'>
-  <div class='card'><div class='mut'>Live Priced Targets</div><div class='kpi'>{len(targets)}</div><div class='mut'>USA {p_src.get('usaspending_federal_prompt_pay',0)} · SEC {p_src.get('sec_edgar_xbrl_receivables',0)} · E4 {p_src.get('engine4_hosted_agent_receivables',0)}</div></div>
-  <div class='card'><div class='mut'>Addressable Face Value</div><div class='kpi'>{_fmt_usd(p_sum.get('total_face_value_usd'))}</div><div class='mut'>Dynamic 40%-60% Buyout Pool</div></div>
+  <div class='card'><div class='mut'>Live Underwritten Pools</div><div class='kpi'>{len(targets)}</div><div class='mut'>USA {p_src.get('usaspending_federal_prompt_pay',0)} · SEC {p_src.get('sec_edgar_xbrl_receivables',0)} · E4 {p_src.get('engine4_hosted_agent_receivables',0)}</div></div>
+  <div class='card'><div class='mut'>Addressable Face Value</div><div class='kpi'>{_fmt_usd(p_sum.get('total_face_value_usd'))}</div><div class='mut'>Active Federal &amp; Statutory Pool</div></div>
   <div class='card'><div class='mut'>Capital-Weighted IRR</div><div class='kpi'>{html_lib.escape(str(p_sum.get('capital_weighted_annualized_irr_pct') or 'N/A'))}%</div><div class='mut'>Approved Term Sheets: {p_sum.get('approved_term_sheet_count',0)}</div></div>
   <div class='card'><div class='mut'>Submitted Clearing Deals</div><div class='kpi'>{ledger['deals_count']}</div><div class='mut'>SHA-256 Chain Valid: <code>{str(ledger['chain_valid']).lower()}</code></div></div>
 </div>
@@ -968,7 +974,7 @@ dynamically underwritten via exact <code>Fraction</code> math against the live B
 <div class='grid2'>
   <div class='card'>
     <span class='tag'>Step 1 · Live Exact-Fraction Pricer</span>
-    <h3>Price a Receivable Buyout (40%-60%)</h3>
+    <h3>Statutory &amp; Distressed Receivables Buyout Pricer</h3>
     <label for='claimType'>Receivable Asset Class</label>
     <select id='claimType' onchange='syncDefaults()'>{options_html}</select>
     <label for='faceUsd'>Face Value (USD)</label>
@@ -1106,7 +1112,7 @@ async function submitDeal() {{
 }}
 </script>
 """
-    return _page_shell("Zero-Box Engine 1 — 40%-60% Deterministic Receivables Factoring Portal", "/factoring", body)
+    return _page_shell("Zero-Box Capital Origination — Federal Prompt-Pay GovCon Receivables & Factoring Desk", "/factoring", body)
 
 
 def _json_resp(status: int, obj: Any) -> Tuple[int, str, bytes]:

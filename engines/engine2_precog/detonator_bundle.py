@@ -541,7 +541,7 @@ def render_precog_explorer_html(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Engine 2 · Global Causal Pre-Cognition Cannon (10,000+ Z3 SMT &amp; Base Flash Hunter)</title>
+  <title>Zero-Box Research Desk · Deterministic Z3 SMT SEC EDGAR XBRL Forensic Proofs</title>
   <style>
     :root {{ --bg:#090D16; --panel:#111827; --border:#1F2A3F; --text:#E5ECF4; --muted:#8B9AB5; --accent:#38BDF8; --ok:#34D399; --warn:#F59E0B; --danger:#FB7185; }}
     * {{ box-sizing:border-box }}
@@ -578,8 +578,8 @@ def render_precog_explorer_html(
 <body>
   <header>
     <div>
-      <h1>Engine 2 · Global Causal Pre-Cognition Cannon</h1>
-      <div class="sub">Full-Universe Symbolic Z3 SMT ({z3_ver}) · {audited_ciks:,} SEC Issuers × Form 4 × PTAB × ClinicalTrials × OpenFDA × DefiLlama Oracles × Polymarket/Kalshi × Freight Cliffs × Base Mainnet Flash Hunter · Updated {gen_at}</div>
+      <h1>Zero-Box Research Desk · Deterministic SEC EDGAR XBRL Proofs</h1>
+      <div class="sub">Full-Universe Symbolic Z3 SMT ({z3_ver}, QF_NRA) · {audited_ciks:,} SEC Issuers × Form 4 Insider XML × PTAB Disclosures × DigiCert RFC-3161 Timestamps · Updated {gen_at}</div>
     </div>
     <div>
       <span class="ok-pill">DigiCert RFC-3161 Timestamped · Z3 SMT Verified</span>
@@ -620,7 +620,7 @@ def render_precog_explorer_html(
       </h2>
       <div class="controls">
         <input id="filterInput" type="text" placeholder="Filter ticker / anomaly..." oninput="filterRows()">
-        <span class="sub">Post-Fill Detonation Lock active: public proof dossiers unlock ONLY after verified live <code>broker_order_id</code> or <code>tx_hash</code>.</span>
+        <span class="sub">Every flagged issuer links directly to its primary-source SEC EDGAR accession JSON, reproducible Python/Z3 SMT-LIB2 proof script (<code>GET /api/precog/repro/&lt;TICKER&gt;</code>), and DigiCert RFC-3161 timestamp receipt.</span>
       </div>
       <div style="overflow-x:auto">
         <table id="anomTable">
