@@ -1,5 +1,7 @@
 # Zero-Box Sovereign Apex (`zero-box-sovereign-apex`)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-pjrpjr-zero-box-sovereign-apex-d04cc416/badge.svg)](https://www.tensorblock.co/mcp/servers/github-pjrpjr-zero-box-sovereign-apex-d04cc416)
+
 Four-engine autonomous capital, causal pre-cognition, negative-CAC consumer species, and agent royalty banking reactor — built in pure Python 3.12+ stdlib with exact-`Fraction` accounting and SQLite WAL hash chains.
 
 ## Architecture
